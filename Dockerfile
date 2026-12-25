@@ -1,4 +1,4 @@
-FROM node:22-alpine
+FROM node:22-bookworm-slim
 
 ARG APP_VERSION=unknown
 ARG VCS_REF=unknown
@@ -9,12 +9,14 @@ ENV NODE_ENV=production \
 	VCS_REF=$VCS_REF \
 	BUILD_DATE=$BUILD_DATE
 
-RUN apk add --no-cache python3 make g++
+RUN apt-get update \
+	&& apt-get install -y --no-install-recommends python3 make g++ \
+	&& rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
 COPY server/package*.json ./server/
-RUN cd server && npm install --omit=dev
+RUN cd server && npm ci --omit=dev --build-from-source
 
 COPY . /app
 
@@ -26,4 +28,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["nod
 
 WORKDIR /app/server
 USER node
-CMD ["npm", "start"]
+CMD ["node", "server.js"]

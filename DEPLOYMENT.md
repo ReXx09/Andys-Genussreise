@@ -8,6 +8,63 @@
 
 ## Unraid / Dockge
 
+### GHCR-Zugriff
+
+Das Image `ghcr.io/rexx09/andys-genussreise:latest` muss entweder öffentlich
+lesbar sein oder vor dem Pull authentifiziert werden. Bei einem privaten GHCR-
+Paket auf dem Unraid-/Dockge-System anmelden:
+
+```bash
+printf '%s' "$GHCR_READ_TOKEN" | docker login ghcr.io -u ReXx09 --password-stdin
+docker compose pull
+docker compose up -d --force-recreate
+```
+
+Der verwendete GitHub-Personal-Access-Token benötigt mindestens den Scope
+`read:packages` und darf nicht in `docker-compose.yml`, `.env` oder Git
+committed werden. Bei einem privaten Repository kann zusätzlich der
+Repository-Zugriff des Tokens erforderlich sein.
+
+Wenn das Paket ohne Anmeldung verwendet werden soll, in GitHub unter
+**Packages → andys-genussreise → Package settings** die Sichtbarkeit auf
+**Public** stellen. Danach ist kein `docker login` für diesen Pull nötig.
+
+Falls das Paket bereits öffentlich ist und trotzdem `denied` erscheint, sind
+meist veraltete GHCR-Anmeldedaten auf dem Docker-Client gespeichert:
+
+```bash
+docker logout ghcr.io
+docker pull ghcr.io/rexx09/andys-genussreise:latest
+docker compose up -d --force-recreate
+```
+
+Die Befehle müssen in derselben Umgebung ausgeführt werden, in der Dockge den
+Compose-Pull startet. Bei einem containerisierten Dockge reicht ein Logout
+auf dem Unraid-Host möglicherweise nicht aus.
+
+Nach einem erfolgreichen Pull nicht innerhalb des Dockge-Containers ein
+allgemeines `docker compose up` ausführen. Dort wird sonst die Compose-Datei
+von Dockge selbst verwendet (`app-dockge-1`), was typischerweise zu einem
+Portkonflikt auf `5001` führt. Stattdessen im Dockge-Webinterface den Stack
+**Andys Genussreise** öffnen und dort **Recreate/Up** ausführen oder auf dem
+Unraid-Host den Stack mit seinem tatsächlichen Compose-Dateipfad starten:
+
+```bash
+docker-compose -f /echter/pfad/zu/andys-genussreise/docker-compose.yml up -d --force-recreate
+```
+
+`/echter/pfad/...` ist dabei durch den tatsächlichen Pfad der Stack-Datei zu
+ersetzen. Den Pfad kannst du auf Unraid suchen:
+
+```bash
+find /mnt/user/appdata /mnt/user/stacks -type f \( -name docker-compose.yml -o -name compose.yaml \) 2>/dev/null | grep -Ei 'andy|kochbuch|genussreise'
+```
+
+Auf neueren Docker-Installationen funktioniert alternativ
+`docker compose -f ...`; wenn Unraid dabei `unknown shorthand flag: 'f'`
+meldet, muss die Schreibweise mit Bindestrich (`docker-compose`) verwendet
+werden.
+
 ```bash
 docker pull ghcr.io/rexx09/andys-genussreise:latest
 docker compose up -d --force-recreate

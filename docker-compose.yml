@@ -3,6 +3,7 @@ services:
     image: ghcr.io/rexx09/andys-genussreise:latest
     container_name: kochbuch-dashboard
     restart: unless-stopped
+    stop_grace_period: 15s
     labels:
       - "net.unraid.docker.webui=http://[IP]:[PORT:3000]/"
       - "net.unraid.docker.icon=https://raw.githubusercontent.com/ReXx09/Andys-Genussreise/main/kochbuch-icon.png"

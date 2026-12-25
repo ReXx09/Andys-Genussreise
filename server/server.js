@@ -627,7 +627,7 @@ app.get('*', (req, res) => {
 });
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  app.listen(port, '0.0.0.0', () => {
+  const httpServer = app.listen(port, '0.0.0.0', () => {
     console.log('=== Andys Genussreise gestartet ===');
     console.log(`Version: ${appVersion}`);
     console.log(`Commit: ${vcsRef}`);
@@ -641,6 +641,36 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     }
     console.log('====================================');
   });
+
+  let shuttingDown = false;
+  const shutdown = (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[shutdown] ${signal} empfangen, Server wird sauber beendet.`);
+
+    const forceExit = setTimeout(() => {
+      console.error('[shutdown] Zeitüberschreitung beim Beenden.');
+      process.exit(1);
+    }, 10000);
+    forceExit.unref();
+
+    httpServer.close((error) => {
+      clearTimeout(forceExit);
+      if (error) {
+        console.error('[shutdown] HTTP-Server konnte nicht sauber beendet werden:', error);
+        process.exitCode = 1;
+      }
+      try {
+        db.close();
+      } catch (closeError) {
+        console.error('[shutdown] SQLite konnte nicht sauber geschlossen werden:', closeError);
+        process.exitCode = 1;
+      }
+    });
+  };
+
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
 }
 
 export { app, parseIngredientText, parseRecipePage };

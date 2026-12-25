@@ -3151,16 +3151,23 @@
 
     if (!recipe) {
       els.editor.innerHTML = `
-        <div class="empty">
-          <h2>Kein Rezept ausgewählt</h2>
-          <p>Lege ein neues Rezept an oder wähle eines aus der Liste.</p>
-          <button id="editorEmptyNewBtn">➕ Rezept anlegen</button>
+        <div class="empty empty-state">
+          <div class="empty-icon" aria-hidden="true">🍳</div>
+          <p class="empty-kicker">DEIN KOCHBUCH</p>
+          <h2>Bereit für dein nächstes Lieblingsrezept?</h2>
+          <p>Lege ein Rezept an oder importiere es direkt von einer Rezeptseite.</p>
+          <div class="empty-actions">
+            <button id="editorEmptyNewBtn">➕ Rezept anlegen</button>
+            <button id="editorEmptyImportBtn" class="secondary">🌐 Rezept importieren</button>
+          </div>
+          <p class="empty-hint">Zutaten, Schritte und Nährwerte kannst du danach jederzeit bearbeiten.</p>
         </div>
       `;
       document.getElementById("editorEmptyNewBtn")?.addEventListener("click", () => {
         if (!ensureEditAccess()) return;
         createRecipe(state.selectedFolderId);
       });
+      document.getElementById("editorEmptyImportBtn")?.addEventListener("click", openUrlImportModal);
       return;
     }
 
