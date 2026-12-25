@@ -1450,7 +1450,7 @@
 
 <!-- ===== NAVIGATIONSLEISTE ===== -->
 <nav class="nav-bar no-print">
-  <span class="brand">Andys Genussreise</span>
+  <span class="brand"><span class="brand-mark" aria-hidden="true">🍲</span><span class="brand-copy"><strong>Andys Genussreise</strong><small>Dein persönliches Kochbuch</small></span></span>
   <a href="#" class="active" data-view="recipes">Rezepte</a>
   <a href="#" data-view="nutrients">Nährwerte</a>
   <span class="spacer"></span>
@@ -1462,7 +1462,6 @@
     <button id="logoutBtn" class="ghost hidden">🚪 Logout</button>
     <button id="refreshBtn" class="ghost">🔄 Aktualisieren <span class="refresh-feedback" id="refreshFeedback">✅ Geladen</span></button>
     <button id="openUrlImportBtn" class="ghost">🌐 URL-Import</button>
-    <button id="printNavBtn" class="ghost">🖨️ Drucken</button>
   </div>
 </nav>
 
@@ -1734,6 +1733,7 @@
     ["sugar", "davon Zucker", "g"], ["fat", "Fett", "g"], ["saturatedFat", "davon gesättigt", "g"],
     ["fiber", "Ballaststoffe", "g"], ["salt", "Salz", "g"]
   ];
+  const coreNutrientFields = ["kcal", "protein", "carbs", "fat"];
   const numberDE = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 3 });
   function nutrientText(value) {
     return Number.isFinite(value) ? numberDE.format(value) : "–";
@@ -1958,6 +1958,7 @@
     cookStepIndex: 0,
     nutrientGroup: "alle",
     nutrientCategory: "alle",
+    nutrientCoverage: "all",
     selectedCustomNutrient: null,
     selectedNutrientSource: null
   };
@@ -2001,7 +2002,6 @@
     onlineNutrientResults: document.getElementById("onlineNutrientResults"),
     onlineNutrientFeedback: document.getElementById("onlineNutrientFeedback"),
     openUrlImportBtn: document.getElementById("openUrlImportBtn"),
-    printNavBtn: document.getElementById("printNavBtn"),
     authState: document.getElementById("authState"),
     themeToggleBtn: document.getElementById("themeToggleBtn"),
     openLoginBtn: document.getElementById("openLoginBtn"),
@@ -3118,7 +3118,7 @@
     const rows = nutrientColumns.map(([key, label, unit]) => {
       const known = values.length && values.every(value => Number.isFinite(value[key]));
       const sum = known ? values.reduce((total, value) => total + value[key], 0) : null;
-      return `<tr><th scope="row">${label} (${unit})</th><td>${nutrientText(sum)}</td><td>${nutrientText(known ? sum / portions : null)}</td><td>${nutrientText(known && weight ? sum * 100 / weight : null)}</td></tr>`;
+      return `<tr><th scope="row">${label} (${unit})</th><td data-label="Gesamt">${nutrientText(sum)}</td><td data-label="Pro Portion">${nutrientText(known ? sum / portions : null)}</td><td data-label="Pro 100 g">${nutrientText(known && weight ? sum * 100 / weight : null)}</td></tr>`;
     }).join("");
     els.editor.innerHTML = `<article class="recipe-sheet">
       <div class="recipe-heading">
@@ -4129,10 +4129,19 @@
     const inGroup = row => group === "alle" || (group === "eigene" ? row.source === "custom" : nutrientGroupForCategory(row.category) === group);
     const categoryOptions = categories.filter(category => allRows.some(row => inGroup(row) && row.category === category));
     const category = categoryOptions.includes(state.nutrientCategory) ? state.nutrientCategory : "alle";
+    const coverage = state.nutrientCoverage;
+    const coverageOptions = [
+      ["all", "Alle Daten"],
+      ["core", "Hauptwerte vollständig"],
+      ["full", "Alle 8 Werte"]
+    ];
+    const coverageCount = row => nutrientColumns.filter(([field]) => Number.isFinite(row[field])).length;
+    const hasCoreValues = row => coreNutrientFields.every(field => Number.isFinite(row[field]));
     function matches(row) {
       const terms = normalizeForSearch(state.nutrientSearch).split(/\s+/);
       const text = normalizeForSearch([row.name, ...(row.aliases || []), prettyCategoryName(row.category)].join(" "));
-      return inGroup(row) && (category === "alle" || row.category === category) && terms.every(term => text.includes(term));
+      const matchesCoverage = coverage === "all" || (coverage === "core" ? hasCoreValues(row) : coverageCount(row) === nutrientColumns.length);
+      return inGroup(row) && (category === "alle" || row.category === category) && terms.every(term => text.includes(term)) && matchesCoverage;
     }
     const rows = allRows.filter(matches);
     const selected = rows.find(row => row.name === state.selectedCustomNutrient);
@@ -4147,13 +4156,14 @@
           <label>Zutat suchen<input id="catalogSearch" type="search" value="${escapeAttr(state.nutrientSearch)}" placeholder="Name oder Synonym"></label>
           <label>Gruppe<select id="catalogGroup">${["alle", ...groups].map(key => `<option value="${escapeAttr(key)}" ${key === group ? "selected" : ""}>${escapeHtml(nutrientGroupLabel(key))}</option>`).join("")}</select></label>
           <label>Kategorie<select id="catalogCategory">${["alle", ...categoryOptions].map(key => `<option value="${escapeAttr(key)}" ${key === category ? "selected" : ""}>${escapeHtml(prettyCategoryName(key))}</option>`).join("")}</select></label>
+          <label>Datenabdeckung<select id="catalogCoverage">${coverageOptions.map(([key, label]) => `<option value="${key}" ${key === coverage ? "selected" : ""}>${label}</option>`).join("")}</select></label>
         </div>
         <p class="catalog-count" role="status">${rows.length} von ${allRows.length} Zutaten · je 100 g bzw. 100 ml · – = keine Angabe</p>
-        <div class="table-wrapper catalog-scroll" tabindex="0" aria-label="Nährwerttabelle horizontal scrollen"><table class="catalog-table">
+        <div class="table-wrapper catalog-scroll" tabindex="0" aria-label="Nährwerttabelle"><table class="catalog-table">
           <thead><tr><th>Zutat</th>${nutrientColumns.map(([, label, unit]) => `<th scope="col">${label}<br>(${unit})</th>`).join("")}</tr></thead>
           <tbody>${rows.map((row, i) => `<tr class="${row === selected ? "chosen" : ""}">
-            <th scope="row"><button class="catalog-select" data-row="${i}" aria-pressed="${row === selected}">${escapeHtml(row.name)}</button><small>${escapeHtml(prettyCategoryName(row.category))}${row.source === "custom" && baseNames.has(row.name) ? " · angepasst" : ""}</small></th>
-            ${nutrientColumns.map(([field]) => `<td>${nutrientText(row[field])}</td>`).join("")}</tr>`).join("")}</tbody>
+            <th scope="row"><button class="catalog-select" data-row="${i}" aria-pressed="${row === selected}">${escapeHtml(row.name)}</button><small>${escapeHtml(prettyCategoryName(row.category))}${row.source === "custom" && baseNames.has(row.name) ? " · angepasst" : ""} · ${coverageCount(row)}/8 Angaben</small></th>
+            ${nutrientColumns.map(([field, label]) => `<td data-label="${escapeAttr(label)}">${nutrientText(row[field])}</td>`).join("")}</tr>`).join("")}</tbody>
         </table></div>${rows.length ? "" : '<p class="empty">Keine passende Zutat gefunden.</p>'}
       </section>`;
     function changeFilter(id, key, eventName) {
@@ -4167,6 +4177,7 @@
     changeFilter("catalogSearch", "nutrientSearch", "input");
     changeFilter("catalogGroup", "nutrientGroup", "change");
     changeFilter("catalogCategory", "nutrientCategory", "change");
+    changeFilter("catalogCoverage", "nutrientCoverage", "change");
     els.editor.querySelector(".catalog-table").addEventListener("click", event => {
       const button = event.target.closest("[data-row]");
       if (!button) return;
@@ -4857,7 +4868,6 @@
     });
   });
   els.openUrlImportBtn?.addEventListener("click", openUrlImportModal);
-  els.printNavBtn.addEventListener("click", () => window.print());
 
   // Refresh-Button
   els.refreshBtn.addEventListener("click", () => {
