@@ -24,7 +24,11 @@ const buildDate = process.env.BUILD_DATE || 'unknown';
 const allowedOrigin = process.env.ALLOWED_ORIGIN || 'http://localhost:3000';
 app.use(cors({ origin: allowedOrigin }));
 app.use(express.json({ limit: '5mb' }));
-app.use(express.static(rootDir));
+// Nur die Dateien ausliefern, die der Browser braucht (kein Quellcode, keine Datenbank)
+const publicFiles = ['index.html', 'kochbuch-dashboard.html', 'kochbuch.css', 'naehrwerte.js', 'kochbuch-icon.png', 'kochbuch-icon.svg'];
+for (const file of publicFiles) {
+  app.get('/' + file, (req, res) => res.sendFile(join(rootDir, file)));
+}
 
 if (!fs.existsSync(dbPath)) {
   fs.writeFileSync(dbPath, '');
@@ -68,6 +72,24 @@ db.exec(`
   );
 `);
 
+const extraNutrientFields = ['sugar', 'fiber', 'saturatedFat', 'salt'];
+db.transaction(() => {
+  const columns = db.prepare('PRAGMA table_info(nutrient_entries)').all();
+  for (const field of extraNutrientFields) {
+    if (!columns.some(column => column.name === field)) {
+      db.exec(`ALTER TABLE nutrient_entries ADD COLUMN ${field} REAL`);
+    }
+  }
+})();
+const nutrientFields = ['name', 'kcal', 'protein', 'carbs', 'fat', ...extraNutrientFields, 'updated_at'];
+const upsertNutrient = db.prepare(`
+  INSERT INTO nutrient_entries (${nutrientFields.join(', ')})
+  VALUES (${nutrientFields.map(field => '@' + field).join(', ')})
+  ON CONFLICT(name) DO UPDATE SET
+  ${nutrientFields.slice(1).map(field => field + ' = excluded.' + field).join(', ')}
+`);
+const previousNutrient = db.prepare('SELECT * FROM nutrient_entries WHERE name = ?');
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS folders (
     id TEXT PRIMARY KEY,
@@ -82,7 +104,17 @@ if (!columns.some((col) => col.name === 'folder_id')) {
   db.exec("ALTER TABLE recipes ADD COLUMN folder_id TEXT DEFAULT NULL");
 }
 
-const recipeColumns = ['name', 'category', 'portions', 'prepTime', 'cookingTime', 'difficulty', 'tags', 'ingredients', 'steps'];
+if (!columns.some(col => col.name === 'favorite')) {
+  db.exec('ALTER TABLE recipes ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0');
+}
+
+if (!columns.some(col => col.name === 'source_imported_at')) {
+  db.exec("ALTER TABLE recipes ADD COLUMN source_imported_at TEXT DEFAULT ''");
+}
+
+const loginFailures = new Map();
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_FAILURES = 10;
 
 const authPassword = String(process.env.KOCHBUCH_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || '').trim();
 const authSessionTtlHours = Math.max(1, Number(process.env.AUTH_SESSION_TTL_HOURS) || 24);
@@ -166,10 +198,10 @@ function recipeInsertStatement() {
   return db.prepare(`
     INSERT INTO recipes (
       id, name, category, portions, prepTime, cookingTime, difficulty, tags,
-      source_url, folder_id, ingredients_json, steps_json, created_at, updated_at
+      favorite, source_url, source_imported_at, folder_id, ingredients_json, steps_json, created_at, updated_at
     ) VALUES (
       @id, @name, @category, @portions, @prepTime, @cookingTime, @difficulty, @tags,
-      @source_url, @folder_id, @ingredients, @steps, @created_at, @updated_at
+      @favorite, @source_url, @source_imported_at, @folder_id, @ingredients, @steps, @created_at, @updated_at
     )
   `);
 }
@@ -184,7 +216,9 @@ function recipeDbParams(recipe, now) {
     cookingTime: recipe.cookingTime,
     difficulty: recipe.difficulty,
     tags: recipe.tags,
+    favorite: recipe.favorite ? 1 : 0,
     source_url: recipe.sourceUrl,
+    source_imported_at: recipe.sourceImportedAt,
     folder_id: recipe.folderId,
     ingredients: JSON.stringify(recipe.ingredients),
     steps: JSON.stringify(recipe.steps),
@@ -214,7 +248,9 @@ function serializeRecipe(row) {
     cookingTime: row.cookingTime,
     difficulty: row.difficulty,
     tags: row.tags,
+    favorite: Boolean(row.favorite),
     sourceUrl: row.source_url || '',
+    sourceImportedAt: row.source_imported_at || '',
     folderId: row.folder_id,
     ingredients: JSON.parse(row.ingredients_json || '[]'),
     steps: JSON.parse(row.steps_json || '[]'),
@@ -235,7 +271,9 @@ function normalizeRecipe(input) {
     cookingTime: clampString(input.cookingTime || '', 100),
     difficulty: clampString(input.difficulty || 'mittel', 20),
     tags: clampString(input.tags || '', 300),
+    favorite: Boolean(input.favorite),
     sourceUrl: normalizeSourceUrl(input.sourceUrl),
+    sourceImportedAt: clampString(input.sourceImportedAt || '', 40),
     folderId: input.folderId ? clampString(input.folderId, 80) : null,
     ingredients: ingredients.map(normalizeIngredient),
     steps: steps.map((step) => clampString(step, 2000))
@@ -244,7 +282,14 @@ function normalizeRecipe(input) {
 
 function normalizeNutrient(input) {
   const name = clampString(input?.name, 120).trim();
+  const previous = previousNutrient.get(name);
+  const extra = Object.fromEntries(extraNutrientFields.map(field => {
+    const raw = Object.hasOwn(input || {}, field) ? input[field] : previous?.[field];
+    const value = typeof raw === 'number' ? raw : NaN;
+    return [field, Number.isFinite(value) && value >= 0 ? value : null];
+  }));
   return {
+    ...extra,
     name,
     kcal: Number(input?.kcal) || 0,
     protein: Number(input?.protein) || 0,
@@ -282,10 +327,20 @@ app.post('/api/auth/login', (req, res) => {
     return res.status(400).json({ error: 'Passwort ist erforderlich.' });
   }
 
+  const now = Date.now();
+  let attempts = loginFailures.get(req.ip);
+  if (!attempts || attempts.until <= now) attempts = { count: 0, until: now + LOGIN_WINDOW_MS };
+  if (attempts.count >= LOGIN_MAX_FAILURES) {
+    return res.status(429).json({ error: 'Zu viele Fehlversuche. Bitte in 15 Minuten erneut probieren.' });
+  }
+
   if (!timingSafeTextEquals(password, authPassword)) {
+    attempts.count += 1;
+    loginFailures.set(req.ip, attempts);
     return res.status(401).json({ error: 'Falsches Passwort.' });
   }
 
+  loginFailures.delete(req.ip);
   const token = crypto.randomBytes(32).toString('hex');
   const expiresAt = Date.now() + authSessionTtlHours * 60 * 60 * 1000;
   authSessions.set(token, expiresAt);
@@ -356,7 +411,7 @@ app.get('/api/nutrients/online-search', requireAuth, async (req, res) => {
   } else {
     url.searchParams.set('q', searchQuery);
     url.searchParams.set('langs', 'de,en');
-    url.searchParams.set('page_size', '8');
+    url.searchParams.set('page_size', '24');
     url.searchParams.set('fields', fields);
   }
 
@@ -405,34 +460,6 @@ app.post('/api/recipes', requireAuth, (req, res) => {
   res.status(201).json({ ...recipe, createdAt: now, updatedAt: now });
 });
 
-app.post('/api/recipes/sync', requireAuth, (req, res) => {
-  const recipes = Array.isArray(req.body?.recipes) ? req.body.recipes : null;
-  if (!recipes || recipes.length > 500) {
-    return res.status(400).json({ error: 'recipes muss ein Array mit maximal 500 Einträgen sein' });
-  }
-
-  const normalizedRecipes = [];
-  const ids = new Set();
-  for (const input of recipes) {
-    const validation = validateCompleteRecipePayload(input);
-    if (!validation.ok) return res.status(400).json({ error: validation.error });
-    const recipe = normalizeRecipe(input);
-    recipe.id = recipe.id || crypto.randomUUID();
-    if (ids.has(recipe.id)) return res.status(400).json({ error: 'Rezept-IDs müssen eindeutig sein' });
-    ids.add(recipe.id);
-    normalizedRecipes.push(recipe);
-  }
-
-  const now = new Date().toISOString();
-  const replaceRecipes = db.transaction(() => {
-    db.prepare('DELETE FROM recipes').run();
-    const insert = recipeInsertStatement();
-    normalizedRecipes.forEach((recipe) => insert.run(recipeDbParams(recipe, now)));
-  });
-  replaceRecipes();
-  res.json({ ok: true, count: normalizedRecipes.length });
-});
-
 app.put('/api/recipes/:id', requireAuth, (req, res) => {
   const { id } = req.params;
   const existing = db.prepare('SELECT * FROM recipes WHERE id = ?').get(id);
@@ -446,7 +473,11 @@ app.put('/api/recipes/:id', requireAuth, (req, res) => {
     return res.status(400).json({ error: validation.error });
   }
 
-  const recipe = normalizeRecipe({ ...existing, ...req.body, id });
+  if (req.body.baseUpdatedAt && req.body.baseUpdatedAt !== existing.updated_at) {
+    return res.status(409).json({ error: 'Das Rezept wurde inzwischen an anderer Stelle geändert.' });
+  }
+
+  const recipe = normalizeRecipe({ ...serializeRecipe(existing), ...req.body, id });
   const now = new Date().toISOString();
 
   const stmt = db.prepare(`
@@ -459,7 +490,9 @@ app.put('/api/recipes/:id', requireAuth, (req, res) => {
       cookingTime = @cookingTime,
       difficulty = @difficulty,
       tags = @tags,
+      favorite = @favorite,
       source_url = @source_url,
+      source_imported_at = @source_imported_at,
       folder_id = @folder_id,
       ingredients_json = @ingredients,
       steps_json = @steps,
@@ -476,7 +509,9 @@ app.put('/api/recipes/:id', requireAuth, (req, res) => {
     cookingTime: recipe.cookingTime,
     difficulty: recipe.difficulty,
     tags: recipe.tags,
+    favorite: recipe.favorite ? 1 : 0,
     source_url: recipe.sourceUrl,
+    source_imported_at: recipe.sourceImportedAt,
     folder_id: recipe.folderId,
     ingredients: JSON.stringify(recipe.ingredients),
     steps: JSON.stringify(recipe.steps),
@@ -488,6 +523,10 @@ app.put('/api/recipes/:id', requireAuth, (req, res) => {
 
 app.delete('/api/recipes/:id', requireAuth, (req, res) => {
   const { id } = req.params;
+  const existing = db.prepare('SELECT updated_at FROM recipes WHERE id = ?').get(id);
+  if (existing && req.query.base && req.query.base !== existing.updated_at) {
+    return res.status(409).json({ error: 'Das Rezept wurde inzwischen an anderer Stelle geändert.' });
+  }
   const info = db.prepare('DELETE FROM recipes WHERE id = ?').run(id);
 
   if (info.changes === 0) {
@@ -502,34 +541,21 @@ app.get('/api/folders', (req, res) => {
   res.json(rows);
 });
 
-app.post('/api/folders/sync', requireAuth, (req, res) => {
-  const folders = Array.isArray(req.body?.folders) ? req.body.folders : null;
-  if (!folders || folders.length > 200) {
-    return res.status(400).json({ error: 'folders muss ein Array mit maximal 200 Einträgen sein' });
-  }
-
-  const normalizedFolders = [];
-  const ids = new Set();
-  for (const input of folders) {
-    const id = clampString(input?.id, 80);
-    const name = clampString(input?.name, 120).trim();
-    if (!id || !name) return res.status(400).json({ error: 'Ordner benötigen eine ID und einen Namen' });
-    if (ids.has(id)) return res.status(400).json({ error: 'Ordner-IDs müssen eindeutig sein' });
-    ids.add(id);
-    normalizedFolders.push({ id, name });
-  }
-
+app.put('/api/folders/:id', requireAuth, (req, res) => {
+  const id = clampString(req.params.id, 80);
+  const name = clampString(req.body?.name, 120).trim();
+  if (!id || !name) return res.status(400).json({ error: 'Ordner benötigen eine ID und einen Namen' });
   const now = new Date().toISOString();
-  const replaceFolders = db.transaction(() => {
-    db.prepare('DELETE FROM folders').run();
-    const insert = db.prepare(`
-      INSERT INTO folders (id, name, created_at, updated_at)
-      VALUES (@id, @name, @created_at, @updated_at)
-    `);
-    normalizedFolders.forEach((folder) => insert.run({ ...folder, created_at: now, updated_at: now }));
-  });
-  replaceFolders();
-  res.json({ ok: true, count: normalizedFolders.length });
+  db.prepare(`
+    INSERT INTO folders (id, name, created_at, updated_at) VALUES (@id, @name, @now, @now)
+    ON CONFLICT(id) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at
+  `).run({ id, name, now });
+  res.json({ id, name });
+});
+
+app.delete('/api/folders/:id', requireAuth, (req, res) => {
+  db.prepare('DELETE FROM folders WHERE id = ?').run(req.params.id);
+  res.json({ ok: true });
 });
 
 app.post('/api/recipes/reset', requireAuth, (req, res) => {
@@ -538,15 +564,8 @@ app.post('/api/recipes/reset', requireAuth, (req, res) => {
 });
 
 app.get('/api/nutrients', (req, res) => {
-  const rows = db.prepare('SELECT name, kcal, protein, carbs, fat, updated_at FROM nutrient_entries ORDER BY name COLLATE NOCASE ASC').all();
-  res.json(rows.map((row) => ({
-    name: row.name,
-    kcal: row.kcal,
-    protein: row.protein,
-    carbs: row.carbs,
-    fat: row.fat,
-    updatedAt: row.updated_at
-  })));
+  const rows = db.prepare('SELECT * FROM nutrient_entries ORDER BY name COLLATE NOCASE ASC').all();
+  res.json(rows.map(({ updated_at, ...values }) => ({ ...values, updatedAt: updated_at })));
 });
 
 app.post('/api/nutrients', requireAuth, (req, res) => {
@@ -556,23 +575,7 @@ app.post('/api/nutrients', requireAuth, (req, res) => {
   }
 
   const now = new Date().toISOString();
-  db.prepare(`
-    INSERT INTO nutrient_entries (name, kcal, protein, carbs, fat, updated_at)
-    VALUES (@name, @kcal, @protein, @carbs, @fat, @updated_at)
-    ON CONFLICT(name) DO UPDATE SET
-      kcal = excluded.kcal,
-      protein = excluded.protein,
-      carbs = excluded.carbs,
-      fat = excluded.fat,
-      updated_at = excluded.updated_at
-  `).run({
-    name: nutrient.name,
-    kcal: nutrient.kcal,
-    protein: nutrient.protein,
-    carbs: nutrient.carbs,
-    fat: nutrient.fat,
-    updated_at: now
-  });
+  upsertNutrient.run({ ...nutrient, updated_at: now });
 
   res.status(201).json({ ...nutrient, updatedAt: now });
 });
@@ -596,11 +599,7 @@ app.post('/api/nutrients/sync', requireAuth, (req, res) => {
   const now = new Date().toISOString();
   const replaceNutrients = db.transaction(() => {
     db.prepare('DELETE FROM nutrient_entries').run();
-    const insert = db.prepare(`
-      INSERT INTO nutrient_entries (name, kcal, protein, carbs, fat, updated_at)
-      VALUES (@name, @kcal, @protein, @carbs, @fat, @updated_at)
-    `);
-    normalizedNutrients.forEach((nutrient) => insert.run({ ...nutrient, updated_at: now }));
+    normalizedNutrients.forEach(nutrient => upsertNutrient.run({ ...nutrient, updated_at: now }));
   });
   replaceNutrients();
   res.json({ ok: true, count: normalizedNutrients.length });

@@ -23,6 +23,10 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
 
+      - name: Install dependencies
+        working-directory: server
+        run: npm ci
+
       - name: Run tests
         working-directory: server
         run: npm test

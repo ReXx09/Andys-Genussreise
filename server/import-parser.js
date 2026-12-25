@@ -92,6 +92,10 @@ function normalizeIngredient(input) {
     amount: Number(input?.amount) || 0,
     unit: clampString(input?.unit, 20),
     nutrientKey: clampString(input?.nutrientKey, 120),
+    ...(input?.manualNutrients === true ? { manualNutrients: true } : {}),
+    ...Object.fromEntries(['fiber', 'sugar', 'salt', 'saturatedFat']
+      .filter(field => Number.isFinite(input?.[field]) && input[field] >= 0)
+      .map(field => [field, input[field]])),
     kcal: Number(input?.kcal) || 0,
     protein: Number(input?.protein) || 0,
     carbs: Number(input?.carbs) || 0,

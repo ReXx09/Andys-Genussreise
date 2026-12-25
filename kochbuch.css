@@ -1,0 +1,85 @@
+.brand, .recipe-heading h1, .catalog h1, #recipeListPanel h2, .recipe-title, .recipe-content h2 { font-family: Georgia, "Times New Roman", serif; }
+.brand { color: var(--text); font-weight: bold; font-size: 1.25rem; margin-right: 1rem; }
+.nav-bar { background: var(--card-bg); }
+.recipe-title, .catalog-select { border: 0; box-shadow: none; background: transparent; padding: 0; text-align: left; color: var(--text); white-space: normal; }
+.recipe-title { font-size: 1.2rem; line-height: 1.2; }
+.recipe-title:hover, .catalog-select:hover { background: transparent; color: var(--primary); }
+.sort-label { display: flex; align-items: center; gap: .6rem; font-size: .85rem; margin: .4rem 0 1rem; }
+.sort-label select { min-width: 0; }
+.recipe-sheet, .catalog, .recipe-content > section, #mainPanel, .workspace-scroll-card { min-width: 0; }
+.recipe-heading { padding: clamp(16px, 3vw, 36px); border-bottom: 2px solid #ad6f46; background: #f5ebdd; border-radius: 12px 12px 0 0; }
+.recipe-heading h1, .catalog h1 { font-size: clamp(1.7rem, 3.2vw, 2.8rem); line-height: 1.12; margin: .3em 0; overflow-wrap: anywhere; }
+.recipe-heading p, .sheet-tags, .catalog-count { font-size: .9rem; color: var(--text-muted); }
+.sheet-actions, .catalog-filters { display: flex; gap: .65rem; flex-wrap: wrap; align-items: center; }
+.sheet-actions { margin-top: 1rem; }
+.sheet-actions a { color: var(--text); }
+.recipe-content { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.2fr); gap: 1.5rem; padding: 1.5rem .3rem; }
+.sheet-tags, .catalog-count { margin: .75rem 0; }
+.sheet-ingredients { list-style: none; }
+.sheet-ingredients li { display: flex; gap: .7rem; justify-content: space-between; padding: .5rem 0; border-bottom: 1px solid var(--border); }
+.sheet-ingredients b { text-align: right; }
+.sheet-steps { padding-left: 1.6rem; }
+.sheet-steps li { padding: .2rem 0 .75rem .4rem; white-space: pre-line; }
+.sheet-steps li::marker { color: var(--primary); font-weight: bold; }
+.sheet-analysis { border-top: 1px solid var(--border); padding: 1rem 0; }
+.sheet-analysis summary { font-weight: bold; cursor: pointer; margin-bottom: .75rem; }
+.sheet-analysis table { min-width: 330px; }
+.catalog-filters { align-items: end; margin: 1rem 0; }
+.catalog-filters label, .online-search-row label { display: grid; gap: .25rem; flex: 1 1 10rem; font-size: .87rem; }
+.catalog-scroll { max-height: 58vh; overflow: auto; }
+.catalog-table { width: 100%; min-width: 800px; }
+.catalog-table th, .catalog-table td { text-align: right; font-variant-numeric: tabular-nums; }
+.catalog-table th:first-child { text-align: left; min-width: 160px; }
+.catalog-table tbody th { background: var(--card-bg); }
+.catalog-table thead th { position: sticky; top: 0; z-index: 1; background: var(--card-bg); }
+.catalog-select { font: inherit; font-weight: bold; }
+.catalog-table small { display: block; color: var(--text-muted); font-weight: normal; }
+.catalog-table .chosen { outline: 2px solid var(--primary); outline-offset: -2px; }
+.modal { max-height: 90dvh; overflow-y: auto; }
+.modal-overlay:not(.open) { visibility: hidden; }
+#onlineNutrientModal .online-search-row { align-items: end; }
+#onlineNutrientModal .online-result:disabled { opacity: .8; }
+body.dark-mode .recipe-heading { background: #38312a; }
+@media screen and (min-width: 881px) {
+ main { max-width: 1500px; height: calc(var(--dashboard-viewport-height, 100dvh) - 96px); }
+ .grid { grid-template-columns: minmax(260px, 30%) minmax(0, 1fr); gap: 14px; }
+ main:has(.nutrients-layout) { grid-template-rows: minmax(0, 1fr); }
+}
+@media screen and (max-width: 880px) {
+ .brand { display: none; }
+ .recipe-content { grid-template-columns: 1fr; }
+ main:has(.nutrients-layout) { grid-template-rows: minmax(0,1fr); }
+ .mobile-actions.nutrient-actions-mode { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; }
+ .mobile-actions.nutrient-actions-mode button { min-width: 0; padding-inline: 3px; }
+ main { padding-bottom: 116px; }
+ .catalog-scroll { max-height: none; }
+}
+@media print {
+ .brand, #editor, .mobile-actions, .toast-stack { display: none !important; }
+ body, main, .workspace-scroll-card, .grid, #mainPanel { display: block; height: auto !important; overflow: visible; }
+ body.view-nutrients #editor { display: block !important; overflow: visible; }
+ body.view-nutrients .print-area, body.view-nutrients .catalog-filters { display: none !important; }
+ body.view-nutrients .catalog-scroll { max-height: none; overflow: visible; }
+ body.view-nutrients .catalog-table { min-width: 0; font-size: 8pt; }
+ body.view-nutrients .catalog-table thead th { position: static; }
+}
+@media screen and (min-width: 881px) {
+ main:has(.recipe-sheet) .mobile-actions { display: none; }
+ main:has(.recipe-sheet) { padding-bottom: 12px; }
+}
+@media screen and (max-width: 880px) {
+ main:has(.recipe-sheet) #mobileAddIngredientBtn, main:has(.recipe-sheet) #mobileAddStepBtn { display: none; }
+ main:has(.recipe-sheet) { padding-bottom: 65px; }
+ #recipeToolbar { gap: .45rem; padding: 8px; }
+ #recipeToolbar .toolbar-right, #searchInput { width: 100%; }
+ .recipe-toolbar-filters { flex-wrap: nowrap; overflow-x: auto; }
+}
+body.dark-mode .mobile-actions { background: var(--card-bg); }
+body.dark-mode .catalog-table .chosen { outline-color: #e7a569; }
+.catalog-scroll { overscroll-behavior-x: contain; }
+.recipe-title { font-weight: 650; }
+@media print {
+ body.view-nutrients .catalog-table th, body.view-nutrients .catalog-table td { padding: 2px 5px; }
+ body.view-nutrients .catalog-select { min-height: 0 !important; padding: 0; line-height: 1.2; }
+ body.view-nutrients .catalog-table small { display: inline; margin-left: 6px; }
+}

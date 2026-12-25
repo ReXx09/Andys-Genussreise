@@ -27,3 +27,20 @@ docker start kochbuch-dashboard
 ```
 
 Bei einem anderen `DATA_DIR` den Quellpfad entsprechend anpassen. Backups sollten außerhalb des Appdata-Verzeichnisses liegen und regelmäßig aufbewahrt werden.
+
+## V2.1 aus dem ZIP auf Unraid bauen
+
+Die Compose-Datei verwendet standardmäßig ein Image aus GHCR. Für den ZIP-Stand lässt sich ein eigenes Image mit eindeutigem Tag lokal bauen. Im entpackten Projektordner ausführen und die bestehende Konfiguration für `.env`, Compose-Projektname und Datenverzeichnis weiterverwenden.
+
+```bash
+docker build -t andys-genussreise:2.1 .
+```
+
+Vor dem ersten Start den bestehenden Container anhalten und das gesamte bisherige Datenverzeichnis außerhalb von Appdata sichern. Dann für den Dienst `kochbuch` in Dockge oder Compose den Image-Namen auf `andys-genussreise:2.1` setzen. Den bestehenden Stack mit demselben Volume und Port aktualisieren.
+
+```bash
+docker compose up -d --pull never kochbuch
+docker compose ps
+```
+
+Beim Start ergänzt die Anwendung die vorhandenen SQLite-Tabellen um vier optionale Nährwertfelder und den Favoritenstatus. Frühere Einträge ohne Zusatzangaben erhalten dort leere Werte. Anschließend ein vorhandenes Rezept öffnen und eine eigene Zutat nach dem Speichern erneut laden. Für ein Rollback den Container anhalten und den gesicherten Datenordner sowie die bisherige Image-Version wiederherstellen.

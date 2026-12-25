@@ -1358,14 +1358,101 @@
     .muted { color: var(--text-muted); font-size: 0.8rem; }
     .mt-1 { margin-top: 8px; }
     .mb-1 { margin-bottom: 8px; }
+
+    /* Genussreise 2.0 – visuelle Hierarchie und Bedienkomfort */
+    :root {
+      --primary: #b85c2a;
+      --primary-dark: #91431e;
+      --bg: #f5f1eb;
+      --card-bg: #fffdf9;
+      --border: #e6ddd2;
+      --radius: 18px;
+      --radius-sm: 12px;
+      --shadow: 0 8px 26px rgba(67, 45, 28, .07);
+      --shadow-hover: 0 14px 34px rgba(67, 45, 28, .12);
+    }
+    body { line-height: 1.58; }
+    header {
+      background: linear-gradient(118deg, #6d3e2b 0%, #a9572d 58%, #c8793f 100%);
+      padding: 20px clamp(16px, 3vw, 36px) 18px;
+    }
+    header h1 { letter-spacing: -.035em; }
+    .nav-bar { padding-inline: clamp(12px, 3vw, 36px); min-height: 48px; }
+    .nav-bar a, .nav-bar button { padding: 13px 9px 11px; }
+    .workspace-scroll-card, .toolbar, .modal {
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    button, input, select, textarea { font: inherit; }
+    button { transition: transform .16s ease, box-shadow .16s ease, background .16s ease; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 3px solid rgba(184,92,42,.35); outline-offset: 2px;
+    }
+    .recipe-card { border-radius: 15px; padding: 14px; }
+    .recipe-card:hover, .folder-item:hover { transform: translateY(-1px); }
+    .metric { border-radius: 14px; padding: 13px; }
+    .nutrient-base-table { border-collapse: separate; border-spacing: 0; }
+    .nutrient-base-table th { position: sticky; top: 0; z-index: 1; }
+    #nutrientList { min-width: 0; }
+    #nutrientList .nutrient-table-wrap { overflow: auto; max-height: 52vh; border: 1px solid var(--border); border-radius: 12px; }
+    #nutrientList table { width: 100%; border-collapse: separate; border-spacing: 0; }
+    #nutrientList th, #nutrientList td { padding: 9px 10px; white-space: nowrap; }
+    #nutrientList th { background: #f4ece3; color: #65432f; }
+    #nutrientList tr:nth-child(even) td { background: rgba(184,92,42,.035); }
+    #onlineNutrientModal .online-search-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; margin:14px 0 8px; }
+    #onlineNutrientModal .online-search-row input { min-width:0; }
+    #onlineNutrientModal .online-result { grid-template-columns:minmax(0,1.3fr) minmax(100px,.7fr) minmax(220px,1.4fr); }
+    #onlineNutrientModal .online-result-nutrients { display:flex; flex-wrap:wrap; gap:4px 10px; }
+    .nutrient-source-note { margin: 8px 0 12px; font-size:.82rem; color:var(--text-muted); }
+    #nutrientList .nutrient-base-table { min-width: 1080px !important; table-layout: auto; }
+    #nutrientList .nutrient-base-table th:first-child { min-width: 190px; }
+    #nutrientList .nutrient-base-table th:nth-child(2) { min-width: 150px; }
+    #nutrientList .nutrient-base-table th { white-space: nowrap; }
+    /* ===== Layout-Korrekturen 2.2 ===== */
+    main { grid-template-columns: minmax(0, 1fr); }
+    .nav-bar .refresh-feedback { display: none; }
+    .nav-bar .refresh-feedback.show { display: inline; }
+    #confirmModal { z-index: 2100; }
+    @media screen and (min-width: 881px) {
+      body { display: flex; flex-direction: column; height: 100vh; height: var(--dashboard-viewport-height, 100dvh); }
+      body > .nav-bar { flex: none; }
+      body > main { flex: 1; width: 100%; height: auto !important; min-height: 0; margin-block: 12px; padding-bottom: 12px; }
+      body.view-nutrients > main { padding-bottom: 78px; }
+    }
+    /* Bis 1200 px wandern die Aktionen ins Menü, damit die Leiste einzeilig bleibt */
+    @media screen and (max-width: 1200px) {
+      .nav-bar .spacer { display: none; }
+      #mobileNavToggle { display: inline-flex; margin-left: auto; }
+      .nav-bar .nav-actions { display: none; flex: 1 0 100%; flex-wrap: wrap; align-items: center; gap: 4px 10px; border-top: 1px solid var(--border); padding-top: 8px; }
+      .nav-bar.expanded .nav-actions { display: flex; }
+    }
+    /* Niedrige Bildschirme (Handy quer): ganze Seite scrollen */
+    @media screen and (max-width: 1100px) and (max-height: 500px) {
+      body { display: block; height: auto; overflow: auto; }
+      body > main { display: block; height: auto !important; overflow: visible; padding-bottom: 90px; }
+      main .workspace-scroll-card { height: auto; overflow: visible; display: block; }
+      main .toolbar { margin-bottom: 12px; }
+    }
+
+    @media (max-width: 700px) {
+      header { padding-block: 15px; }
+      main { padding-inline: 10px; }
+      .workspace-scroll-card { padding: 8px; }
+      #onlineNutrientModal .online-search-row { grid-template-columns: 1fr; }
+      #onlineNutrientModal .online-result { grid-template-columns: 1fr; gap:5px; }
+      #nutrientList .nutrient-table-wrap { max-height: 48vh; }
+    }
+
   </style>
+  <link rel="stylesheet" href="kochbuch.css">
 </head>
 <body>
 
 <!-- ===== NAVIGATIONSLEISTE ===== -->
 <nav class="nav-bar no-print">
-  <a href="#" class="active" data-view="recipes">📖 Rezepte</a>
-  <a href="#" data-view="nutrients">📊 Nährwerte verwalten</a>
+  <span class="brand">Andys Genussreise</span>
+  <a href="#" class="active" data-view="recipes">Rezepte</a>
+  <a href="#" data-view="nutrients">Nährwerte</a>
   <span class="spacer"></span>
   <button id="mobileNavToggle" class="ghost" type="button" aria-expanded="false" aria-controls="navActions" aria-label="Weitere Aktionen">☰ Mehr</button>
   <div class="nav-actions" id="navActions">
@@ -1394,7 +1481,7 @@
         </div>
     </div>
     <div class="toolbar-right">
-      <input id="searchInput" type="search" placeholder="Rezept suchen..." class="medium" />
+      <input id="searchInput" type="search" aria-label="Rezepte durchsuchen" placeholder="Rezept oder Zutat suchen" class="medium" />
     </div>
   </section>
 
@@ -1402,9 +1489,10 @@
   <div class="workspace-scroll-card">
   <section class="grid">
     <aside class="panel no-print" id="recipeListPanel">
-      <h2>📖 Rezepte</h2>
+      <h2>Rezeptsammlung</h2>
       <!-- Ordnerliste -->
       <div id="folderList" class="folder-list"></div>
+      <label class="sort-label">Sortierung <select id="recipeSort"><option value="name">Name A–Z</option><option value="time">Kürzeste Dauer</option><option value="kcal">Wenigste kcal pro Portion</option></select></label>
       <!-- Rezeptliste -->
       <div id="recipeList" class="recipe-list"></div>
     </aside>
@@ -1440,9 +1528,13 @@
         </div>
         <div class="inline-grid">
           <label>kcal <input type="number" id="newNutrientKcal" placeholder="0" /></label>
-          <label>Eiweiß (g) <input type="number" step="0.1" id="newNutrientProtein" placeholder="0" /></label>
-          <label>Kohlenhydrate (g) <input type="number" step="0.1" id="newNutrientCarbs" placeholder="0" /></label>
-          <label>Fett (g) <input type="number" step="0.1" id="newNutrientFat" placeholder="0" /></label>
+          <label>Eiweiß (g) <input type="number" min="0" step="any" id="newNutrientProtein" placeholder="0" /></label>
+          <label>Kohlenhydrate (g) <input type="number" min="0" step="any" id="newNutrientCarbs" placeholder="0" /></label>
+          <label>Fett (g) <input type="number" min="0" step="any" id="newNutrientFat" placeholder="0" /></label>
+          <label>Ballaststoffe (g) <input type="number" min="0" step="any" id="newNutrientFiber" placeholder="optional" /></label>
+          <label>Zucker (g) <input type="number" min="0" step="any" id="newNutrientSugar" placeholder="optional" /></label>
+          <label>davon gesättigte Fettsäuren (g) <input type="number" min="0" step="any" id="newNutrientSaturatedFat" placeholder="optional" /></label>
+          <label>Salz (g) <input type="number" min="0" step="any" id="newNutrientSalt" placeholder="optional" /></label>
         </div>
         <button type="submit" class="secondary">➕ Zutat hinzufügen</button>
       </form>
@@ -1455,13 +1547,16 @@
       <button class="close-btn" id="closeOnlineNutrientModal" aria-label="Online-Nährwertsuche schließen">✕</button>
       <h2 id="onlineNutrientTitle">🌐 Online-Nährwertsuche</h2>
       <p id="onlineNutrientQuery" class="muted"></p>
-      <form id="onlineBarcodeForm" style="display:flex; gap:8px; margin-bottom:10px;">
-        <input id="onlineNutrientBarcode" inputmode="numeric" autocomplete="off" placeholder="Barcode (optional)" aria-label="Barcode">
-        <button type="submit" class="secondary">Barcode suchen</button>
+      <form id="onlineSearchForm" class="online-search-row">
+        <label>Produkt, Marke oder Barcode<input id="onlineNutrientSearch" type="search" required maxlength="100" minlength="2" autocomplete="off"></label>
+        <button type="submit">Suchen</button>
       </form>
-      <input id="onlineNutrientFilter" type="search" placeholder="Treffer filtern, z. B. frisch, Bio oder Sauce..." aria-label="Online-Treffer filtern">
+      <div class="catalog-filters">
+        <label>Treffer filtern<input id="onlineNutrientFilter" type="search" placeholder="Produkt oder Marke"></label>
+        <label>Datenumfang<select id="coverageFilter"><option value="all">Alle Treffer</option><option value="core">Mit Energie und Makronährstoffen</option><option value="full">Alle acht Angaben</option></select></label>
+      </div>
       <div id="onlineNutrientResults" style="display:grid; gap:8px; max-height:420px; overflow-y:auto;"></div>
-      <p id="onlineNutrientFeedback" class="muted"></p>
+      <p id="onlineNutrientFeedback" role="status" class="muted"></p>
     </div>
   </div>
 
@@ -1584,9 +1679,13 @@
         </div>
         <div class="inline-grid">
           <label>kcal <input type="number" id="entryNutrientKcal" placeholder="0" /></label>
-          <label>Eiweiß (g) <input type="number" step="0.1" id="entryNutrientProtein" placeholder="0" /></label>
-          <label>Kohlenhydrate (g) <input type="number" step="0.1" id="entryNutrientCarbs" placeholder="0" /></label>
-          <label>Fett (g) <input type="number" step="0.1" id="entryNutrientFat" placeholder="0" /></label>
+          <label>Eiweiß (g) <input type="number" min="0" step="any" id="entryNutrientProtein" placeholder="0" /></label>
+          <label>Kohlenhydrate (g) <input type="number" min="0" step="any" id="entryNutrientCarbs" placeholder="0" /></label>
+          <label>Fett (g) <input type="number" min="0" step="any" id="entryNutrientFat" placeholder="0" /></label>
+          <label>Ballaststoffe (g) <input type="number" min="0" step="any" id="entryNutrientFiber" placeholder="optional" /></label>
+          <label>Zucker (g) <input type="number" min="0" step="any" id="entryNutrientSugar" placeholder="optional" /></label>
+          <label>gesättigte Fettsäuren (g) <input type="number" min="0" step="any" id="entryNutrientSaturatedFat" placeholder="optional" /></label>
+          <label>Salz (g) <input type="number" min="0" step="any" id="entryNutrientSalt" placeholder="optional" /></label>
         </div>
         <p id="nutrientEntryFeedback" class="muted"></p>
         <button type="submit" class="secondary" id="saveNutrientEntryBtn">💾 Speichern</button>
@@ -1630,6 +1729,19 @@
     "Udon",
     "Ramen"
   ];
+  const nutrientColumns = [
+    ["kcal", "Energie", "kcal"], ["protein", "Eiweiß", "g"], ["carbs", "Kohlenhydrate", "g"],
+    ["sugar", "davon Zucker", "g"], ["fat", "Fett", "g"], ["saturatedFat", "davon gesättigt", "g"],
+    ["fiber", "Ballaststoffe", "g"], ["salt", "Salz", "g"]
+  ];
+  const numberDE = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 3 });
+  function nutrientText(value) {
+    return Number.isFinite(value) ? numberDE.format(value) : "–";
+  }
+  function extraValues(row) {
+    return Object.fromEntries(["fiber", "sugar", "saturatedFat", "salt"].map(key =>
+      [key, Number.isFinite(row?.[key]) ? row[key] : null]));
+  }
   let userNutrientsCache = null;
 
   function buildBaseLibrary() {
@@ -1648,6 +1760,7 @@
           kcal: Number(item.kcal) || 0,
           protein: Number(item.protein) || 0,
           carbs: Number(item.carbs) || 0,
+          ...extraValues(item),
           fat: Number(item.fat) || 0
         };
         library[item.name] = values;
@@ -1673,8 +1786,20 @@
     }
     return userNutrientsCache;
   }
+  const pendingNutrientsKey = "kochbuch-pending-nutrients-v1";
+  function pendingNutrients() {
+    return JSON.parse(localStorage.getItem(pendingNutrientsKey) || "{}");
+  }
   function saveUserNutrients(userLib) {
-    userNutrientsCache = { ...(userLib || {}) };
+    const previous = JSON.parse(localStorage.getItem(USER_NUTRIENT_KEY) || "{}");
+    const pending = pendingNutrients();
+    for (const name of new Set([...Object.keys(previous), ...Object.keys(userLib)])) {
+      if (JSON.stringify(previous[name]) !== JSON.stringify(userLib[name])) {
+        pending[name] = { value: userLib[name] ?? null, revision: uid() };
+      }
+    }
+    localStorage.setItem(pendingNutrientsKey, JSON.stringify(pending));
+    userNutrientsCache = { ...userLib };
     localStorage.setItem(USER_NUTRIENT_KEY, JSON.stringify(userNutrientsCache));
     scheduleNutrientSync();
   }
@@ -1700,17 +1825,33 @@
       return raw ? JSON.parse(raw) : [];
     } catch { return []; }
   }
+  const PENDING_FOLDERS_KEY = "kochbuch-pending-folders-v1";
+  function pendingFolders() {
+    try { return JSON.parse(localStorage.getItem(PENDING_FOLDERS_KEY)) || {}; } catch { return {}; }
+  }
   function saveFolders(folders) {
-    localStorage.setItem(FOLDER_KEY, JSON.stringify(folders));
+    const pending = pendingFolders();
+    const before = new Map(loadFolders().map(f => [f.id, f.name]));
+    folders.forEach(f => {
+      if (before.get(f.id) !== f.name) pending[f.id] = { name: f.name, revision: uid() };
+      before.delete(f.id);
+    });
+    before.forEach((_, id) => { pending[id] = { name: null, revision: uid() }; });
+    localStorage.setItem(PENDING_FOLDERS_KEY, JSON.stringify(pending));
+    saveFoldersLocal(folders);
     scheduleFolderSync();
   }
 
   async function syncFoldersToApi() {
     if (!canEditData()) return;
-    await apiRequest('/folders/sync', {
-      method: 'POST',
-      body: JSON.stringify({ folders: loadFolders() })
-    });
+    for (const [id, change] of Object.entries(pendingFolders())) {
+      const path = `/folders/${encodeURIComponent(id)}`;
+      if (change.name === null) await apiRequest(path, { method: "DELETE" });
+      else await apiRequest(path, { method: "PUT", body: JSON.stringify({ name: change.name }) });
+      const pending = pendingFolders();
+      if (pending[id]?.revision === change.revision) delete pending[id];
+      localStorage.setItem(PENDING_FOLDERS_KEY, JSON.stringify(pending));
+    }
   }
 
   function scheduleFolderSync() {
@@ -1729,13 +1870,13 @@
   async function loadFoldersFromApi() {
     if (!backendMode) return;
     try {
-      const remoteFolders = await apiRequest('/folders');
-      const localFolders = loadFolders();
-      if (remoteFolders.length > 0 || localFolders.length === 0) {
-        saveFoldersLocal(remoteFolders);
-      } else if (canEditData()) {
-        await syncFoldersToApi();
+      const folders = new Map((await apiRequest('/folders')).map(f => [f.id, f]));
+      for (const [id, change] of Object.entries(pendingFolders())) {
+        if (change.name === null) folders.delete(id);
+        else folders.set(id, { id, name: change.name });
       }
+      saveFoldersLocal([...folders.values()]);
+      scheduleFolderSync();
     } catch (error) {
       console.warn("Ordner konnten nicht vom Server geladen werden:", error);
     }
@@ -1790,7 +1931,7 @@
   //  3.  STATE & HILFSFUNKTIONEN
   // ============================================================
   const STORAGE_KEY = "digitales-kochbuch-v1";
-  const PENDING_RECIPE_SYNC_KEY = "digitales-kochbuch-pending-recipe-sync";
+  const LEGACY_PENDING_KEY = "digitales-kochbuch-pending-recipe-sync";
   const AUTH_TOKEN_KEY = "digitales-kochbuch-auth-token";
   const API_BASE = "/api";
 
@@ -1808,6 +1949,9 @@
     recipes: [],
     selectedId: null,
     search: "",
+    nutrientSearch: "",
+    recipeSort: "name",
+    editRecipeId: null,
     view: "recipes",
     selectedFolderId: null,
     activeFilter: "all",
@@ -1843,13 +1987,17 @@
     newNutrientProtein: document.getElementById("newNutrientProtein"),
     newNutrientCarbs: document.getElementById("newNutrientCarbs"),
     newNutrientFat: document.getElementById("newNutrientFat"),
+    newNutrientFiber: document.getElementById("newNutrientFiber"),
+    newNutrientSugar: document.getElementById("newNutrientSugar"),
+    newNutrientSaturatedFat: document.getElementById("newNutrientSaturatedFat"),
+    newNutrientSalt: document.getElementById("newNutrientSalt"),
     nutrientFeedback: document.getElementById("nutrientFeedback"),
     onlineNutrientModal: document.getElementById("onlineNutrientModal"),
     closeOnlineNutrientModal: document.getElementById("closeOnlineNutrientModal"),
     onlineNutrientQuery: document.getElementById("onlineNutrientQuery"),
+    onlineSearchForm: document.getElementById("onlineSearchForm"),
+    onlineNutrientSearch: document.getElementById("onlineNutrientSearch"),
     onlineNutrientFilter: document.getElementById("onlineNutrientFilter"),
-    onlineBarcodeForm: document.getElementById("onlineBarcodeForm"),
-    onlineNutrientBarcode: document.getElementById("onlineNutrientBarcode"),
     onlineNutrientResults: document.getElementById("onlineNutrientResults"),
     onlineNutrientFeedback: document.getElementById("onlineNutrientFeedback"),
     openUrlImportBtn: document.getElementById("openUrlImportBtn"),
@@ -1919,6 +2067,10 @@
     entryNutrientProtein: document.getElementById("entryNutrientProtein"),
     entryNutrientCarbs: document.getElementById("entryNutrientCarbs"),
     entryNutrientFat: document.getElementById("entryNutrientFat"),
+    entryNutrientFiber: document.getElementById("entryNutrientFiber"),
+    entryNutrientSugar: document.getElementById("entryNutrientSugar"),
+    entryNutrientSaturatedFat: document.getElementById("entryNutrientSaturatedFat"),
+    entryNutrientSalt: document.getElementById("entryNutrientSalt"),
     saveNutrientEntryBtn: document.getElementById("saveNutrientEntryBtn"),
     mobileActions: document.getElementById("mobileActions"),
     mobileNewRecipeBtn: document.getElementById("mobileNewRecipeBtn"),
@@ -2002,6 +2154,7 @@
         showToast("Bitte zuerst ein Rezept auswählen.", "info");
         return;
       }
+      state.editRecipeId = recipe.id;
       recipe.ingredients.push(createIngredient());
       save();
       renderEditor();
@@ -2014,6 +2167,7 @@
         showToast("Bitte zuerst ein Rezept auswählen.", "info");
         return;
       }
+      state.editRecipeId = recipe.id;
       recipe.steps.push("");
       save();
       renderEditor();
@@ -2236,21 +2390,110 @@
     }));
   }
 
-  function setPendingRecipeSync(flag) {
-    localStorage.setItem(PENDING_RECIPE_SYNC_KEY, flag ? "1" : "0");
+  // Jede Änderung wird einzeln übertragen. So kann ein Gerät mit altem Stand
+  // keine Rezepte oder Ordner anderer Geräte mehr löschen.
+  const PENDING_RECIPES_KEY = "kochbuch-pending-recipes-v2";
+  let knownRecipes = new Map();
+
+  function readJson(key) {
+    try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; }
+  }
+  function writeJson(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
+
+  function recipeFingerprint(r) {
+    return JSON.stringify([r.name, r.category, Number(r.portions), r.prepTime, r.cookingTime, r.difficulty, r.tags,
+      !!r.favorite, r.folderId || null, r.sourceUrl || "",
+      (r.ingredients || []).map(i => [i.name, Number(i.amount) || 0, i.unit, i.nutrientKey || "", !!i.manualNutrients,
+        ...["kcal", "protein", "carbs", "fat", "fiber", "sugar", "salt", "saturatedFat"].map(k => i[k] ?? null)]),
+      r.steps]);
+  }
+  function rememberRecipes(recipes) {
+    knownRecipes = new Map(recipes.map(r => [r.id, { fingerprint: recipeFingerprint(r), updatedAt: r.updatedAt || null }]));
+  }
+
+  function queueRecipeChanges() {
+    const pending = readJson(PENDING_RECIPES_KEY);
+    const ids = new Set();
+    state.recipes.forEach(recipe => {
+      ids.add(recipe.id);
+      const known = knownRecipes.get(recipe.id);
+      const fingerprint = recipeFingerprint(recipe);
+      if (known?.fingerprint === fingerprint) return;
+      pending[recipe.id] = { recipe: clone(recipe), base: pending[recipe.id] ? pending[recipe.id].base : known?.updatedAt || null, revision: uid() };
+      knownRecipes.set(recipe.id, { fingerprint, updatedAt: known?.updatedAt || null });
+    });
+    for (const [id, known] of knownRecipes) {
+      if (ids.has(id)) continue;
+      pending[id] = { recipe: null, base: pending[id] ? pending[id].base : known.updatedAt, revision: uid() };
+      knownRecipes.delete(id);
+    }
+    writeJson(PENDING_RECIPES_KEY, pending);
   }
 
   function hasPendingRecipeSync() {
-    return localStorage.getItem(PENDING_RECIPE_SYNC_KEY) === "1";
+    return Object.keys(readJson(PENDING_RECIPES_KEY)).length > 0;
   }
 
-  async function syncAllRecipesToApi() {
+  async function syncPendingRecipes() {
     if (!canEditData()) return;
-    await apiRequest('/recipes/sync', {
-      method: 'POST',
-      body: JSON.stringify({ recipes: state.recipes })
-    });
-    setPendingRecipeSync(false);
+    let reload = false;
+    for (const [id, change] of Object.entries(readJson(PENDING_RECIPES_KEY))) {
+      const path = `/recipes/${encodeURIComponent(id)}`;
+      let saved = null;
+      try {
+        if (!change.recipe) {
+          await apiRequest(path + (change.base ? `?base=${encodeURIComponent(change.base)}` : ""), { method: "DELETE" });
+        } else {
+          try {
+            saved = await apiRequest(path, { method: "PUT", body: JSON.stringify({ ...change.recipe, baseUpdatedAt: change.base }) });
+          } catch (error) {
+            if (error.status !== 404) throw error;
+            saved = await apiRequest("/recipes", { method: "POST", body: JSON.stringify(change.recipe) });
+          }
+        }
+      } catch (error) {
+        if (error.status === 409 && change.recipe) {
+          // Auf einem anderen Gerät geändert: eigene Fassung als Kopie sichern
+          await apiRequest("/recipes", { method: "POST", body: JSON.stringify({ ...change.recipe, id: uid(), name: `${change.recipe.name} (Konflikt)` }) });
+          showToast(`"${change.recipe.name}" wurde woanders geändert. Deine Fassung liegt als Kopie "(Konflikt)" daneben.`, "info");
+          reload = true;
+        } else if (error.status === 409) {
+          showToast("Ein Rezept wurde woanders geändert und deshalb nicht gelöscht.", "info");
+          reload = true;
+        } else if (!(error.status === 404 && !change.recipe)) {
+          throw error;
+        }
+      }
+      const pending = readJson(PENDING_RECIPES_KEY);
+      if (pending[id]?.revision === change.revision) delete pending[id];
+      else if (pending[id] && saved) pending[id].base = saved.updatedAt;
+      writeJson(PENDING_RECIPES_KEY, pending);
+      if (saved) {
+        const local = state.recipes.find(r => r.id === id);
+        if (local) local.updatedAt = saved.updatedAt;
+        const known = knownRecipes.get(id);
+        if (known) known.updatedAt = saved.updatedAt;
+        writeLocalState();
+      }
+    }
+    if (reload) await loadRecipes({ keepSelection: true });
+  }
+
+  function queueSync() {
+    syncQueue = syncQueue
+      .then(() => syncPendingRecipes())
+      .catch((error) => {
+        if (error?.status === 401 || error?.status === 403) {
+          handleUnauthorized("Login erforderlich. Änderungen wurden nicht synchronisiert.");
+          return;
+        }
+        console.warn("Backend-Sync fehlgeschlagen:", error);
+        backendMode = false;
+        els.refreshFeedback.textContent = "⚠️ Offline-Modus";
+        els.refreshFeedback.classList.add('show');
+        showToast("Änderung nur lokal gespeichert. Sie wird beim nächsten Laden übertragen.", "error");
+        updateAuthUi();
+      });
   }
 
   async function loadUserNutrientsFromApi() {
@@ -2261,51 +2504,47 @@
       const name = normalizeText(row?.name);
       if (!name) return;
       mapped[name] = {
+        ...extraValues(row),
         kcal: Number(row.kcal) || 0,
         protein: Number(row.protein) || 0,
         carbs: Number(row.carbs) || 0,
         fat: Number(row.fat) || 0
       };
     });
+    const pending = pendingNutrients();
+    for (const [name, change] of Object.entries(pending)) {
+      if (change.value === null) delete mapped[name];
+      else mapped[name] = change.value;
+    }
     userNutrientsCache = mapped;
     localStorage.setItem(USER_NUTRIENT_KEY, JSON.stringify(mapped));
+    if (Object.keys(pending).length) scheduleNutrientSync();
   }
 
   async function syncUserNutrientsToApi() {
     if (!backendMode || !canEditData()) return;
-    const entries = Object.entries(loadUserNutrients());
-    await apiRequest('/nutrients/sync', {
-      method: 'POST',
-      body: JSON.stringify({
-        nutrients: entries.map(([name, val]) => ({
-          name,
-          kcal: Number(val?.kcal) || 0,
-          protein: Number(val?.protein) || 0,
-          carbs: Number(val?.carbs) || 0,
-          fat: Number(val?.fat) || 0
-        }))
-      })
-    });
+    for (const [name, change] of Object.entries(pendingNutrients())) {
+      if (change.value === null) {
+        try {
+          await apiRequest("/nutrients/" + encodeURIComponent(name), { method: "DELETE" });
+        } catch (error) {
+          if (error.status !== 404) throw error;
+        }
+      } else {
+        await apiRequest("/nutrients", { method: "POST", body: JSON.stringify({ ...change.value, name }) });
+      }
+      const pending = pendingNutrients();
+      if (pending[name]?.revision === change.revision) {
+        delete pending[name];
+        localStorage.setItem(pendingNutrientsKey, JSON.stringify(pending));
+      }
+    }
   }
 
   function scheduleBackendSync() {
     if (!backendMode || !canEditData()) return;
     if (syncTimer) clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => {
-      syncQueue = syncQueue
-        .then(() => syncAllRecipesToApi())
-        .catch((error) => {
-          if (error?.status === 401 || error?.status === 403) {
-            handleUnauthorized("Login erforderlich. Änderungen wurden nicht synchronisiert.");
-            return;
-          }
-          console.warn("Backend-Sync fehlgeschlagen:", error);
-          backendMode = false;
-          els.refreshFeedback.textContent = "⚠️ Offline-Modus";
-          els.refreshFeedback.classList.add('show');
-          updateAuthUi();
-        });
-    }, 350);
+    syncTimer = setTimeout(queueSync, 350);
   }
 
   function scheduleNutrientSync() {
@@ -2319,6 +2558,7 @@
             handleUnauthorized("Login erforderlich. Nährwertänderungen wurden nicht synchronisiert.");
             return;
           }
+          showToast("Zutat lokal gespeichert. Beim nächsten Laden wird die Synchronisierung erneut versucht.", "info");
           console.warn("Nährwert-Sync fehlgeschlagen:", error);
         });
     }, 350);
@@ -2479,8 +2719,10 @@
 
   function parseMinutes(raw) {
     const text = String(raw || "").toLowerCase();
-    const match = text.match(/\d+/);
-    return match ? Number(match[0]) : 0;
+    const hours = text.match(/(\d+(?:[,.]\d+)?)\s*(?:h|std|stund)/);
+    const minutes = text.match(/(\d+)\s*min/);
+    if (hours || minutes) return Number((hours?.[1] || "0").replace(",", ".")) * 60 + Number(minutes?.[1] || 0);
+    return Number(text.match(/\d+/)?.[0] || 0);
   }
 
   function openCookMode() {
@@ -2537,12 +2779,19 @@
   function findNutrientKey(name) {
     const clean = normalizeText(name).toLowerCase();
     if (!clean) return "";
-    const direct = Object.keys(nutrientLibrary).find(k => k.toLowerCase() === clean);
-    if (direct) return direct;
-    const contains = Object.keys(nutrientLibrary)
-      .filter(k => clean.includes(k.toLowerCase()) || k.toLowerCase().includes(clean))
-      .sort((a, b) => b.length - a.length);
-    return contains[0] || "";
+    const keys = Object.keys(nutrientLibrary);
+    const baseName = key => key.toLowerCase().replace(/\s*\(.*?\)/g, "").trim();
+    // Ganze Namen samt einfacher Ein-/Mehrzahl, nie Wortteile
+    const variants = [clean, clean + "n", ...["n", "e", "en", "er", "s"]
+      .filter(end => clean.endsWith(end)).map(end => clean.slice(0, -end.length))];
+    for (const variant of variants) {
+      const match = keys.find(k => k.toLowerCase() === variant) || keys.find(k => baseName(k) === variant);
+      if (match) return match;
+    }
+    // Zusätze wie "rote Zwiebel": der Bibliotheksname muss als ganzes Wort vorkommen
+    const words = ` ${clean.replace(/[^\p{L}\p{N}-]+/gu, " ")} `;
+    return keys.filter(k => baseName(k) && words.includes(` ${baseName(k)} `))
+      .sort((a, b) => baseName(b).length - baseName(a).length)[0] || "";
   }
 
   function getNutrientValues(name) {
@@ -2559,33 +2808,19 @@
     const amount = Number(ingredient.amount) || 0;
     const unit = String(ingredient.unit || "g").toLowerCase().trim();
 
-    if (!base) {
-      return {
-        nutrientKey: key,
-        kcal: Number(ingredient.kcal) || 0,
-        protein: Number(ingredient.protein) || 0,
-        carbs: Number(ingredient.carbs) || 0,
-        fat: Number(ingredient.fat) || 0
-      };
-    }
+    // null = Gewicht unbekannt (z. B. Dose, Packung, Bund)
+    const gramsPerUnit = { g: 1, gramm: 1, "": null, kg: 1000, ml: 1, l: 1000, tasse: 240, el: 15, tl: 5, prise: 0.5, zehe: 5, zehen: 5,
+      "stück": 100, "stücke": 100, stk: 100, st: 100 };
+    const perUnit = gramsPerUnit[unit.replace(/\.$/, "")] ?? null;
+    const grams = perUnit === null ? null : amount * perUnit;
 
-    let grams = amount;
-    if (unit === "kg") grams = amount * 1000;
-    else if (unit === "ml") grams = amount;
-    else if (unit === "l") grams = amount * 1000;
-    else if (unit === "tasse") grams = amount * 240;
-    else if (unit === "el") grams = amount * 15;
-    else if (unit === "tl") grams = amount * 5;
-    else if (["stück", "stücke", "stk", "st"].includes(unit)) grams = amount * 100;
-
-    const factor = grams / 100;
-    return {
-      nutrientKey: key,
-      kcal: base.kcal * factor,
-      protein: base.protein * factor,
-      carbs: base.carbs * factor,
-      fat: base.fat * factor
-    };
+    const factor = grams === null ? null : grams / 100;
+    const values = ingredient.manualNutrients ? ingredient : base || ingredient;
+    const scaled = Object.fromEntries(nutrientColumns.map(([field]) => {
+      const value = values[field];
+      return [field, factor !== null && Number.isFinite(value) ? value * factor : null];
+    }));
+    return { ...scaled, nutrientKey: key, weightUnknown: factor === null && !!normalizeText(ingredient.name) && amount > 0 };
   }
 
   function calculateTotals(recipe) {
@@ -2624,7 +2859,22 @@
   // ============================================================
   //  5.  REZEPT-FUNKTIONEN
   // ============================================================
-  async function loadRecipes() {
+  // Offene Änderungen aus Version 2.1 übernehmen, ohne etwas auf dem Server zu löschen
+  function migrateLegacyChanges(remote) {
+    if (localStorage.getItem(LEGACY_PENDING_KEY) !== "1" || !canEditData()) return;
+    const snapshot = readJson(STORAGE_KEY);
+    const byId = new Map(remote.map(r => [r.id, r]));
+    const pending = readJson(PENDING_RECIPES_KEY);
+    (snapshot.recipes || []).map(normalizeRecipeForState).forEach(recipe => {
+      const server = byId.get(recipe.id);
+      if (server && recipeFingerprint(server) === recipeFingerprint(recipe)) return;
+      pending[recipe.id] = { recipe, base: recipe.updatedAt || null, revision: uid() };
+    });
+    writeJson(PENDING_RECIPES_KEY, pending);
+    localStorage.removeItem(LEGACY_PENDING_KEY);
+  }
+
+  async function loadRecipes({ keepSelection = false } = {}) {
     try {
       const remoteRecipes = await apiRequest('/recipes');
       if (Array.isArray(remoteRecipes)) {
@@ -2637,40 +2887,32 @@
           console.warn("Nährwertdaten konnten nicht vom Server geladen werden:", error);
         }
         refreshLibrary();
-        const localSnapshot = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-        const hasLocalSnapshot = localSnapshot && Array.isArray(localSnapshot.recipes);
-
-        if (hasPendingRecipeSync() && hasLocalSnapshot && canEditData()) {
-          state.recipes = localSnapshot.recipes.map(normalizeRecipeForState);
-          state.selectedId = localSnapshot.selectedId || state.recipes[0]?.id || null;
-          state.selectedFolderId = localSnapshot.selectedFolderId !== undefined ? localSnapshot.selectedFolderId : null;
-          if (state.selectedFolderId === 'none') state.selectedFolderId = null;
-
-          syncQueue = syncQueue
-            .then(() => syncAllRecipesToApi())
-            .catch((error) => {
-              if (error?.status === 401 || error?.status === 403) {
-                handleUnauthorized("Login erforderlich. Lokale Änderungen wurden nicht übernommen.");
-                return;
-              }
-              console.warn("Backend-Sync beim Start fehlgeschlagen:", error);
-              backendMode = false;
-              els.refreshFeedback.textContent = "⚠️ Offline-Modus";
-              els.refreshFeedback.classList.add('show');
-              updateAuthUi();
-            });
-        } else {
-          state.recipes = remoteRecipes.map(normalizeRecipeForState);
-          state.selectedId = state.recipes[0]?.id || null;
-          state.selectedFolderId = null;
+        const remote = remoteRecipes.map(normalizeRecipeForState);
+        migrateLegacyChanges(remote);
+        rememberRecipes(remote);
+        const merged = new Map(remote.map(r => [r.id, r]));
+        for (const [id, change] of Object.entries(readJson(PENDING_RECIPES_KEY))) {
+          if (!change.recipe) {
+            merged.delete(id);
+            knownRecipes.delete(id);
+          } else {
+            const recipe = normalizeRecipeForState(change.recipe);
+            merged.set(id, recipe);
+            knownRecipes.set(id, { fingerprint: recipeFingerprint(recipe), updatedAt: change.base });
+          }
         }
-
+        const previousId = state.selectedId;
+        state.recipes = [...merged.values()];
+        state.selectedId = keepSelection && merged.has(previousId) ? previousId : state.recipes[0]?.id || null;
+        if (!keepSelection) state.selectedFolderId = null;
         if (state.recipes.length === 0 && canEditData()) createRecipe();
         writeLocalState();
         render();
+        if (hasPendingRecipeSync()) scheduleBackendSync();
         return;
       }
-    } catch {
+    } catch (error) {
+      console.warn("Server nicht erreichbar:", error);
       backendMode = false;
       authConfigured = false;
       updateAuthUi();
@@ -2700,10 +2942,17 @@
 
   function save() {
     writeLocalState();
-    setPendingRecipeSync(true);
+    queueRecipeChanges();
     if (canEditData()) {
       scheduleBackendSync();
     }
+  }
+
+  function revealRecipe() {
+    state.search = "";
+    els.searchInput.value = "";
+    state.activeFilter = "all";
+    els.filterChips.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c.dataset.filter === "all"));
   }
 
   function createRecipe(folderId = null) {
@@ -2724,6 +2973,8 @@
     };
     state.recipes.unshift(recipe);
     state.selectedId = recipe.id;
+    state.editRecipeId = recipe.id;
+    revealRecipe();
     save();
     render();
   }
@@ -2743,6 +2994,7 @@
     copy.name = recipe.name + " Kopie";
     state.recipes.unshift(copy);
     state.selectedId = copy.id;
+    revealRecipe();
     save();
     render();
   }
@@ -2771,7 +3023,7 @@
     `;
     els.folderList.querySelector("#folderSelect")?.addEventListener("change", (event) => {
       state.selectedFolderId = event.target.value || null;
-      save();
+      writeLocalState();
       renderRecipeList();
     });
   }
@@ -2787,18 +3039,24 @@
 
     filtered = filtered.filter(recipeMatchesFilter);
 
-    filtered.sort((a, b) => a.name.localeCompare(b.name, "de"));
+    function rank(recipe) {
+      if (state.recipeSort === "kcal") return perPortion(recipe).kcal;
+      if (state.recipeSort === "time") return (parseMinutes(recipe.prepTime) + parseMinutes(recipe.cookingTime)) || Infinity;
+      return 0;
+    }
+    filtered.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, "de"));
 
-    const selectedIsVisible = filtered.some(recipe => recipe.id === state.selectedId);
+    const selectedIsVisible = filtered.some(recipe => recipe.id === state.selectedId)
+      || (!!state.editRecipeId && state.editRecipeId === state.selectedId && !!selectedRecipe());
     if (!selectedIsVisible) {
       state.selectedId = filtered[0]?.id || null;
-      save();
+      writeLocalState();
       renderEditor();
     }
 
     if (filtered.length === 0) {
       els.recipeList.innerHTML = `<div class="empty">Keine Rezepte in dieser Ansicht.</div>`;
-      renderEditor();
+      if (!selectedIsVisible) renderEditor();
       return;
     }
 
@@ -2808,18 +3066,18 @@
       const folderTag = folderName ? `<span class="folder-tag">${escapeHtml(folderName)}</span>` : "";
       const totalMinutes = parseMinutes(recipe.prepTime) + parseMinutes(recipe.cookingTime);
       return `
-        <div class="recipe-card ${recipe.id === state.selectedId ? "active" : ""}" data-id="${recipe.id}">
+        <div class="recipe-card ${recipe.id === state.selectedId ? "active" : ""}" data-id="${escapeAttr(recipe.id)}">
           <div class="card-top">
-            <strong>${escapeHtml(recipe.name || "Unbenannt")}</strong>
-            <button class="favorite-btn ${recipe.favorite ? "active" : ""}" data-fav-id="${recipe.id}" aria-label="Favorit umschalten">${recipe.favorite ? "★" : "☆"}</button>
+            <button class="recipe-title">${escapeHtml(recipe.name || "Unbenannt")}</button>
+            <button class="favorite-btn ${recipe.favorite ? "active" : ""}" aria-pressed="${!!recipe.favorite}" data-fav-id="${escapeAttr(recipe.id)}" aria-label="Favorit umschalten">${recipe.favorite ? "★" : "☆"}</button>
           </div>
           <div class="muted">${escapeHtml(recipe.category || "Kategorie")} · ${Number(recipe.portions) || 1} Port. ${folderTag}</div>
           <div class="meta-grid">
             <span class="meta-pill">⏱ ${totalMinutes || "-"} Min</span>
             <span class="meta-pill">🎯 ${escapeHtml(recipe.difficulty || "mittel")}</span>
-            <span class="meta-pill">🥕 ${recipe.ingredients.length} Zutaten</span>
+            <span class="meta-pill">${recipe.ingredients.length} ${recipe.ingredients.length === 1 ? "Zutat" : "Zutaten"}</span>
           </div>
-          <span class="kcal-badge">🔥 ${formatNumber(p.kcal)} kcal</span>
+          <span class="kcal-badge">🔥 ${formatNumber(p.kcal)} kcal / Portion${recipe.ingredients.some(i => calculateIngredientNutrients(i).weightUnknown) ? " (unvollständig)" : ""}</span>
         </div>
       `;
     }).join("");
@@ -2827,16 +3085,20 @@
     els.recipeList.querySelectorAll(".recipe-card").forEach(card => {
       card.addEventListener("click", () => {
         state.selectedId = card.dataset.id;
-        save();
+        state.editRecipeId = null;
+        state.cookStepIndex = 0;
+        writeLocalState();
         renderEditor();
         document.querySelectorAll('.recipe-card').forEach(c => c.classList.remove('active'));
         card.classList.add('active');
+        if (matchMedia('(max-width: 880px)').matches) els.mainPanel.scrollIntoView({ block: 'start' });
       });
     });
 
     els.recipeList.querySelectorAll('[data-fav-id]').forEach(button => {
       button.addEventListener('click', (e) => {
         e.stopPropagation();
+        if (!ensureEditAccess()) return;
         const recipe = state.recipes.find(r => r.id === button.dataset.favId);
         if (!recipe) return;
         recipe.favorite = !recipe.favorite;
@@ -2844,6 +3106,43 @@
         renderRecipeList();
       });
     });
+  }
+
+  function renderRecipePage(recipe) {
+    const ingredients = recipe.ingredients.filter(item => normalizeText(item.name));
+    const steps = recipe.steps.filter(step => normalizeText(step));
+    const portions = Math.max(1, Number(recipe.portions) || 1);
+    const weightsKnown = ingredients.length && ingredients.every(item => ["g", "kg"].includes(String(item.unit).trim().toLowerCase()) && Number(item.amount) > 0);
+    const weight = weightsKnown ? ingredients.reduce((sum, item) => sum + Number(item.amount) * (String(item.unit).trim().toLowerCase() === "kg" ? 1000 : 1), 0) : 0;
+    const values = ingredients.map(calculateIngredientNutrients);
+    const rows = nutrientColumns.map(([key, label, unit]) => {
+      const known = values.length && values.every(value => Number.isFinite(value[key]));
+      const sum = known ? values.reduce((total, value) => total + value[key], 0) : null;
+      return `<tr><th scope="row">${label} (${unit})</th><td>${nutrientText(sum)}</td><td>${nutrientText(known ? sum / portions : null)}</td><td>${nutrientText(known && weight ? sum * 100 / weight : null)}</td></tr>`;
+    }).join("");
+    els.editor.innerHTML = `<article class="recipe-sheet">
+      <div class="recipe-heading">
+        <p>${escapeHtml([getFolderName(recipe.folderId), recipe.category].filter(Boolean).join(" / "))}</p>
+        <h1>${escapeHtml(recipe.name)}</h1>
+        <p>${portions} Portionen · ${escapeHtml(recipe.difficulty)}${recipe.prepTime ? " · Vorbereitung " + escapeHtml(recipe.prepTime) : ""}${recipe.cookingTime ? " · Kochzeit " + escapeHtml(recipe.cookingTime) : ""}</p>
+        <div class="sheet-actions"><button id="sheetCook">Kochmodus starten</button><button id="sheetEdit" class="secondary">Bearbeiten</button>
+          ${isSafeExternalUrl(recipe.sourceUrl) ? `<a href="${escapeAttr(recipe.sourceUrl)}" target="_blank" rel="noopener noreferrer">Rezeptquelle öffnen</a>` : ""}</div>
+      </div>
+      ${recipe.tags ? `<p class="sheet-tags">${escapeHtml(recipe.tags)}</p>` : ""}
+      <div class="recipe-content"><section><h2>Zutaten</h2>
+      ${ingredients.length ? `<ul class="sheet-ingredients">${ingredients.map(item => `<li><span>${escapeHtml(item.name)}</span><b>${escapeHtml(item.amount)} ${escapeHtml(item.unit)}</b></li>`).join("")}</ul>` : "<p>Keine Zutaten eingetragen.</p>"}</section>
+      <section><h2>Zubereitung</h2>${steps.length ? `<ol class="sheet-steps">${steps.map(step => `<li>${escapeHtml(step)}</li>`).join("")}</ol>` : "<p>Keine Schritte eingetragen.</p>"}</section></div>
+      <details class="sheet-analysis"><summary>Nährwertanalyse</summary><div class="table-wrapper"><table>
+        <thead><tr><th>Nährwert</th><th>Gesamt</th><th>Pro Portion</th><th>Pro 100 g¹</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <small>Bei Löffel-, Tassen- und Stückangaben verwendet das Kochbuch Näherungswerte. – = unvollständige Angaben. ¹ Bezogen auf das Zutatengewicht vor dem Garen. Die Spalte setzt Mengen in g oder kg voraus.</small>
+      </details></article>`;
+    document.getElementById("sheetCook").addEventListener("click", openCookMode);
+    document.getElementById("sheetEdit").addEventListener("click", () => {
+      if (!ensureEditAccess()) return;
+      state.editRecipeId = recipe.id;
+      renderEditor();
+    });
+    updatePrintArea(recipe);
   }
 
   function renderEditor() {
@@ -2865,6 +3164,11 @@
       return;
     }
 
+    if (readOnly || state.editRecipeId !== recipe.id) {
+      renderRecipePage(recipe);
+      return;
+    }
+
     const totals = calculateTotals(recipe);
     const portion = perPortion(recipe);
     const ingredientRows = recipe.ingredients.map((ingredient, index) => renderIngredientRow(recipe, ingredient, index)).join("");
@@ -2878,6 +3182,7 @@
 
     els.editor.innerHTML = `
       <div class="form-grid">
+        <div class="sheet-actions"><h2>Rezept bearbeiten</h2><button id="sheetRead" class="secondary">Zur Rezeptansicht</button></div>
         <div class="hint no-print">
           💡 Nährwerte werden automatisch berechnet, sobald ein bekannter Zutatennamen eingegeben wird.
           Fehlende Werte kannst du manuell pro 100 g/ml ergänzen.
@@ -2972,102 +3277,119 @@
       </div>
     `;
 
+    document.getElementById("sheetRead").addEventListener("click", () => { state.editRecipeId = null; renderEditor(); });
     bindEditorEvents(recipe);
     updatePrintArea(recipe);
   }
 
-  async function openOnlineNutrientSearch(index) {
+  let onlineRequest = null;
+  let onlineOpener = null;
+
+  function openOnlineNutrientSearch(index) {
     if (!ensureEditAccess()) return;
     const recipe = selectedRecipe();
-    const query = recipe?.ingredients?.[index]?.name?.trim();
-    if (!recipe || !query) {
-      showToast("Bitte zuerst einen Zutatenname eingeben.", "info");
-      return;
-    }
+    if (!recipe?.ingredients[index]) return;
     onlineNutrientTarget = { recipeId: recipe.id, index };
-    onlineNutrientProducts = [];
-    els.onlineNutrientFilter.value = "";
-    els.onlineNutrientQuery.textContent = `Suche nach "${query}" in Open Food Facts...`;
-    els.onlineNutrientResults.innerHTML = "<p class=\"muted\">Suche läuft...</p>";
-    els.onlineNutrientFeedback.textContent = "";
+    onlineOpener = document.activeElement;
+    els.onlineNutrientSearch.value = recipe.ingredients[index].name.trim();
     els.onlineNutrientModal.classList.add("open");
-    try {
-      const payload = await apiRequest(`/nutrients/online-search?q=${encodeURIComponent(query)}`);
-      onlineNutrientProducts = payload.products || [];
-      renderOnlineNutrientProducts();
-    } catch (error) {
-      if (error.status === 401) {
-        closeOnlineNutrientModal();
-        handleUnauthorized("Deine Sitzung ist abgelaufen. Bitte erneut einloggen.");
-        return;
-      }
-      els.onlineNutrientResults.innerHTML = "";
-      els.onlineNutrientFeedback.textContent = `⚠️ ${error.message || "Online-Suche fehlgeschlagen."}`;
-    }
+    els.onlineNutrientSearch.focus();
+    els.onlineNutrientSearch.select();
+    runOnlineSearch();
+  }
+
+  function hasCoreValues(product) {
+    return ["kcal", "protein", "carbs", "fat"].every(key => Number.isFinite(product[key]));
   }
 
   function renderOnlineNutrientProducts() {
-    const filter = normalizeText(els.onlineNutrientFilter.value).toLocaleLowerCase('de-DE');
-    const filteredProducts = onlineNutrientProducts
-      .map((product, productIndex) => ({ product, productIndex }))
-      .filter(({ product }) => !filter || `${product.name} ${product.brand}`.toLocaleLowerCase('de-DE').includes(filter))
-      .sort((left, right) => {
-        const leftName = left.product.name.toLocaleLowerCase('de-DE');
-        const rightName = right.product.name.toLocaleLowerCase('de-DE');
-        const leftStarts = leftName.startsWith(filter) ? 1 : 0;
-        const rightStarts = rightName.startsWith(filter) ? 1 : 0;
-        return rightStarts - leftStarts;
-      });
-    els.onlineNutrientResults.innerHTML = filteredProducts.length
-      ? filteredProducts.map(({ product, productIndex }) => `<button type="button" class="online-result" data-online-result="${productIndex}">
-          <strong class="online-result-name">${escapeHtml(product.name)}</strong>
-          <span class="online-result-brand">${product.brand ? escapeHtml(product.brand) : "Ohne Marke"}</span>
-          <small class="online-result-nutrients">${product.kcal} kcal · P ${product.protein} g · K ${product.carbs} g · F ${product.fat} g pro 100 g</small>
-        </button>`).join("")
-      : "<p class=\"muted\">Keine passenden Produkte gefunden.</p>";
+    if (onlineRequest) return;
+    const terms = normalizeForSearch(els.onlineNutrientFilter.value).split(/\s+/);
+    const filter = document.getElementById("coverageFilter").value;
+    const results = [];
+    onlineNutrientProducts.forEach((product, index) => {
+      const count = nutrientColumns.filter(([key]) => Number.isFinite(product[key])).length;
+      const complete = hasCoreValues(product);
+      const canLookup = !complete && /^\d{8,14}$/.test(product.id) && product.id !== els.onlineNutrientSearch.value.trim();
+      const text = normalizeForSearch(product.name + " " + product.brand);
+      if (!terms.every(term => text.includes(term)) || (filter === "core" && !complete) || (filter === "full" && count < 8)) return;
+      results.push(`<button type="button" class="online-result" ${canLookup ? `data-lookup-barcode="${product.id}"` : `data-online-result="${index}"`} ${complete || canLookup ? "" : "disabled"}>
+        <strong class="online-result-name">${escapeHtml(product.name)}</strong>
+        <span class="online-result-brand">${escapeHtml(product.brand || "Ohne Markenangabe")} · ${count}/8 Angaben</span>
+        <small class="online-result-nutrients">${nutrientColumns.map(([key,label,unit]) =>
+          `<span>${label} ${nutrientText(product[key])}${Number.isFinite(product[key]) ? " " + unit : ""}</span>`).join("")}</small>
+        ${complete ? "" : canLookup ? "<small>Produktdetails über Barcode laden →</small>" : "<small>Für die Übernahme fehlen Energie oder Makronährstoffe.</small>"}</button>`);
+    });
+    els.onlineNutrientResults.innerHTML = results.join("");
+    els.onlineNutrientFeedback.textContent = results.length
+      ? `${results.length} Treffer · je 100 g bzw. 100 ml. Produkt zum Übernehmen auswählen.`
+      : onlineNutrientProducts.length ? "Keine Treffer für diese Filter." : "Keine Treffer. Versuche eine Marke, einen kürzeren Namen oder einen Barcode.";
   }
 
-  async function searchOnlineBarcode(event) {
-    event.preventDefault();
-    const barcode = els.onlineNutrientBarcode.value.trim();
+  async function runOnlineSearch() {
+    onlineRequest?.abort();
+    onlineRequest = null;
+    onlineNutrientProducts = [];
+    els.onlineNutrientResults.replaceChildren();
+    els.onlineNutrientQuery.textContent = "";
     els.onlineNutrientFilter.value = "";
-    els.onlineNutrientFeedback.textContent = "";
-    els.onlineNutrientResults.innerHTML = "<p class=\"muted\">Suche läuft...</p>";
+    document.getElementById("coverageFilter").value = "all";
+    const term = els.onlineNutrientSearch.value.trim();
+    if (term.length < 2) {
+      els.onlineNutrientFeedback.textContent = "Bitte mindestens zwei Zeichen eingeben.";
+      return;
+    }
+    const controller = new AbortController();
+    onlineRequest = controller;
+    const key = /^\d{8,14}$/.test(term) ? "barcode" : "q";
+    els.onlineNutrientQuery.textContent = `Open Food Facts · ${term}`;
+    els.onlineNutrientFeedback.textContent = "Suche läuft …";
     try {
-      const payload = await apiRequest(`/nutrients/online-search?barcode=${encodeURIComponent(barcode)}`);
-      onlineNutrientProducts = payload.products || [];
-      els.onlineNutrientQuery.textContent = `Barcode: ${barcode}`;
+      const data = await apiRequest("/nutrients/online-search?" + new URLSearchParams({ [key]: term }), { signal: controller.signal });
+      if (onlineRequest !== controller) return;
+      onlineRequest = null;
+      onlineNutrientProducts = data.products || [];
       renderOnlineNutrientProducts();
     } catch (error) {
+      if (onlineRequest !== controller) return;
+      onlineRequest = null;
       if (error.status === 401) {
         closeOnlineNutrientModal();
-        handleUnauthorized("Deine Sitzung ist abgelaufen. Bitte erneut einloggen.");
-        return;
+        handleUnauthorized("Bitte erneut anmelden.");
+      } else {
+        els.onlineNutrientFeedback.textContent = error.message || "Suche fehlgeschlagen.";
       }
-      els.onlineNutrientResults.innerHTML = "";
-      els.onlineNutrientFeedback.textContent = `⚠️ ${error.message || "Barcode-Suche fehlgeschlagen."}`;
     }
   }
 
   function closeOnlineNutrientModal() {
+    onlineRequest?.abort();
+    onlineRequest = null;
+    onlineNutrientProducts = [];
     els.onlineNutrientModal.classList.remove("open");
+    onlineOpener?.focus();
   }
 
   function applyOnlineNutrient(productIndex) {
     const product = onlineNutrientProducts[productIndex];
     const recipe = state.recipes.find((item) => item.id === onlineNutrientTarget?.recipeId);
     const ingredient = recipe?.ingredients?.[onlineNutrientTarget?.index];
-    if (!product || !recipe || !ingredient) return;
+    if (!product || !hasCoreValues(product) || !recipe || !ingredient || !ensureEditAccess()) return;
     const userNutrients = loadUserNutrients();
-    const key = product.brand ? `${product.name} (${product.brand})` : product.name;
-    userNutrients[key] = { kcal: product.kcal, protein: product.protein, carbs: product.carbs, fat: product.fat };
+    const key = (product.brand ? `${product.name} (${product.brand})` : product.name).slice(0, 120);
+    userNutrients[key] = { kcal: product.kcal, protein: product.protein, carbs: product.carbs, fat: product.fat, fiber: product.fiber ?? null, sugar: product.sugar ?? null, salt: product.salt ?? null, saturatedFat: product.saturatedFat ?? null };
     saveUserNutrients(userNutrients);
     refreshLibrary();
+    delete ingredient.manualNutrients;
     ingredient.nutrientKey = key;
     ingredient.kcal = product.kcal;
     ingredient.protein = product.protein;
     ingredient.carbs = product.carbs;
     ingredient.fat = product.fat;
+    ingredient.fiber = product.fiber ?? null;
+    ingredient.sugar = product.sugar ?? null;
+    ingredient.salt = product.salt ?? null;
+    ingredient.saturatedFat = product.saturatedFat ?? null;
     save();
     render();
     closeOnlineNutrientModal();
@@ -3078,7 +3400,7 @@
     const autoKey = ingredient.nutrientKey || findNutrientKey(ingredient.name);
     const nutrients = calculateIngredientNutrients(ingredient);
     const baseNutrients = nutrientLibrary[autoKey] || null;
-    const displayedNutrients = baseNutrients && !ingredient.nutrientKey
+    const displayedNutrients = baseNutrients && !ingredient.manualNutrients
       ? baseNutrients
       : ingredient;
     const libraryNote = nutrientLibrary[autoKey]
@@ -3101,7 +3423,7 @@
             <label><span>Fett (g)</span><input data-ingredient="${index}" data-field="fat" aria-label="Fett pro 100 g" type="number" min="0" step="0.1" value="${escapeAttr(displayedNutrients.fat)}" /></label>
           </div>
         </td>
-        <td><strong>${formatNumber(nutrients.kcal)}</strong></td>
+        <td><strong>${nutrients.weightUnknown ? "Gewicht?" : formatNumber(nutrients.kcal)}</strong></td>
         <td class="no-print">
           <button class="small ghost" data-online-nutrient="${index}" title="Online-Nährwerte suchen">🌐</button>
           <button class="small danger" data-remove-ingredient="${index}">✕</button>
@@ -3147,7 +3469,8 @@
           renderRecipeList();
           renderFolderList();
         }
-        if (["portions","difficulty","prepTime","cookingTime"].includes(field)) updatePrintArea(recipe);
+        if (field === "portions") updateSummary(recipe);
+        updatePrintArea(recipe);
       });
     });
 
@@ -3179,7 +3502,14 @@
         }
         if (field === "name") input.title = input.value;
 
+        if (["kcal","protein","carbs","fat"].includes(field) && !ingredient.manualNutrients) {
+          const values = nutrientLibrary[ingredient.nutrientKey || findNutrientKey(ingredient.name)];
+          if (values) Object.assign(ingredient, extraValues(values));
+          ingredient.manualNutrients = true;
+        }
         if (field === "name") {
+          delete ingredient.manualNutrients;
+          Object.assign(ingredient, extraValues(null));
           const found = getNutrientValues(ingredient.name);
           if (found) {
             ingredient.nutrientKey = found.key;
@@ -3204,8 +3534,16 @@
               if (note) note.textContent = `✅ ${found.key}`;
             }
           } else {
+            const hadMatch = !!ingredient.nutrientKey;
             ingredient.nutrientKey = '';
             const row = input.closest('tr');
+            if (hadMatch) {
+              ["kcal", "protein", "carbs", "fat"].forEach(key => {
+                ingredient[key] = 0;
+                const field = row?.querySelector(`[data-field="${key}"]`);
+                if (field) field.value = 0;
+              });
+            }
             if (row) {
               const keyInput = row.querySelector('[data-field="nutrientKey"]');
               if (keyInput) keyInput.value = '';
@@ -3262,6 +3600,7 @@
 
     document.getElementById("addIngredientBtn")?.addEventListener("click", () => {
       if (!ensureEditAccess()) return;
+      state.editRecipeId = recipe.id;
       recipe.ingredients.push(createIngredient());
       save();
       renderEditor();
@@ -3269,6 +3608,7 @@
 
     document.getElementById("addStepBtn")?.addEventListener("click", () => {
       if (!ensureEditAccess()) return;
+      state.editRecipeId = recipe.id;
       recipe.steps.push("");
       save();
       renderEditor();
@@ -3294,7 +3634,7 @@
   }
 
   function updateIngredientSummary(recipe, changedIndex) {
-    const row = els.editor.querySelector(`[data-ingredient="${changedIndex}"]`);
+    const row = els.editor.querySelector(`[data-ingredient="${changedIndex}"]`)?.closest("tr");
     if (!row) return;
     const ingredient = recipe.ingredients[changedIndex];
     const nutrients = calculateIngredientNutrients(ingredient);
@@ -3302,10 +3642,10 @@
     const libraryNote = nutrientLibrary[autoKey]
       ? `✅ ${escapeHtml(autoKey)}`
       : (normalizeText(ingredient.name) ? "⚠️ manuell" : "⏳ Zutat");
-    const note = row.parentElement.querySelector(".muted");
+    const note = row.querySelector(".muted");
     if (note) note.textContent = libraryNote;
     const cells = row.querySelectorAll("td");
-    if (cells[4]) cells[4].innerHTML = `<strong>${formatNumber(nutrients.kcal)}</strong>`;
+    if (cells[4]) cells[4].innerHTML = `<strong>${nutrients.weightUnknown ? "Gewicht?" : formatNumber(nutrients.kcal)}</strong>`;
     updateSummary(recipe);
   }
 
@@ -3331,7 +3671,7 @@
       .filter(i => normalizeText(i.name))
       .map(i => {
         const n = calculateIngredientNutrients(i);
-        return `<li>${escapeHtml(i.amount)} ${escapeHtml(i.unit)} ${escapeHtml(i.name)} (${formatNumber(n.kcal)} kcal)</li>`;
+        return `<li>${escapeHtml(i.amount)} ${escapeHtml(i.unit)} ${escapeHtml(i.name)}${n.weightUnknown ? "" : ` (${formatNumber(n.kcal)} kcal)`}</li>`;
       }).join("");
     const stepsHtml = recipe.steps.filter(s => normalizeText(s)).map((s, i) => `<li>${escapeHtml(s)}</li>`).join("");
 
@@ -3393,10 +3733,12 @@
           rows.push({
             name,
             category: categoryName,
+            aliases: item.aliases || [],
             kcal: Number(item?.kcal) || 0,
             protein: Number(item?.protein) || 0,
             carbs: Number(item?.carbs) || 0,
-            fat: Number(item?.fat) || 0
+            fat: Number(item?.fat) || 0,
+            ...extraValues(item)
           });
         });
       });
@@ -3415,7 +3757,8 @@
           kcal: Number(val?.kcal) || 0,
           protein: Number(val?.protein) || 0,
           carbs: Number(val?.carbs) || 0,
-          fat: Number(val?.fat) || 0
+          fat: Number(val?.fat) || 0,
+          ...extraValues(val)
         });
       });
     }
@@ -3432,41 +3775,31 @@
 
     els.nutrientList.innerHTML = `
       <h3>📚 Basis-Zutaten aus naehrwerte.js (${baseRows.length})</h3>
-      <table style="min-width:0; font-size:0.85rem; margin-bottom: 12px;">
-        <thead><tr><th>Name</th><th>Kategorie</th><th>kcal</th><th>P</th><th>K</th><th>F</th></tr></thead>
+      <p class="muted" style="margin:4px 0 10px">Alle Angaben je 100 g bzw. 100 ml. Fehlende Werte werden als „–“ angezeigt, nicht als Null interpretiert.</p>
+      <div class="nutrient-table-wrap">
+      <table class="nutrient-base-table">
+        <thead><tr><th>Zutat</th><th>Kategorie</th><th>kcal</th><th>Eiweiß</th><th>Kohlenh.</th><th>Fett</th><th>ges. Fett</th><th>Zucker</th><th>Ballastst.</th><th>Salz</th></tr></thead>
         <tbody>
-          ${baseRows.map(row => {
-            return `<tr>
-              <td><strong>${escapeHtml(row.name)}</strong></td>
-              <td>${escapeHtml(row.category)}</td>
-              <td>${row.kcal}</td>
-              <td>${row.protein}</td>
-              <td>${row.carbs}</td>
-              <td>${row.fat}</td>
-            </tr>`;
-          }).join("")}
+          ${baseRows.map(row => `<tr>
+            <td><strong>${escapeHtml(row.name)}</strong></td>
+            <td>${escapeHtml(row.category)}</td><td>${row.kcal}</td><td>${row.protein}</td><td>${row.carbs}</td><td>${row.fat}</td>
+            <td>${nutrientText(row.saturatedFat)}</td><td>${nutrientText(row.sugar)}</td><td>${nutrientText(row.fiber)}</td><td>${nutrientText(row.salt)}</td>
+          </tr>`).join("")}
         </tbody>
-      </table>
+      </table></div>
 
-      <h3>🧪 Eigene Zutaten (${userEntries.length})</h3>
+      <h3 style="margin-top:18px">🧪 Eigene Zutaten (${userEntries.length})</h3>
       ${userEntries.length === 0
         ? `<p class="muted">Bisher keine eigenen Zutaten hinzugefügt.</p>`
-        : `<table style="min-width:0; font-size:0.85rem;">
-            <thead><tr><th>Name</th><th>kcal</th><th>P</th><th>K</th><th>F</th><th>Aktion</th></tr></thead>
+        : `<div class="nutrient-table-wrap"><table>
+            <thead><tr><th>Name</th><th>kcal</th><th>Eiweiß</th><th>Kohlenh.</th><th>Fett</th><th>ges. Fett</th><th>Zucker</th><th>Ballastst.</th><th>Salz</th><th>Aktion</th></tr></thead>
             <tbody>
-              ${userEntries.map(([key, val]) => {
-                return `<tr>
-                  <td><strong>${escapeHtml(key)}</strong></td>
-                  <td>${Number(val?.kcal) || 0}</td>
-                  <td>${Number(val?.protein) || 0}</td>
-                  <td>${Number(val?.carbs) || 0}</td>
-                  <td>${Number(val?.fat) || 0}</td>
-                  <td><button class="small danger" data-remove-user-nutrient="${escapeAttr(key)}">Löschen</button></td>
-                </tr>`;
-              }).join("")}
+              ${userEntries.map(([key, val]) => `<tr>
+                <td><strong>${escapeHtml(key)}</strong></td><td>${Number(val?.kcal) || 0}</td><td>${Number(val?.protein) || 0}</td><td>${Number(val?.carbs) || 0}</td><td>${Number(val?.fat) || 0}</td><td>${nutrientText(val?.saturatedFat)}</td><td>${nutrientText(val?.sugar)}</td><td>${nutrientText(val?.fiber)}</td><td>${nutrientText(val?.salt)}</td>
+                <td><button class="small danger" data-remove-user-nutrient="${escapeAttr(key)}">Löschen</button></td>
+              </tr>`).join("")}
             </tbody>
-          </table>`
-      }
+          </table></div>`}
     `;
     els.nutrientList.querySelectorAll("[data-remove-user-nutrient]").forEach(btn => {
       btn.addEventListener("click", async () => {
@@ -3506,6 +3839,10 @@
     const protein = parseFloat(els.newNutrientProtein.value) || 0;
     const carbs = parseFloat(els.newNutrientCarbs.value) || 0;
     const fat = parseFloat(els.newNutrientFat.value) || 0;
+    const fiber = els.newNutrientFiber.value === "" ? null : Number(els.newNutrientFiber.value);
+    const sugar = els.newNutrientSugar.value === "" ? null : Number(els.newNutrientSugar.value);
+    const saturatedFat = els.newNutrientSaturatedFat.value === "" ? null : Number(els.newNutrientSaturatedFat.value);
+    const salt = els.newNutrientSalt.value === "" ? null : Number(els.newNutrientSalt.value);
     const alias = normalizeText(els.newNutrientAlias.value);
 
     const user = loadUserNutrients();
@@ -3513,9 +3850,10 @@
       els.nutrientFeedback.textContent = `⚠️ "${name}" existiert bereits. Bitte anderen Namen wählen.`;
       return;
     }
-    user[name] = { kcal, protein, carbs, fat };
+    const nutrientValues = { kcal, protein, carbs, fat, fiber, sugar, saturatedFat, salt };
+    user[name] = nutrientValues;
     if (alias && alias !== name) {
-      user[alias] = { kcal, protein, carbs, fat };
+      user[alias] = { ...nutrientValues };
     }
     saveUserNutrients(user);
     refreshLibrary();
@@ -3616,7 +3954,7 @@
           showToast("Ausgewählte Basis-Zutat nicht gefunden.", "error");
           return;
         }
-        val = { kcal: base.kcal, protein: base.protein, carbs: base.carbs, fat: base.fat };
+        val = { kcal: base.kcal, protein: base.protein, carbs: base.carbs, fat: base.fat, fiber: base.fiber, sugar: base.sugar, saturatedFat: base.saturatedFat, salt: base.salt };
       }
       els.nutrientEntryTitle.textContent = selectedSource === "base"
         ? "✏️ Basis-Zutat überschreiben"
@@ -3627,6 +3965,10 @@
       els.entryNutrientProtein.value = Number(val?.protein) || 0;
       els.entryNutrientCarbs.value = Number(val?.carbs) || 0;
       els.entryNutrientFat.value = Number(val?.fat) || 0;
+      els.entryNutrientFiber.value = val?.fiber ?? "";
+      els.entryNutrientSugar.value = val?.sugar ?? "";
+      els.entryNutrientSaturatedFat.value = val?.saturatedFat ?? "";
+      els.entryNutrientSalt.value = val?.salt ?? "";
       els.saveNutrientEntryBtn.textContent = "💾 Änderungen speichern";
     } else {
       els.nutrientEntryTitle.textContent = "➕ Eigene Zutat hinzufügen";
@@ -3670,7 +4012,7 @@
     state.selectedNutrientSource = null;
     refreshLibrary();
     renderNutrientsPage();
-    showToast(selectedSource === "base" ? "Override gelöscht. Basiswert ist wieder aktiv." : "Zutat gelöscht.", "info");
+    showToast(selectedSource === "base" ? "Eigene Werte gelöscht. Es gelten wieder die Basiswerte." : "Zutat gelöscht.", "info");
   }
 
   function saveNutrientEntryFromModal(event) {
@@ -3682,6 +4024,10 @@
     const protein = parseFloat(els.entryNutrientProtein.value) || 0;
     const carbs = parseFloat(els.entryNutrientCarbs.value) || 0;
     const fat = parseFloat(els.entryNutrientFat.value) || 0;
+    const fiber = els.entryNutrientFiber.value === "" ? null : Number(els.entryNutrientFiber.value);
+    const sugar = els.entryNutrientSugar.value === "" ? null : Number(els.entryNutrientSugar.value);
+    const saturatedFat = els.entryNutrientSaturatedFat.value === "" ? null : Number(els.entryNutrientSaturatedFat.value);
+    const salt = els.entryNutrientSalt.value === "" ? null : Number(els.entryNutrientSalt.value);
 
     if (!name) {
       els.nutrientEntryFeedback.textContent = "⚠️ Bitte einen Namen eingeben.";
@@ -3701,9 +4047,10 @@
       delete next[nutrientEntryOriginalName];
     }
 
-    next[name] = { kcal, protein, carbs, fat };
+    const nutrientValues = { kcal, protein, carbs, fat, fiber, sugar, saturatedFat, salt };
+    next[name] = nutrientValues;
     if (alias && alias !== name) {
-      next[alias] = { kcal, protein, carbs, fat };
+      next[alias] = { ...nutrientValues };
     }
 
     saveUserNutrients(next);
@@ -3713,7 +4060,7 @@
     renderNutrientsPage();
     closeNutrientEntryModal();
     if (nutrientEntryMode === "edit" && nutrientEntryOriginalName) {
-      showToast("Nährwerte gespeichert (ggf. als Override)." );
+      showToast("Nährwerte gespeichert." );
     } else {
       showToast("Zutat hinzugefügt.");
     }
@@ -3722,6 +4069,7 @@
   function prettyCategoryName(rawCategory) {
     const raw = String(rawCategory || "");
     if (!raw || raw === "alle") return "Alle";
+    if (window.NUTRIENT_DATA?.categories?.[raw]?.label) return window.NUTRIENT_DATA.categories[raw].label;
     if (raw === "EIGENE_ZUTATEN") return "Eigene Zutaten";
     return raw
       .toLowerCase()
@@ -3761,21 +4109,13 @@
   function renderNutrientsPage() {
     const userLib = loadUserNutrients();
     const userEntries = Object.entries(userLib).sort((a, b) => a[0].localeCompare(b[0], "de"));
-    const baseRows = getBaseNutrientRows().map(row => ({ ...row, source: "base" }));
+    const baseRows = getBaseNutrientRows().map(row => ({
+      ...row, ...(userLib[row.name] || {}), source: userLib[row.name] ? "custom" : "base"
+    }));
     const baseNames = new Set(baseRows.map(row => row.name));
-    const customOnlyRows = userEntries
-      .filter(([name]) => !baseNames.has(name))
-      .map(([name, val]) => ({
-        name,
-        category: "EIGENE_ZUTATEN",
-        kcal: Number(val?.kcal) || 0,
-        protein: Number(val?.protein) || 0,
-        carbs: Number(val?.carbs) || 0,
-        fat: Number(val?.fat) || 0,
-        source: "custom"
-      }));
-
-    const allRows = [...baseRows, ...customOnlyRows];
+    const customRows = userEntries.filter(([name]) => !baseNames.has(name)).map(([name, values]) =>
+      ({ ...values, name, category: "EIGENE_ZUTATEN", source: "custom" }));
+    const allRows = [...baseRows, ...customRows];
     const categories = [...new Set(allRows.map(row => row.category))].sort((a, b) => {
       const ga = nutrientGroupForCategory(a);
       const gb = nutrientGroupForCategory(b);
@@ -3783,142 +4123,62 @@
       return prettyCategoryName(a).localeCompare(prettyCategoryName(b), "de");
     });
 
-    const groupsInData = [...new Set(categories.map(nutrientGroupForCategory))];
-    const preferredGroupOrder = ["alle", "eigene", "laender", "grundlagen", "pflanzlich", "weitere"];
-    const groups = preferredGroupOrder.filter(group => group === "alle" || groupsInData.includes(group));
-    const activeGroup = groups.includes(state.nutrientGroup) ? state.nutrientGroup : "alle";
-    state.nutrientGroup = activeGroup;
-
-    const categoriesForGroup = activeGroup === "alle"
-      ? categories
-      : categories.filter(category => nutrientGroupForCategory(category) === activeGroup);
-
-    const categoryOptions = ["alle", ...categoriesForGroup];
-    const activeCategory = categoryOptions.includes(state.nutrientCategory) ? state.nutrientCategory : "alle";
-    state.nutrientCategory = activeCategory;
-    const visibleBaseRows = activeCategory === "alle"
-      ? allRows
-      : allRows.filter(row => row.category === activeCategory);
-    const hasSelection = !!state.selectedCustomNutrient;
-    const canDeleteSelection = hasSelection && (
-      state.selectedNutrientSource === "custom" ||
-      !!userLib[state.selectedCustomNutrient]
-    );
-
+    const groups = [...new Set(categories.map(nutrientGroupForCategory))];
+    if (userEntries.length && !groups.includes("eigene")) groups.unshift("eigene");
+    const group = state.nutrientGroup;
+    const inGroup = row => group === "alle" || (group === "eigene" ? row.source === "custom" : nutrientGroupForCategory(row.category) === group);
+    const categoryOptions = categories.filter(category => allRows.some(row => inGroup(row) && row.category === category));
+    const category = categoryOptions.includes(state.nutrientCategory) ? state.nutrientCategory : "alle";
+    function matches(row) {
+      const terms = normalizeForSearch(state.nutrientSearch).split(/\s+/);
+      const text = normalizeForSearch([row.name, ...(row.aliases || []), prettyCategoryName(row.category)].join(" "));
+      return inGroup(row) && (category === "alle" || row.category === category) && terms.every(term => text.includes(term));
+    }
+    const rows = allRows.filter(matches);
+    const selected = rows.find(row => row.name === state.selectedCustomNutrient);
+    state.selectedCustomNutrient = selected?.name || null;
+    state.selectedNutrientSource = selected?.source || null;
+    const hasSelection = !!selected;
+    const canDeleteSelection = selected?.source === "custom";
     els.editor.innerHTML = `
-      <div class="form-grid">
-        <div class="hint">📚 Basis-Zutaten stammen aus naehrwerte.js. Über die Gruppen und Kategorien filterst du schnell. Eigene Zutaten verwaltest du im Abschnitt "Eigene Zutaten" auf derselben Seite.</div>
-
-        <div class="nutrient-workspace">
-          <section class="nutrient-card no-print">
-            <h2>📚 Zutatenliste (${visibleBaseRows.length} / ${allRows.length})</h2>
-            <nav class="nutrient-group-nav" aria-label="Nährwert-Gruppen">
-              ${groups.map(group => {
-                const isActive = group === activeGroup;
-                return `<button class="nutrient-group-btn ${isActive ? "active" : ""}" data-nutrient-group="${escapeAttr(group)}">${escapeHtml(nutrientGroupLabel(group))}</button>`;
-              }).join("")}
-            </nav>
-            <nav class="nutrient-category-nav" aria-label="Nährwert-Kategorien">
-              ${categoryOptions.map(category => {
-                const isActive = category === activeCategory;
-                const label = prettyCategoryName(category);
-                return `<button class="nutrient-cat-btn ${isActive ? "active" : ""}" data-nutrient-category="${escapeAttr(category)}">${escapeHtml(label)}</button>`;
-              }).join("")}
-            </nav>
-            <div class="table-wrapper">
-              <table class="nutrient-base-table">
-                <thead><tr><th>Name</th><th>Kategorie</th><th>kcal</th><th>P</th><th>K</th><th>F</th></tr></thead>
-                <tbody>
-                  ${visibleBaseRows.map((row, index) => `<tr class="nutrient-row-selectable ${state.selectedCustomNutrient === row.name ? "active" : ""}" data-base-nutrient-index="${index}" tabindex="0" role="button" aria-label="Zutat ${escapeAttr(row.name)} auswählen">
-                    <td><strong>${escapeHtml(row.name)}</strong></td>
-                    <td>${escapeHtml(prettyCategoryName(row.category))}</td>
-                    <td>${row.kcal}</td>
-                    <td>${row.protein}</td>
-                    <td>${row.carbs}</td>
-                    <td>${row.fat}</td>
-                  </tr>`).join("")}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section class="nutrient-card no-print">
-            <h2>🧪 Eigene Zutaten (${userEntries.length})</h2>
-            <div class="table-wrapper" style="margin-bottom:10px;">
-              ${userEntries.length === 0
-                ? `<div class="empty" style="padding: 14px;">Noch keine eigenen Zutaten vorhanden.</div>`
-                : `<table style="min-width:0; font-size:0.85rem;">
-                    <thead><tr><th>Name</th><th>kcal</th><th>P</th><th>K</th><th>F</th></tr></thead>
-                    <tbody>
-                      ${userEntries.map(([name, val], index) => `<tr class="nutrient-row-selectable ${state.selectedNutrientSource === "custom" && state.selectedCustomNutrient === name ? "active" : ""}" data-custom-nutrient-index="${index}" tabindex="0" role="button" aria-label="Eigene Zutat ${escapeAttr(name)} auswählen">
-                        <td><strong>${escapeHtml(name)}</strong></td>
-                        <td>${Number(val?.kcal) || 0}</td>
-                        <td>${Number(val?.protein) || 0}</td>
-                        <td>${Number(val?.carbs) || 0}</td>
-                        <td>${Number(val?.fat) || 0}</td>
-                      </tr>`).join("")}
-                    </tbody>
-                  </table>`
-              }
-            </div>
-          </section>
+      <section class="catalog">
+        <h1>Zutaten &amp; Nährwerte</h1>
+        <div class="catalog-filters">
+          <label>Zutat suchen<input id="catalogSearch" type="search" value="${escapeAttr(state.nutrientSearch)}" placeholder="Name oder Synonym"></label>
+          <label>Gruppe<select id="catalogGroup">${["alle", ...groups].map(key => `<option value="${escapeAttr(key)}" ${key === group ? "selected" : ""}>${escapeHtml(nutrientGroupLabel(key))}</option>`).join("")}</select></label>
+          <label>Kategorie<select id="catalogCategory">${["alle", ...categoryOptions].map(key => `<option value="${escapeAttr(key)}" ${key === category ? "selected" : ""}>${escapeHtml(prettyCategoryName(key))}</option>`).join("")}</select></label>
         </div>
-
-      </div>
-    `;
-
-    els.editor.querySelectorAll('[data-nutrient-group]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.nutrientGroup = btn.dataset.nutrientGroup || "alle";
-        state.nutrientCategory = "alle";
+        <p class="catalog-count" role="status">${rows.length} von ${allRows.length} Zutaten · je 100 g bzw. 100 ml · – = keine Angabe</p>
+        <div class="table-wrapper catalog-scroll" tabindex="0" aria-label="Nährwerttabelle horizontal scrollen"><table class="catalog-table">
+          <thead><tr><th>Zutat</th>${nutrientColumns.map(([, label, unit]) => `<th scope="col">${label}<br>(${unit})</th>`).join("")}</tr></thead>
+          <tbody>${rows.map((row, i) => `<tr class="${row === selected ? "chosen" : ""}">
+            <th scope="row"><button class="catalog-select" data-row="${i}" aria-pressed="${row === selected}">${escapeHtml(row.name)}</button><small>${escapeHtml(prettyCategoryName(row.category))}${row.source === "custom" && baseNames.has(row.name) ? " · angepasst" : ""}</small></th>
+            ${nutrientColumns.map(([field]) => `<td>${nutrientText(row[field])}</td>`).join("")}</tr>`).join("")}</tbody>
+        </table></div>${rows.length ? "" : '<p class="empty">Keine passende Zutat gefunden.</p>'}
+      </section>`;
+    function changeFilter(id, key, eventName) {
+      document.getElementById(id).addEventListener(eventName, event => {
+        state[key] = event.target.value;
+        if (key === "nutrientGroup") state.nutrientCategory = "alle";
         renderNutrientsPage();
+        document.getElementById(id).focus();
       });
+    }
+    changeFilter("catalogSearch", "nutrientSearch", "input");
+    changeFilter("catalogGroup", "nutrientGroup", "change");
+    changeFilter("catalogCategory", "nutrientCategory", "change");
+    els.editor.querySelector(".catalog-table").addEventListener("click", event => {
+      const button = event.target.closest("[data-row]");
+      if (!button) return;
+      const row = rows[Number(button.dataset.row)];
+      state.selectedCustomNutrient = row.name;
+      state.selectedNutrientSource = row.source;
+      els.editor.querySelector(".chosen")?.classList.remove("chosen");
+      els.editor.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+      button.closest("tr").classList.add("chosen");
+      button.setAttribute("aria-pressed", "true");
+      configureBottomActionBar({ hasSelection: true, canDeleteSelection: row.source === "custom" });
     });
-
-    els.editor.querySelectorAll('[data-nutrient-category]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.nutrientCategory = btn.dataset.nutrientCategory || "alle";
-        renderNutrientsPage();
-      });
-    });
-
-    els.editor.querySelectorAll('[data-base-nutrient-index]').forEach(row => {
-      const selectRow = () => {
-        const index = Number(row.dataset.baseNutrientIndex);
-        const selectedRow = visibleBaseRows[index] || null;
-        const selectedName = selectedRow?.name || null;
-        state.selectedCustomNutrient = selectedName;
-        state.selectedNutrientSource = selectedName ? selectedRow.source : null;
-        renderNutrientsPage();
-      };
-
-      row.addEventListener('click', selectRow);
-      row.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          selectRow();
-        }
-      });
-    });
-
-    els.editor.querySelectorAll('[data-custom-nutrient-index]').forEach(row => {
-      const selectRow = () => {
-        const index = Number(row.dataset.customNutrientIndex);
-        const selectedName = userEntries[index]?.[0] || null;
-        state.selectedCustomNutrient = selectedName;
-        state.selectedNutrientSource = selectedName ? "custom" : null;
-        renderNutrientsPage();
-      };
-
-      row.addEventListener('click', selectRow);
-      row.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          selectRow();
-        }
-      });
-    });
-
     configureBottomActionBar({ hasSelection, canDeleteSelection });
   }
 
@@ -4231,6 +4491,8 @@
     });
     state.recipes.unshift(mergedRecipe);
     state.selectedId = mergedRecipe.id;
+    state.selectedFolderId = mergedRecipe.folderId;
+    revealRecipe();
     save();
     render();
     closeUrlImportModal();
@@ -4401,6 +4663,8 @@
     });
     state.recipes.unshift(recipe);
     state.selectedId = recipe.id;
+    state.selectedFolderId = recipe.folderId;
+    revealRecipe();
     save();
     render();
     closeUrlImportModal();
@@ -4412,7 +4676,9 @@
   // ============================================================
   async function refreshData() {
     refreshLibrary();
-    await loadRecipes();
+    await loadRecipes({ keepSelection: true });
+    els.refreshFeedback.textContent = backendMode ? "✅ Geladen" : "⚠️ Offline-Modus";
+    showToast(backendMode ? "Daten aktualisiert." : "Server nicht erreichbar (Offline-Modus).", backendMode ? "success" : "error");
     if (state.view === "nutrients") {
       switchView("nutrients");
     } else {
@@ -4496,6 +4762,7 @@
   function switchView(view) {
     closeMobileNav();
     state.view = view;
+    document.body.classList.toggle("view-nutrients", view === "nutrients");
     els.navLinks.forEach(link => {
       link.classList.toggle("active", link.dataset.view === view);
     });
@@ -4544,7 +4811,7 @@
     }
   });
   window.addEventListener("resize", () => {
-    if (window.innerWidth > 880) closeMobileNav();
+    if (window.innerWidth > 1200) closeMobileNav();
   });
   els.navLinks.forEach(link => {
     link.addEventListener("click", (e) => {
@@ -4629,9 +4896,7 @@
       setAuthToken(payload?.token || '');
       await refreshAuthStatus();
       closeLoginModal();
-      if (hasPendingRecipeSync()) {
-        scheduleBackendSync();
-      }
+      await loadRecipes({ keepSelection: true });
       scheduleNutrientSync();
       render();
       showToast("Login erfolgreich. Bearbeitung freigeschaltet.");
@@ -4669,10 +4934,17 @@
   els.nutrientModal.addEventListener("keydown", (e) => trapModalFocus(e, els.nutrientModal));
 
   els.closeOnlineNutrientModal.addEventListener("click", closeOnlineNutrientModal);
-  els.onlineBarcodeForm.addEventListener("submit", searchOnlineBarcode);
+  els.onlineSearchForm.addEventListener("submit", event => { event.preventDefault(); runOnlineSearch(); });
+  document.getElementById("coverageFilter").addEventListener("change", renderOnlineNutrientProducts);
   els.onlineNutrientFilter.addEventListener("input", renderOnlineNutrientProducts);
   els.onlineNutrientModal.addEventListener("click", (e) => {
     if (e.target === els.onlineNutrientModal) closeOnlineNutrientModal();
+    const lookup = e.target.closest('[data-lookup-barcode]');
+    if (lookup) {
+      els.onlineNutrientSearch.value = lookup.dataset.lookupBarcode;
+      runOnlineSearch();
+      return;
+    }
     const result = e.target.closest('[data-online-result]');
     if (result) applyOnlineNutrient(Number(result.dataset.onlineResult));
   });
@@ -4704,18 +4976,32 @@
 
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
+    if (els.confirmModal.classList.contains("open")) { els.confirmCancelBtn.click(); return; }
+    if (els.urlImportModal.classList.contains("open")) closeUrlImportModal();
+    if (els.onlineNutrientModal.classList.contains("open")) closeOnlineNutrientModal();
     if (els.nutrientModal.classList.contains("open")) closeNutrientModal();
     if (els.folderModal.classList.contains("open")) closeFolderModal();
-    if (els.confirmModal.classList.contains("open")) els.confirmCancelBtn.click();
     if (els.cookModeModal.classList.contains("open")) closeCookMode();
     if (els.nutrientEntryModal.classList.contains("open")) closeNutrientEntryModal();
     if (els.loginModal.classList.contains("open")) closeLoginModal();
   });
 
   // Suche
+  document.getElementById("recipeSort").addEventListener("change", event => {
+    state.recipeSort = event.target.value;
+    renderRecipeList();
+  });
   els.searchInput.addEventListener("input", () => {
     state.search = els.searchInput.value;
     renderRecipeList();
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || !backendMode || state.editRecipeId ||
+        document.querySelector(".modal-overlay.open")) return;
+    syncQueue = syncQueue
+      .then(() => loadRecipes({ keepSelection: true }))
+      .catch(error => console.warn("Neuladen fehlgeschlagen:", error));
   });
 
   // ============================================================

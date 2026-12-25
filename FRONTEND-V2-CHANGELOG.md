@@ -1,0 +1,57 @@
+# Version 2.2 – Fehlerkorrekturen
+
+- Rezepte und Ordner werden einzeln gespeichert. Die Endpunkte `/api/recipes/sync` und `/api/folders/sync` entfallen.
+- Wurde ein Rezept woanders geändert, bleibt die eigene Fassung als Kopie "(Konflikt)" erhalten.
+- Navigation bleibt einzeilig; bis 1200 px mit Menü. Layout am Handy (hoch und quer) korrigiert.
+- Zutatenzuordnung nur noch über ganze Wörter. Unbekannte Gewichte (Dose, Packung, Bund, ohne Einheit) zählen nicht mehr als Gramm.
+- URL-Import-Dialog, Escape, "Neu" bei aktivem Filter, Drucken der Nährwertseite und Offline-Anzeige korrigiert.
+- Login-Sperre nach 10 Fehlversuchen für 15 Minuten; nur noch Frontend-Dateien sind abrufbar.
+
+---
+
+# Version 2.1
+
+## Rezepte
+
+Die Rezeptansicht zeigt die Zutaten und die nummerierte Zubereitung. Der Kochmodus und das Bearbeiten sind direkt am Rezept erreichbar. Die Sammlung lässt sich nach Name, Dauer und Kilokalorien pro Portion sortieren. Favoriten werden beim Speichern in SQLite übernommen.
+
+## Nährwerte
+
+Der durchsuchbare Zutatenkatalog enthält Energie, Eiweiß, Kohlenhydrate, Zucker, Fett, gesättigte Fettsäuren, Ballaststoffe und Salz. Eigene Werte und angepasste Basiszutaten erscheinen in derselben Tabelle. Fehlende Zusatzangaben erscheinen als Strich, gemeldete Nullwerte als 0. Die Rezeptanalyse berechnet je Nährwert eine Summe, wenn alle verwendeten Zutaten dafür Angaben enthalten. Der Wert pro 100 g bezieht sich auf das Zutatengewicht vor dem Garen und setzt Gewichtsangaben für alle Zutaten voraus. Vorhandene Grundwerte, die ältere Versionen als 0 gespeichert haben, lassen sich rückwirkend nicht von echten Nullwerten unterscheiden.
+
+Zusatzangaben werden jetzt über Browser und SQLite hinweg gespeichert. Neue Änderungen an eigenen Zutaten werden einzeln übertragen und können nach dem Neuladen erneut synchronisiert werden. Manuelle Nährwerte pro 100 g/ml werden auf die eingegebene Zutatenmenge umgerechnet.
+
+## Online-Suche
+
+Ein Suchfeld nimmt Text oder Barcodes entgegen. Treffer lassen sich lokal nach Produkt oder Marke und nach Datenumfang filtern. Die Zahl der verfügbaren Angaben steht an jedem Treffer. Fehlen Energie oder Makronährstoffe, lassen sich bei vorhandener Produktnummer zunächst die Barcodedetails nachladen. Übernommen werden Produkte mit Werten für Energie und alle drei Makronährstoffe. Späte Antworten auf frühere Suchanfragen überschreiben die aktuelle Trefferliste nicht.
+
+## Prüfung und Update
+
+19 automatisierte Tests bestanden. Darunter sind eine Migration aus dem alten Zutaten-Tabellenformat und ein Schreib-/Lese-Test über die API. Chromium-Prüfung mit separater SQLite-Testdatenbank auf Desktop- und Handybreite. Externe Produkttreffer wurden für den Browsertest simuliert. Ein Docker-Build und ein Test auf einem Unraid-Host stehen aus. Die Anleitung für das Update aus diesem ZIP steht in DEPLOYMENT.md.
+
+---
+
+# Andys Genussreise – Frontend-Überarbeitung
+
+## Änderungen
+
+- Visuelle Auffrischung mit wärmerer Farbpalette, konsistenteren Radien, Abständen und Fokuszuständen.
+- Rezeptkarten, Navigation, Tabellen und Dialoge mit klarerer visueller Hierarchie.
+- Nährwertübersicht erweitert: Energie, Eiweiß, Kohlenhydrate, Fett, gesättigte Fettsäuren, Zucker, Ballaststoffe und Salz.
+- Eigene Zutaten können zusätzliche Nährwerte erfassen; vorhandene Einträge bleiben kompatibel.
+- Online-Nährwertsuche um eine direkte Produktsuche ergänzt; Barcode-Suche bleibt erhalten.
+- Online-Ergebnisse zeigen zusätzliche Nährwerte. Nicht vorhandene Angaben werden als unbekannt behandelt statt als 0 ausgegeben.
+- Open-Food-Facts-Suchergebnislimit von 8 auf 24 erhöht.
+- `index.html` und `kochbuch-dashboard.html` synchron gehalten.
+- `.env` wird durch `.dockerignore` vom Docker-Build ausgeschlossen.
+
+## Prüfungen
+
+- `node --test` im Verzeichnis `server`: 16 Tests bestanden.
+- HTML-ID-Prüfung: keine doppelten IDs gefunden.
+- Ein echter Browser-/End-to-End-Test sowie ein Docker-Build wurden in dieser Arbeitsumgebung nicht durchgeführt.
+
+## Hinweise
+
+- Nährwertangaben sind abhängig von der Datenquelle und Produktvollständigkeit. Fehlende Werte werden nicht als 0 interpretiert.
+- Die ZIP-Ausgabe enthält absichtlich keine `.env`-Datei. Beim Deployment die Umgebungsvariablen anhand `.env.example` bzw. der vorhandenen Deployment-Konfiguration setzen.

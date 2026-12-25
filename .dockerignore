@@ -3,3 +3,6 @@ database-data
 .git
 .gitignore
 *.md
+.env
+.env.*
+!.env.example
