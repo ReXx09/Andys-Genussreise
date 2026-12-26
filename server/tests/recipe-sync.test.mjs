@@ -22,7 +22,9 @@ it('speichert Rezepte einzeln, erkennt Konflikte und schützt Dateien und Login'
   headers.Authorization = 'Bearer ' + token;
 
   const recipe = { id: 'a', name: 'A', ingredients: [], steps: [], sourceImportedAt: '2026-01-01T00:00:00.000Z' };
-  const created = await (await call('POST', '/api/recipes', recipe)).json();
+  const videoUrl = 'https://example.org/videos/kochen?t=12';
+  const created = await (await call('POST', '/api/recipes', { ...recipe, videoUrl })).json();
+  assert.equal(created.videoUrl, videoUrl);
   await new Promise(resolve => setTimeout(resolve, 5));
   const changed = await call('PUT', '/api/recipes/a', { ...recipe, name: 'B', baseUpdatedAt: created.updatedAt });
   assert.equal(changed.status, 200);
@@ -30,6 +32,14 @@ it('speichert Rezepte einzeln, erkennt Konflikte und schützt Dateien und Login'
   assert.equal((await call('DELETE', '/api/recipes/a?base=' + created.updatedAt)).status, 409);
   const [saved] = await (await call('GET', '/api/recipes')).json();
   assert.deepEqual([saved.name, saved.sourceImportedAt], ['B', recipe.sourceImportedAt]);
+  assert.equal(saved.videoUrl, videoUrl, 'Updates älterer Clients behalten den Video-Link');
+  const updateVideo = videoUrl => call('PUT', '/api/recipes/a', { ...saved, videoUrl });
+  assert.equal((await updateVideo('kein gültiger Link')).status, 400);
+  const replacement = 'https://example.org/videos/backen';
+  assert.equal((await updateVideo(replacement)).status, 200);
+  assert.equal((await (await call('GET', '/api/recipes')).json())[0].videoUrl, replacement);
+  assert.equal((await updateVideo('')).status, 200);
+  assert.equal((await (await call('GET', '/api/recipes')).json())[0].videoUrl, '');
 
   assert.equal((await call('PUT', '/api/folders/f1', { name: 'Eins' })).status, 200);
   assert.equal((await call('PUT', '/api/folders/f2', { name: 'Zwei' })).status, 200);

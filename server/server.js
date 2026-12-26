@@ -53,6 +53,7 @@ db.exec(`
     difficulty TEXT DEFAULT 'mittel',
     tags TEXT DEFAULT '',
     source_url TEXT DEFAULT '',
+    video_url TEXT NOT NULL DEFAULT '',
     folder_id TEXT DEFAULT NULL,
     ingredients_json TEXT NOT NULL DEFAULT '[]',
     steps_json TEXT NOT NULL DEFAULT '[]',
@@ -64,6 +65,9 @@ db.exec(`
 const recipeTableColumns = db.prepare("PRAGMA table_info(recipes)").all();
 if (!recipeTableColumns.some((column) => column.name === 'source_url')) {
   db.exec("ALTER TABLE recipes ADD COLUMN source_url TEXT DEFAULT ''");
+}
+if (!recipeTableColumns.some(column => column.name === 'video_url')) {
+  db.exec("ALTER TABLE recipes ADD COLUMN video_url TEXT NOT NULL DEFAULT ''");
 }
 
 db.exec(`
@@ -267,6 +271,10 @@ function validatePayload(input) {
     return { ok: false, error: 'Ungueltige Nutzdaten' };
   }
   const ingredients = Array.isArray(input.ingredients) ? input.ingredients : [];
+  if (input.videoUrl !== undefined && (typeof input.videoUrl !== 'string' || input.videoUrl.length > 2000 ||
+      (input.videoUrl.trim() && !normalizeSourceUrl(input.videoUrl)))) {
+    return { ok: false, error: 'Bitte einen gültigen Video-Link mit http:// oder https:// eingeben (max. 2000 Zeichen).' };
+  }
   const steps = Array.isArray(input.steps) ? input.steps : [];
   if (ingredients.length > 500) {
     return { ok: false, error: 'Zu viele Zutaten (max. 500)' };
@@ -290,10 +298,10 @@ function recipeInsertStatement() {
   return db.prepare(`
     INSERT INTO recipes (
       id, name, category, portions, prepTime, cookingTime, difficulty, tags,
-      favorite, source_url, source_imported_at, folder_id, ingredients_json, steps_json, created_at, updated_at
+      favorite, source_url, video_url, source_imported_at, folder_id, ingredients_json, steps_json, created_at, updated_at
     ) VALUES (
       @id, @name, @category, @portions, @prepTime, @cookingTime, @difficulty, @tags,
-      @favorite, @source_url, @source_imported_at, @folder_id, @ingredients, @steps, @created_at, @updated_at
+      @favorite, @source_url, @video_url, @source_imported_at, @folder_id, @ingredients, @steps, @created_at, @updated_at
     )
   `);
 }
@@ -310,6 +318,7 @@ function recipeDbParams(recipe, now) {
     tags: recipe.tags,
     favorite: 0,
     source_url: recipe.sourceUrl,
+    video_url: recipe.videoUrl,
     source_imported_at: recipe.sourceImportedAt,
     folder_id: recipe.folderId,
     ingredients: JSON.stringify(recipe.ingredients),
@@ -343,6 +352,7 @@ function serializeRecipe(row) {
     favorite: false,
     imageUrl: row.image_updated_at ? `/api/recipes/${encodeURIComponent(row.id)}/image?v=${encodeURIComponent(row.image_updated_at)}` : '',
     sourceUrl: row.source_url || '',
+    videoUrl: row.video_url || '',
     sourceImportedAt: row.source_imported_at || '',
     folderId: row.folder_id,
     ingredients: JSON.parse(row.ingredients_json || '[]'),
@@ -366,6 +376,7 @@ function normalizeRecipe(input) {
     tags: clampString(input.tags || '', 300),
     favorite: false,
     sourceUrl: normalizeSourceUrl(input.sourceUrl),
+    videoUrl: (input.videoUrl || '').trim(),
     sourceImportedAt: clampString(input.sourceImportedAt || '', 40),
     folderId: input.folderId ? clampString(input.folderId, 80) : null,
     ingredients: ingredients.map(normalizeIngredient),
@@ -757,6 +768,7 @@ app.put('/api/recipes/:id', requireAuth, (req, res) => {
       tags = @tags,
       favorite = @favorite,
       source_url = @source_url,
+      video_url = @video_url,
       source_imported_at = @source_imported_at,
       folder_id = @folder_id,
       ingredients_json = @ingredients,
@@ -776,6 +788,7 @@ app.put('/api/recipes/:id', requireAuth, (req, res) => {
     tags: recipe.tags,
     favorite: 0,
     source_url: recipe.sourceUrl,
+    video_url: recipe.videoUrl,
     source_imported_at: recipe.sourceImportedAt,
     folder_id: recipe.folderId,
     ingredients: JSON.stringify(recipe.ingredients),

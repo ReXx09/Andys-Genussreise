@@ -2676,6 +2676,7 @@
       difficulty: String(recipe.difficulty || "mittel"),
       tags: String(recipe.tags || ""),
       sourceUrl: String(recipe.sourceUrl || ""),
+      videoUrl: String(recipe.videoUrl || ""),
       sourceImportedAt: String(recipe.sourceImportedAt || ""),
       folderId: recipe.folderId || null,
       favorite: false,
@@ -2705,7 +2706,7 @@
 
   function recipeFingerprint(r) {
     return JSON.stringify([r.name, r.category, Number(r.portions), r.prepTime, r.cookingTime, r.difficulty, r.tags,
-      r.folderId || null, r.sourceUrl || "",
+      r.folderId || null, r.sourceUrl || "", r.videoUrl || "",
       (r.ingredients || []).map(i => [i.name, Number(i.amount) || 0, i.unit, i.nutrientKey || "", !!i.manualNutrients,
         ...["kcal", "protein", "carbs", "fat", "fiber", "sugar", "salt", "saturatedFat"].map(k => i[k] ?? null)]),
       r.steps]);
@@ -3575,6 +3576,7 @@
         <h1>${escapeHtml(recipe.name)}</h1>
         <p>${portions} Portionen · ${escapeHtml(recipe.difficulty)}${recipe.prepTime ? " · Vorbereitung " + escapeHtml(recipe.prepTime) : ""}${recipe.cookingTime ? " · Kochzeit " + escapeHtml(recipe.cookingTime) : ""}</p>
         <div class="sheet-actions"><button id="sheetCook">Kochmodus starten</button><button id="sheetEdit" class="secondary">Bearbeiten</button>
+          ${isSafeExternalUrl(recipe.videoUrl) ? `<a href="${escapeAttr(recipe.videoUrl)}" target="_blank" rel="noopener noreferrer">Video ansehen</a>` : ""}
           ${isSafeExternalUrl(recipe.sourceUrl) ? `<a href="${escapeAttr(recipe.sourceUrl)}" target="_blank" rel="noopener noreferrer">Rezeptquelle öffnen</a>` : ""}</div>
         </div>
       </div>
@@ -3683,6 +3685,10 @@
             <input data-field="sourceUrl" type="url" value="${escapeAttr(recipe.sourceUrl)}" placeholder="https://beispiel.de/rezept" />
             <button type="button" class="secondary small" data-open-source ${isSafeExternalUrl(recipe.sourceUrl) ? '' : 'disabled'}>🔗 Öffnen</button>
           </div>
+        </label>
+
+        <label>Video-Link (optional)
+          <input data-field="videoUrl" type="url" maxlength="2000" placeholder="https://…" value="${escapeAttr(recipe.videoUrl || "")}" />
         </label>
 
         <label>Ordner
@@ -4000,9 +4006,14 @@
 
     // Nur Metadaten-Felder: Kein data-ingredient und kein data-step
     els.editor.querySelectorAll('[data-field]:not([data-ingredient]):not([data-step])').forEach(input => {
-      input.addEventListener("input", () => {
+      input.addEventListener(input.dataset.field === "videoUrl" ? "change" : "input", () => {
         if (!ensureEditAccess()) return;
         const field = input.dataset.field;
+        if (field === "videoUrl" && input.value.trim() && !isSafeExternalUrl(input.value)) {
+          input.value = recipe.videoUrl || "";
+          showToast("Video-Link nicht gespeichert. Bitte eine Adresse mit https:// oder http:// eingeben.", "error");
+          return;
+        }
         if (field === "folderId") {
           recipe.folderId = input.value || null;
         } else {
