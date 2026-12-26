@@ -1430,6 +1430,11 @@
   <link rel="stylesheet" href="kochbuch.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="fact-time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="fact-level" viewBox="0 0 24 24"><path d="M4 20v-5h4v5zm6 0V10h4v10zm6 0V4h4v16z"/></symbol>
+  <symbol id="fact-energy" viewBox="0 0 24 24"><path d="M13 2c1 6-5 7-4 12-2-1-2-3-2-5-5 6-3 13 5 13 7 0 10-7 6-13 0 3-2 4-3 5 1-4 2-7-2-12z"/></symbol>
+</svg>
 
 <!-- ===== NAVIGATIONSLEISTE ===== -->
 <nav class="nav-bar no-print">
@@ -3488,6 +3493,7 @@
     }
 
     const layout = els.recipeList.dataset.layout;
+    els.recipeList.dataset.photoLayout = state.recipeImageView;
     let hasEstimates = false;
     const entries = filtered.map(recipe => {
       const fullTitle = recipe.name || "Unbenannt";
@@ -3517,8 +3523,11 @@
       return `<article class="recipe-card" data-id="${id}" data-photo-view="${escapeAttr(recipe.imageUrl ? state.recipeImageView : "banner")}">
         ${layout === "tiles" ? photo : recipe.imageUrl ? `<img class="recipe-card-thumb" src="${escapeAttr(recipe.imageUrl)}" alt="" loading="lazy">` : ""}
         <div class="card-top"><div><div class="muted">${category}</div>${name}</div>${favorite}</div>
-        <div class="recipe-facts"><span>${time}</span><span>${difficulty}</span>
-          <span>${kcal} kcal / Portion</span></div>
+        <div class="recipe-facts">
+          <span title="Gesamtdauer"><svg class="nav-icon" aria-hidden="true"><use href="#fact-time"/></svg><span class="sr-only">Dauer: </span><span>${time}</span></span>
+          <span title="Schwierigkeit"><svg class="nav-icon" aria-hidden="true"><use href="#fact-level"/></svg><span class="sr-only">Schwierigkeit: </span><span>${difficulty}</span></span>
+          <span title="Kalorien pro Portion"><svg class="nav-icon" aria-hidden="true"><use href="#fact-energy"/></svg><span>${kcal} kcal / Portion</span></span>
+        </div>
         ${layout === "tiles" ? `<div class="muted">${Number(recipe.portions) || 1} Port. · ${recipe.ingredients.length} ${recipe.ingredients.length === 1 ? "Zutat" : "Zutaten"}</div>` : ""}
       </article>`;
     }).join("");
