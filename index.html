@@ -1475,18 +1475,20 @@
     </select>
   </div>
   <span class="spacer"></span>
-  <button id="openLoginBtn" class="ghost profile-button" aria-label="Familienprofil anmelden oder wechseln">
-    <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span id="authState">Profil wählen</span>
-  </button>
-  <button id="profileSettingsBtn" class="ghost hidden" type="button" aria-label="Meine Profileinstellungen" title="Meine Profileinstellungen"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
-  <button id="manageProfilesBtn" class="ghost hidden" aria-label="Familienprofile verwalten" title="Familienprofile verwalten"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a7.8 7.8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a7.8 7.8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a7.8 7.8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a7.8 7.8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z"/></svg></button>
-  <button id="mobileNavToggle" class="ghost" type="button" aria-expanded="false" aria-controls="navActions" aria-label="Weitere Aktionen"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Mehr</span></button>
-  <div class="nav-actions" id="navActions">
-    <button id="themeToggleBtn" class="ghost" aria-label="Darkmode umschalten">🌙 Darkmode</button>
-    <button id="logoutBtn" class="ghost hidden">🚪 Logout</button>
-    <button id="refreshBtn" class="ghost">🔄 Aktualisieren <span class="refresh-feedback" id="refreshFeedback">✅ Geladen</span></button>
-    <button id="openUrlImportBtn" class="ghost">🌐 URL-Import</button>
+  <div class="nav-menu">
+    <button id="mobileNavToggle" class="ghost nav-menu-trigger" type="button" aria-expanded="false" aria-controls="navActions" aria-label="Aktionen und Einstellungen" title="Aktionen und Einstellungen"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a7.8 7.8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a7.8 7.8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a7.8 7.8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a7.8 7.8 0 0 1 1.5.9l1.7.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z"/></svg></button>
+    <div class="nav-actions" id="navActions">
+      <button id="profileSettingsBtn" class="ghost hidden" type="button"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Einstellungen</span></button>
+      <button id="manageProfilesBtn" class="ghost hidden" type="button"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a7.8 7.8 0 0 1-1.5.9l-.3-1.8h-2.8l-.3 1.8a7.8 7.8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a7.8 7.8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a7.8 7.8 0 0 1 1.5.9l1.7.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z"/></svg><span>Profile verwalten</span></button>
+      <button id="themeToggleBtn" class="ghost" aria-label="Hell- und Dunkelmodus umschalten">?? Darkmode</button>
+      <button id="logoutBtn" class="ghost hidden" type="button">?? Logout</button>
+      <button id="refreshBtn" class="ghost" type="button">?? Aktualisieren <span class="refresh-feedback" id="refreshFeedback">? Geladen</span></button>
+      <button id="openUrlImportBtn" class="ghost" type="button">?? URL-Import</button>
+    </div>
   </div>
+  <button id="openLoginBtn" class="ghost profile-button" aria-label="Familienprofil anmelden oder wechseln">
+    <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span id="authState">Profil w?hlen</span>
+  </button>
 </nav>
 
 <main>
@@ -1644,13 +1646,13 @@
       <h2 id="profileSettingsTitle">Meine Einstellungen</h2>
       <p class="muted">Diese Fotoansicht gilt nur f&uuml;r dein Profil. Rezepte und Fotos bleiben f&uuml;r alle sichtbar.</p>
       <form id="profileSettingsForm" class="profile-settings-form">
-        <label for="profileRecipeImageView">Fotoansicht im ge&ouml;ffneten Rezept</label>
+        <label for="profileRecipeImageView">Fotoansicht in Rezepten und Kacheln</label>
         <select id="profileRecipeImageView" name="recipeImageView">
           <option value="banner">Breiter Bildkopf</option>
           <option value="background">Foto als transparenter Hintergrund</option>
           <option value="beside">Foto neben dem Titel</option>
         </select>
-        <p class="muted profile-setting-help">Du kannst die Ansicht jederzeit &auml;ndern. Sie wird mit deinem Profil gespeichert.</p>
+        <p class="muted profile-setting-help">Die Wahl gilt f&uuml;r Rezeptdetails sowie Kachel- und Listenansicht. Die Tabelle zeigt Fotos kompakt.</p>
         <button type="submit">Einstellung speichern</button>
         <p id="profileSettingsFeedback" class="muted" role="status"></p>
       </form>
@@ -2533,7 +2535,10 @@
       });
       state.recipeImageView = saved.recipeImageView;
       els.profileSettingsModal.classList.remove("open");
-      if (selectedRecipe() && state.editRecipeId !== selectedRecipe().id) renderEditor();
+      if (state.view === "recipes") {
+        renderRecipeList();
+        if (selectedRecipe() && state.editRecipeId !== selectedRecipe().id) renderEditor();
+      }
       showToast("Deine Fotoansicht wurde gespeichert.");
     } catch (error) {
       els.profileSettingsFeedback.textContent = error.message || "Einstellung konnte nicht gespeichert werden.";
@@ -3506,7 +3511,7 @@
         return `<tr data-id="${id}"><td class="recipe-table-photo">${recipe.imageUrl ? photo : ""}</td><td>${name}</td>
           <td class="extra">${category}</td><td>${time}</td><td class="extra">${difficulty}</td><td>${kcal}</td><td>${favorite}</td></tr>`;
       }
-      return `<article class="recipe-card" data-id="${id}">
+      return `<article class="recipe-card" data-id="${id}" data-photo-view="${escapeAttr(recipe.imageUrl ? state.recipeImageView : "banner")}">
         ${layout === "tiles" ? photo : recipe.imageUrl ? `<img class="recipe-card-thumb" src="${escapeAttr(recipe.imageUrl)}" alt="" loading="lazy">` : ""}
         <div class="card-top"><div><div class="muted">${category}</div>${name}</div>${favorite}</div>
         <div class="recipe-facts"><span>${time}</span><span>${difficulty}</span>
@@ -5351,7 +5356,9 @@
     if (event.target.closest("button")) closeMobileNav();
   });
   document.addEventListener("click", (event) => {
-    if (els.navBar?.classList.contains("expanded") && !els.navBar.contains(event.target)) {
+    if (els.navBar?.classList.contains("expanded")
+        && !els.navActions?.contains(event.target)
+        && !els.mobileNavToggle?.contains(event.target)) {
       closeMobileNav();
     }
   });
