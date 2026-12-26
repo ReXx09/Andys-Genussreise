@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Druckvorschau - Andys Genussreise</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --text: #29251f;
+      --muted: #70685e;
+      --border: #ded8d0;
+      --paper: #fffdf9;
+      --canvas: #f1eee9;
+      --accent: #b85c2a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--canvas);
+      color: var(--text);
+      font: 15px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .preview-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 18px 20px;
+    }
+    .preview-toolbar a,
+    .preview-toolbar button {
+      min-height: 40px;
+      padding: 8px 13px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--paper);
+      color: var(--text);
+      font: inherit;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .preview-toolbar button {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+    .preview-toolbar a:hover,
+    .preview-toolbar a:focus-visible,
+    .preview-toolbar button:hover,
+    .preview-toolbar button:focus-visible {
+      outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+      outline-offset: 2px;
+    }
+    .preview-card {
+      max-width: 900px;
+      min-height: 800px;
+      margin: 0 auto 28px;
+      padding: 42px 52px 54px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--paper);
+      box-shadow: 0 12px 34px rgba(53, 43, 31, .12);
+    }
+    .recipe-image {
+      display: block;
+      width: 100%;
+      max-height: 290px;
+      margin: -12px 0 28px;
+      border-radius: 12px;
+      object-fit: cover;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font: 800 clamp(2rem, 5vw, 3rem)/1.1 Georgia, "Times New Roman", serif;
+    }
+    h2 {
+      margin: 30px 0 10px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid var(--border);
+      font: 800 1.25rem/1.2 Georgia, "Times New Roman", serif;
+    }
+    .recipe-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      margin: 0 0 22px;
+      color: var(--muted);
+    }
+    .recipe-meta strong { color: var(--text); }
+    .recipe-tags {
+      margin: -10px 0 20px;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .recipe-source {
+      color: var(--accent);
+      font-weight: 700;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th { color: var(--muted); font-size: .82rem; }
+    td:last-child, th:last-child { text-align: right; }
+    ul, ol { margin: 0; padding-left: 24px; }
+    li { margin: 6px 0; }
+    .ingredient-kcal { color: var(--muted); font-size: .86rem; }
+    .status {
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .error { color: #9a2d25; }
+    @media (max-width: 680px) {
+      .preview-toolbar { padding: 12px; }
+      .preview-toolbar a, .preview-toolbar button { padding-inline: 10px; }
+      .preview-card {
+        min-height: 0;
+        margin: 0 8px 16px;
+        padding: 28px 20px 34px;
+        border-radius: 11px;
+      }
+      .recipe-image { margin-top: -4px; }
+      th, td { padding-inline: 5px; }
+    }
+    @media print {
+      @page { margin: 16mm 14mm; }
+      body { background: #fff; }
+      .preview-toolbar { display: none; }
+      .preview-card {
+        max-width: none;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+      }
+      .recipe-image { max-height: 75mm; }
+      h2 { break-after: avoid; }
+      li, tr { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="preview-toolbar" aria-label="Druckvorschau-Aktionen">
+    <a href="index.html">Zurück zum Kochbuch</a>
+    <button id="printButton" type="button">Drucken</button>
+  </div>
+  <main id="preview" class="preview-card">
+    <p class="status">Druckvorschau wird geladen ...</p>
+  </main>
+
+  <script>
+    "use strict";
+
+    const PREVIEW_KEY = "kochbuch-print-preview-v1";
+    const STORAGE_KEY = "digitales-kochbuch-v1";
+    const numberDE = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function formatNumber(value) {
+      const number = Number(value);
+      return Number.isFinite(number) ? numberDE.format(number) : "–";
+    }
+
+    function isSafeUrl(value) {
+      try {
+        const url = new URL(String(value));
+        return url.protocol === "http:" || url.protocol === "https:";
+      } catch {
+        return false;
+      }
+    }
+
+    function readPayload() {
+      const recipeId = new URLSearchParams(window.location.search).get("recipe");
+      try {
+        const payload = JSON.parse(sessionStorage.getItem(PREVIEW_KEY) || "null");
+        if (payload?.recipe && (!recipeId || String(payload.recipe.id) === recipeId)) return payload;
+      } catch {
+        // Fallback to local state below.
+      }
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        const recipe = saved?.recipes?.find(item => !recipeId || String(item.id) === recipeId);
+        if (recipe) return { recipe, folderName: "", nutrition: recipe.nutrition || null };
+      } catch {
+        // The error is shown by renderError below.
+      }
+      return null;
+    }
+
+    function renderError(message) {
+      document.getElementById("preview").innerHTML =
+        `<p class="status error">${escapeHtml(message)}</p>`;
+      document.getElementById("printButton").hidden = true;
+    }
+
+    function render(payload) {
+      const recipe = payload.recipe;
+      const nutrition = payload.nutrition || {};
+      document.title = `Druckvorschau - ${recipe.name || "Rezept"}`;
+
+      const image = isSafeUrl(recipe.imageUrl)
+        ? `<img class="recipe-image" src="${escapeHtml(recipe.imageUrl)}" alt="Foto von ${escapeHtml(recipe.name)}">`
+        : "";
+      const source = isSafeUrl(recipe.sourceUrl)
+        ? `<p><a class="recipe-source" href="${escapeHtml(recipe.sourceUrl)}" target="_blank" rel="noopener noreferrer">Rezeptquelle öffnen</a></p>`
+        : "";
+      const ingredients = (Array.isArray(recipe.ingredients) ? recipe.ingredients : [])
+        .filter(item => String(item?.name || "").trim())
+        .map(item => {
+          const amount = [item.amount, item.unit].filter(value => String(value || "").trim()).join(" ");
+          const kcal = Number.isFinite(Number(item.printKcal))
+            ? ` <span class="ingredient-kcal">(${formatNumber(item.printKcal)} kcal)</span>`
+            : "";
+          return `<li>${escapeHtml(`${amount} ${item.name}`.trim())}${kcal}</li>`;
+        }).join("");
+      const steps = (Array.isArray(recipe.steps) ? recipe.steps : [])
+        .filter(step => String(step || "").trim())
+        .map(step => `<li>${escapeHtml(step)}</li>`).join("");
+      const tags = String(recipe.tags || "").trim()
+        ? `<p class="recipe-tags">${escapeHtml(recipe.tags)}</p>`
+        : "";
+      const folder = String(payload.folderName || "").trim()
+        ? `<span><strong>Ordner:</strong> ${escapeHtml(payload.folderName)}</span>`
+        : "";
+      const cookingTime = String(recipe.cookingTime || "").trim()
+        ? `<span><strong>Kochen:</strong> ${escapeHtml(recipe.cookingTime)}</span>`
+        : "";
+
+      document.getElementById("preview").innerHTML = `
+        ${image}
+        <h1>${escapeHtml(recipe.name || "Rezept")}</h1>
+        <div class="recipe-meta">
+          <span><strong>Kategorie:</strong> ${escapeHtml(recipe.category || "Hauptgericht")}</span>
+          <span><strong>Schwierigkeit:</strong> ${escapeHtml(recipe.difficulty || "mittel")}</span>
+          <span><strong>Portionen:</strong> ${formatNumber(recipe.portions || 1)}</span>
+          <span><strong>Vorbereitung:</strong> ${escapeHtml(recipe.prepTime || "–")}</span>
+          ${cookingTime}
+          ${folder}
+        </div>
+        ${tags}
+        ${source}
+        <h2>Nährwerte pro Portion</h2>
+        <table>
+          <thead><tr><th>Nährwert</th><th>Wert</th></tr></thead>
+          <tbody>
+            <tr><td>Kalorien</td><td>${formatNumber(nutrition.kcal)} kcal</td></tr>
+            <tr><td>Eiweiß</td><td>${formatNumber(nutrition.protein)} g</td></tr>
+            <tr><td>Kohlenhydrate</td><td>${formatNumber(nutrition.carbs)} g</td></tr>
+            <tr><td>Fett</td><td>${formatNumber(nutrition.fat)} g</td></tr>
+          </tbody>
+        </table>
+        <h2>Zutaten</h2>
+        <ul>${ingredients || "<li>Keine Zutaten eingetragen.</li>"}</ul>
+        <h2>Zubereitung</h2>
+        <ol>${steps || "<li>Noch keine Zubereitungsschritte eingetragen.</li>"}</ol>
+      `;
+    }
+
+    document.getElementById("printButton").addEventListener("click", () => window.print());
+    const payload = readPayload();
+    if (payload?.recipe) {
+      render(payload);
+    } else {
+      renderError("Kein Rezept für die Druckvorschau gefunden. Bitte zuerst ein Rezept auswählen.");
+    }
+  </script>
+</body>
+</html>

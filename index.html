@@ -1470,6 +1470,7 @@
       <button id="themeToggleBtn" class="user-menu-item" type="button" role="menuitem" aria-label="Hell- und Dunkelmodus umschalten">Darstellung</button>
       <button id="logoutBtn" class="user-menu-item hidden" type="button" role="menuitem">Abmelden</button>
       <button id="refreshBtn" class="user-menu-item" type="button" role="menuitem">Aktualisieren <span class="refresh-feedback" id="refreshFeedback">Geladen</span></button>
+      <button id="printPreviewBtn" class="user-menu-item" type="button" role="menuitem">Drucken</button>
       <button id="openUrlImportBtn" class="user-menu-item" type="button" role="menuitem">URL-Import</button>
     </div>
   <button id="openLoginBtn" class="ghost profile-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="navActions" aria-label="Benutzermenü öffnen">
@@ -2084,6 +2085,7 @@
     folderFeedback: document.getElementById("folderFeedback"),
     refreshBtn: document.getElementById("refreshBtn"),
     refreshFeedback: document.getElementById("refreshFeedback"),
+    printPreviewBtn: document.getElementById("printPreviewBtn"),
     toastStack: document.getElementById("toastStack"),
     confirmModal: document.getElementById("confirmModal"),
     confirmModalMessage: document.getElementById("confirmModalMessage"),
@@ -4209,6 +4211,48 @@
   // ============================================================
   //  8.  DRUCKBEREICH
   // ============================================================
+  function openPrintPreview() {
+    const recipe = selectedRecipe();
+    if (!recipe) {
+      closeMobileNav();
+      showToast("Bitte zuerst ein Rezept auswählen.");
+      return;
+    }
+
+    const previewRecipe = {
+      ...recipe,
+      ingredients: recipe.ingredients.map(ingredient => {
+        const nutrients = calculateIngredientNutrients(ingredient);
+        return {
+          ...ingredient,
+          printKcal: nutrients.weightUnknown ? null : nutrients.kcal
+        };
+      })
+    };
+    const payload = {
+      recipe: previewRecipe,
+      folderName: recipe.folderId ? getFolderName(recipe.folderId) : "",
+      nutrition: perPortion(recipe),
+      createdAt: new Date().toISOString()
+    };
+
+    try {
+      sessionStorage.setItem("kochbuch-print-preview-v1", JSON.stringify(payload));
+    } catch (error) {
+      console.warn("Druckvorschau konnte nicht vorbereitet werden:", error);
+      showToast("Druckvorschau konnte nicht vorbereitet werden.");
+      return;
+    }
+
+    const previewUrl = new URL("print-preview.html", window.location.href);
+    previewUrl.searchParams.set("recipe", recipe.id);
+    const previewWindow = window.open(previewUrl.href, "_blank");
+    closeMobileNav();
+    if (!previewWindow) {
+      showToast("Bitte Popups erlauben, um die Druckvorschau zu öffnen.");
+    }
+  }
+
   function updatePrintArea(recipe) {
     const portion = perPortion(recipe);
     const ingredientsHtml = recipe.ingredients
@@ -5416,6 +5460,7 @@
     });
   });
   els.openUrlImportBtn?.addEventListener("click", openUrlImportModal);
+  els.printPreviewBtn?.addEventListener("click", openPrintPreview);
 
   // Refresh-Button
   els.refreshBtn.addEventListener("click", () => {
