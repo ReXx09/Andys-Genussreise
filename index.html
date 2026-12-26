@@ -1469,15 +1469,14 @@
   <!-- ===== TOOLBAR ===== -->
   <section class="toolbar no-print" id="recipeToolbar">
     <div class="toolbar-left">
-      <button id="newRecipeBtn">➕ Neu</button>
-      <button id="newFolderBtn" class="secondary">📁 Ordner</button>
-        <div class="filter-chips recipe-toolbar-filters" id="filterChips" aria-label="Rezeptfilter">
+      <button id="toggleFilters" class="secondary" aria-expanded="false" aria-controls="filterChips collectionControls">Filter</button>
+      <div class="filter-chips recipe-toolbar-filters" id="filterChips" aria-label="Rezeptfilter">
           <button class="chip active" data-filter="all">Alle</button>
           <button class="chip" data-filter="favorites">Favoriten</button>
           <button class="chip" data-filter="leicht">Leicht</button>
           <button class="chip" data-filter="mittel">Mittel</button>
           <button class="chip" data-filter="schwer">Schwer</button>
-        </div>
+      </div>
     </div>
     <div class="toolbar-right">
       <input id="searchInput" type="search" aria-label="Rezepte durchsuchen" placeholder="Rezept oder Zutat suchen" class="medium" />
@@ -1488,15 +1487,28 @@
   <div class="workspace-scroll-card">
   <section class="grid">
     <aside class="panel no-print" id="recipeListPanel">
-      <h2>Rezeptsammlung</h2>
-      <!-- Ordnerliste -->
-      <div id="folderList" class="folder-list"></div>
-      <label class="sort-label">Sortierung <select id="recipeSort"><option value="name">Name A–Z</option><option value="time">Kürzeste Dauer</option><option value="kcal">Wenigste kcal pro Portion</option></select></label>
+      <div class="collection-heading">
+        <h2>Rezeptsammlung</h2>
+        <div class="collection-actions">
+          <button id="newRecipeBtn">＋ Neu</button>
+          <button id="newFolderBtn" class="secondary">Ordner</button>
+        </div>
+        <div id="recipeViews" role="group" aria-label="Ansicht der Rezepte">
+          <button data-layout="tiles" aria-pressed="false"><span aria-hidden="true">▦</span> Große Kacheln</button>
+          <button data-layout="list" aria-pressed="true"><span aria-hidden="true">☷</span> Listen-Kacheln</button>
+          <button data-layout="table" aria-pressed="false"><span aria-hidden="true">▤</span> Tabelle</button>
+        </div>
+      </div>
+      <div id="collectionControls" class="collection-controls">
+        <div id="folderList" class="folder-list"></div>
+        <label class="sort-label">Sortierung <select id="recipeSort"><option value="name">Name A–Z</option><option value="time">Kürzeste Dauer</option><option value="kcal">Wenigste kcal pro Portion</option></select></label>
+      </div>
       <!-- Rezeptliste -->
-      <div id="recipeList" class="recipe-list"></div>
+      <div id="recipeList" class="recipe-list" data-layout="list"></div>
     </aside>
 
     <section class="panel" id="mainPanel">
+      <button id="backToRecipes" class="secondary no-print" hidden>‹ Zur Übersicht</button>
       <div id="editor"></div>
       <div class="print-area" id="printArea"></div>
     </section>
@@ -2903,9 +2915,8 @@
         }
         const previousId = state.selectedId;
         state.recipes = [...merged.values()];
-        state.selectedId = keepSelection && merged.has(previousId) ? previousId : state.recipes[0]?.id || null;
+        state.selectedId = keepSelection && merged.has(previousId) ? previousId : null;
         if (!keepSelection) state.selectedFolderId = null;
-        if (state.recipes.length === 0 && canEditData()) createRecipe();
         writeLocalState();
         render();
         if (hasPendingRecipeSync()) scheduleBackendSync();
@@ -2922,15 +2933,13 @@
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
       if (saved && Array.isArray(saved.recipes)) {
         state.recipes = saved.recipes.map(normalizeRecipeForState);
-        state.selectedId = saved.selectedId || state.recipes[0]?.id || null;
+        if (!keepSelection || !selectedRecipe()) state.selectedId = null;
         state.selectedFolderId = saved.selectedFolderId !== undefined ? saved.selectedFolderId : null;
         if (state.selectedFolderId === 'none') state.selectedFolderId = null;
       } else {
         state.recipes = [];
         state.selectedId = null;
         state.selectedFolderId = null;
-        if (state.recipes.length === 0 && canEditData()) createRecipe();
-        return;
       }
     } catch {
       state.recipes = [];
@@ -2982,7 +2991,8 @@
   function deleteRecipe(recipe) {
     if (!ensureEditAccess()) return;
     state.recipes = state.recipes.filter(r => r.id !== recipe.id);
-    state.selectedId = state.recipes[0]?.id || null;
+    state.selectedId = null;
+    state.editRecipeId = null;
     save();
     render();
   }
@@ -3028,7 +3038,86 @@
     });
   }
 
+  const phoneWidth = matchMedia("(max-width: 600px)");
+  const tabletWidth = matchMedia("(max-width: 1200px)");
+  const viewButtons = document.querySelectorAll("#recipeViews button");
+  const backToRecipes = document.getElementById("backToRecipes");
+  const recipeMain = document.querySelector("main");
+  const toggleFilters = document.getElementById("toggleFilters");
+  toggleFilters.addEventListener("click", () => {
+    const expanded = recipeMain.classList.toggle("filters-open");
+    toggleFilters.setAttribute("aria-expanded", String(expanded));
+  });
+
+  function overviewScroller() {
+    return matchMedia("(max-width: 880px)").matches ? recipeMain : els.recipeListPanel;
+  }
+  let overviewScroll = 0;
+  let overviewFocus = null;
+
+  function openRecipe(id) {
+    overviewScroll = overviewScroller().scrollTop;
+    overviewFocus = id;
+    state.selectedId = id;
+    state.editRecipeId = null;
+    state.cookStepIndex = 0;
+    writeLocalState();
+    renderEditor();
+    backToRecipes.focus({ preventScroll: true });
+  }
+
+  function layoutKey() {
+    const size = phoneWidth.matches ? "phone" : tabletWidth.matches ? "tablet" : "desktop";
+    return "kochbuch-layout-v1-" + size;
+  }
+
+  function applyRecipeLayout(layout) {
+    const selected = [...viewButtons].some(button => button.dataset.layout === layout) ? layout : "list";
+    viewButtons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.layout === selected)));
+    els.recipeList.dataset.layout = selected;
+    renderRecipeList();
+  }
+
+  function loadRecipeLayout() {
+    const layout = localStorage.getItem(layoutKey()) || "list";
+    if (layout !== els.recipeList.dataset.layout) applyRecipeLayout(layout);
+  }
+
+  viewButtons.forEach(button => button.addEventListener("click", () => {
+    localStorage.setItem(layoutKey(), button.dataset.layout);
+    applyRecipeLayout(button.dataset.layout);
+  }));
+  phoneWidth.addEventListener("change", loadRecipeLayout);
+  tabletWidth.addEventListener("change", loadRecipeLayout);
+
+  function showOverview() {
+    state.selectedId = null;
+    state.editRecipeId = null;
+    switchView("recipes");
+    overviewScroller().scrollTop = overviewScroll;
+    const previous = [...els.recipeList.querySelectorAll("[data-id]")].find(card => card.dataset.id === overviewFocus);
+    previous?.querySelector(".recipe-title").focus({ preventScroll: true });
+  }
+
+  function returnToOverview() {
+    if (history.state?.cookbookRecipe) history.back();
+    else showOverview();
+  }
+
+  backToRecipes.addEventListener("click", returnToOverview);
+  window.addEventListener("popstate", event => {
+    const id = event.state?.cookbookRecipe;
+    if (id && state.recipes.some(recipe => recipe.id === id)) {
+      if (state.view !== "recipes") showOverview();
+      openRecipe(id);
+    } else {
+      showOverview();
+    }
+  });
+
   function renderRecipeList() {
+    const filterCount = Number(state.activeFilter !== "all") + Number(state.selectedFolderId !== null) + Number(state.recipeSort !== "name");
+    toggleFilters.textContent = filterCount ? `Filter (${filterCount})` : "Filter";
     let filtered = state.recipes;
 
     if (state.selectedFolderId !== null) {
@@ -3046,52 +3135,66 @@
     }
     filtered.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, "de"));
 
-    const selectedIsVisible = filtered.some(recipe => recipe.id === state.selectedId)
-      || (!!state.editRecipeId && state.editRecipeId === state.selectedId && !!selectedRecipe());
-    if (!selectedIsVisible) {
-      state.selectedId = filtered[0]?.id || null;
-      writeLocalState();
-      renderEditor();
-    }
-
-    if (filtered.length === 0) {
-      els.recipeList.innerHTML = `<div class="empty">Keine Rezepte in dieser Ansicht.</div>`;
-      if (!selectedIsVisible) renderEditor();
+    if (!filtered.length) {
+      els.recipeList.innerHTML = state.recipes.length
+        ? '<div class="empty">Keine passenden Rezepte. <button id="resetRecipes">Filter zurücksetzen</button></div>'
+        : `<div class="empty empty-state">
+            <h2>Deine Sammlung ist leer</h2>
+            <div class="empty-actions">
+              <button id="editorEmptyNewBtn">Rezept anlegen</button>
+              <button id="editorEmptyImportBtn" class="secondary">Rezept importieren</button>
+            </div>
+          </div>`;
+      document.getElementById("editorEmptyNewBtn")?.addEventListener("click", () => createRecipe(state.selectedFolderId));
+      document.getElementById("editorEmptyImportBtn")?.addEventListener("click", openUrlImportModal);
+      document.getElementById("resetRecipes")?.addEventListener("click", () => {
+        revealRecipe();
+        state.selectedFolderId = null;
+        state.recipeSort = "name";
+        document.getElementById("recipeSort").value = "name";
+        render();
+      });
       return;
     }
 
-    els.recipeList.innerHTML = filtered.map(recipe => {
-      const p = perPortion(recipe);
-      const folderName = getFolderName(recipe.folderId);
-      const folderTag = folderName ? `<span class="folder-tag">${escapeHtml(folderName)}</span>` : "";
-      const totalMinutes = parseMinutes(recipe.prepTime) + parseMinutes(recipe.cookingTime);
-      return `
-        <div class="recipe-card ${recipe.id === state.selectedId ? "active" : ""}" data-id="${escapeAttr(recipe.id)}">
-          <div class="card-top">
-            <button class="recipe-title">${escapeHtml(recipe.name || "Unbenannt")}</button>
-            <button class="favorite-btn ${recipe.favorite ? "active" : ""}" aria-pressed="${!!recipe.favorite}" data-fav-id="${escapeAttr(recipe.id)}" aria-label="Favorit umschalten">${recipe.favorite ? "★" : "☆"}</button>
-          </div>
-          <div class="muted">${escapeHtml(recipe.category || "Kategorie")} · ${Number(recipe.portions) || 1} Port. ${folderTag}</div>
-          <div class="meta-grid">
-            <span class="meta-pill">⏱ ${totalMinutes || "-"} Min</span>
-            <span class="meta-pill">🎯 ${escapeHtml(recipe.difficulty || "mittel")}</span>
-            <span class="meta-pill">${recipe.ingredients.length} ${recipe.ingredients.length === 1 ? "Zutat" : "Zutaten"}</span>
-          </div>
-          <span class="kcal-badge">🔥 ${formatNumber(p.kcal)} kcal / Portion${recipe.ingredients.some(i => calculateIngredientNutrients(i).weightUnknown) ? " (unvollständig)" : ""}</span>
-        </div>
-      `;
+    const layout = els.recipeList.dataset.layout;
+    let hasEstimates = false;
+    const entries = filtered.map(recipe => {
+      const title = escapeHtml(recipe.name || "Unbenannt");
+      const name = `<button class="recipe-title">${title}</button>`;
+      const favorite = `<button class="favorite-btn ${recipe.favorite ? "active" : ""}" aria-pressed="${!!recipe.favorite}" data-fav-id="${escapeAttr(recipe.id)}" aria-label="Favorit für ${escapeAttr(recipe.name)} umschalten">${recipe.favorite ? "★" : "☆"}</button>`;
+      const minutes = parseMinutes(recipe.prepTime) + parseMinutes(recipe.cookingTime);
+      const time = minutes ? minutes + " Min" : "–";
+      const difficulty = escapeHtml(recipe.difficulty || "mittel");
+      const category = escapeHtml([getFolderName(recipe.folderId), recipe.category].filter(Boolean).join(" / "));
+      const incomplete = recipe.ingredients.some(i => calculateIngredientNutrients(i).weightUnknown);
+      if (incomplete) hasEstimates = true;
+      const kcal = formatNumber(perPortion(recipe).kcal) + (incomplete ? " *" : "");
+      const id = escapeAttr(recipe.id);
+      if (layout === "table") {
+        return `<tr data-id="${id}"><td>${name}</td><td class="extra">${category}</td>
+          <td>${time}</td><td class="extra">${difficulty}</td><td>${kcal}</td><td>${favorite}</td></tr>`;
+      }
+      return `<article class="recipe-card" data-id="${id}">
+        <div class="card-top"><div><div class="muted">${category}</div>${name}</div>${favorite}</div>
+        <div class="recipe-facts"><span>${time}</span><span>${difficulty}</span>
+          <span>${kcal} kcal / Portion</span></div>
+        ${layout === "tiles" ? `<div class="muted">${Number(recipe.portions) || 1} Port. · ${recipe.ingredients.length} ${recipe.ingredients.length === 1 ? "Zutat" : "Zutaten"}</div>` : ""}
+      </article>`;
     }).join("");
+    els.recipeList.innerHTML = layout === "table"
+      ? `<table class="recipe-table" aria-label="Rezepte"><thead><tr><th>Rezept</th><th class="extra">Kategorie</th>
+          <th>Dauer</th><th class="extra">Aufwand</th><th>kcal<span class="extra"> / Portion</span></th><th aria-label="Favorit">★</th>
+        </tr></thead><tbody>${entries}</tbody></table>`
+      : entries;
+    if (hasEstimates) {
+      els.recipeList.insertAdjacentHTML("beforeend", '<small class="muted">* Kalorienangabe unvollständig</small>');
+    }
 
-    els.recipeList.querySelectorAll(".recipe-card").forEach(card => {
+    els.recipeList.querySelectorAll("[data-id]").forEach(card => {
       card.addEventListener("click", () => {
-        state.selectedId = card.dataset.id;
-        state.editRecipeId = null;
-        state.cookStepIndex = 0;
-        writeLocalState();
-        renderEditor();
-        document.querySelectorAll('.recipe-card').forEach(c => c.classList.remove('active'));
-        card.classList.add('active');
-        if (matchMedia('(max-width: 880px)').matches) els.mainPanel.scrollIntoView({ block: 'start' });
+        history.pushState({ cookbookRecipe: card.dataset.id }, "");
+        openRecipe(card.dataset.id);
       });
     });
 
@@ -3148,26 +3251,16 @@
   function renderEditor() {
     const recipe = selectedRecipe();
     const readOnly = !canEditData();
+    if (recipe && document.body.classList.contains("recipe-overview")) {
+      recipeMain.scrollTop = 0;
+      els.editor.scrollTop = 0;
+    }
+    document.body.classList.toggle("recipe-overview", !recipe);
+    backToRecipes.hidden = !recipe;
 
     if (!recipe) {
-      els.editor.innerHTML = `
-        <div class="empty empty-state">
-          <div class="empty-icon" aria-hidden="true">🍳</div>
-          <p class="empty-kicker">DEIN KOCHBUCH</p>
-          <h2>Bereit für dein nächstes Lieblingsrezept?</h2>
-          <p>Lege ein Rezept an oder importiere es direkt von einer Rezeptseite.</p>
-          <div class="empty-actions">
-            <button id="editorEmptyNewBtn">➕ Rezept anlegen</button>
-            <button id="editorEmptyImportBtn" class="secondary">🌐 Rezept importieren</button>
-          </div>
-          <p class="empty-hint">Zutaten, Schritte und Nährwerte kannst du danach jederzeit bearbeiten.</p>
-        </div>
-      `;
-      document.getElementById("editorEmptyNewBtn")?.addEventListener("click", () => {
-        if (!ensureEditAccess()) return;
-        createRecipe(state.selectedFolderId);
-      });
-      document.getElementById("editorEmptyImportBtn")?.addEventListener("click", openUrlImportModal);
+      els.printArea.replaceChildren();
+      els.editor.replaceChildren();
       return;
     }
 
@@ -4780,6 +4873,8 @@
   function switchView(view) {
     closeMobileNav();
     state.view = view;
+    document.body.classList.remove("recipe-overview");
+    backToRecipes.hidden = true;
     document.body.classList.toggle("view-nutrients", view === "nutrients");
     els.navLinks.forEach(link => {
       link.classList.toggle("active", link.dataset.view === view);
@@ -4787,7 +4882,7 @@
     if (view === "recipes") {
       els.workspaceGrid?.classList.remove("nutrients-layout");
       els.recipeToolbar.style.display = "flex";
-      els.recipeListPanel.style.display = "block";
+      els.recipeListPanel.style.display = "";
       configureBottomActionBar();
       render();
     } else if (view === "nutrients") {
@@ -4834,7 +4929,12 @@
   els.navLinks.forEach(link => {
     link.addEventListener("click", (e) => {
       e.preventDefault();
-      switchView(link.dataset.view);
+      if (link.dataset.view === "recipes") {
+        if (state.view !== "recipes" || !state.selectedId) overviewScroll = 0;
+        returnToOverview();
+      } else {
+        switchView(link.dataset.view);
+      }
     });
   });
 
@@ -5025,6 +5125,8 @@
   //  15. START
   // ============================================================
   async function initApp() {
+    if (history.state?.cookbookRecipe) history.replaceState(null, "");
+    loadRecipeLayout();
     renderIngredientSuggestions();
     await loadRecipes();
     switchView("recipes");
