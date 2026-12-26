@@ -38,6 +38,10 @@ const db = new Database(dbPath);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
+function closeDatabase() {
+  if (db.open) db.close();
+}
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS recipes (
     id TEXT PRIMARY KEY,
@@ -923,7 +927,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
         process.exitCode = 1;
       }
       try {
-        db.close();
+        closeDatabase();
       } catch (closeError) {
         console.error('[shutdown] SQLite konnte nicht sauber geschlossen werden:', closeError);
         process.exitCode = 1;
@@ -935,4 +939,4 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   process.once('SIGINT', () => shutdown('SIGINT'));
 }
 
-export { app, parseIngredientText, parseRecipePage };
+export { app, closeDatabase, parseIngredientText, parseRecipePage };

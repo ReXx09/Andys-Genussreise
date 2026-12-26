@@ -13,10 +13,11 @@ it('migriert eine V2-Zutat und erhält Zusatzwerte über Einzeländerung und Syn
   legacy.exec(`CREATE TABLE nutrient_entries (name TEXT PRIMARY KEY, kcal REAL, protein REAL, carbs REAL, fat REAL, updated_at TEXT);
     INSERT INTO nutrient_entries VALUES ('Testzutat', 50, 2, 4, 3, '2025');`);
   legacy.close();
-  const { app } = await import('../server.js');
+  const { app, closeDatabase } = await import('../server.js');
   const server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   t.after(async () => {
     await new Promise(resolve => server.close(resolve));
+    closeDatabase();
     rmSync(dir, { recursive: true, force: true });
   });
   const url = 'http://127.0.0.1:' + server.address().port + '/api';

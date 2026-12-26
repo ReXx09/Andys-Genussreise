@@ -8,10 +8,11 @@ it('speichert Rezepte einzeln, erkennt Konflikte und schützt Dateien und Login'
   const dir = mkdtempSync(join(tmpdir(), 'genussreise-sync-'));
   process.env.DB_PATH = join(dir, 'fixture.sqlite');
   process.env.KOCHBUCH_ADMIN_PASSWORD = 'test-fixture';
-  const { app } = await import('../server.js');
+  const { app, closeDatabase } = await import('../server.js');
   const server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   t.after(async () => {
     await new Promise(resolve => server.close(resolve));
+    closeDatabase();
     rmSync(dir, { recursive: true, force: true });
   });
   const url = 'http://127.0.0.1:' + server.address().port;
