@@ -37,6 +37,9 @@ it('speichert Rezepte einzeln, erkennt Konflikte und schützt Dateien und Login'
   assert.deepEqual(await (await call('GET', '/api/folders')).json(), [{ id: 'f2', name: 'Zwei' }]);
 
   const leaked = await (await call('GET', '/server/server.js')).text();
+  const preview = await call('GET', '/print-preview.html?recipe=a');
+  assert.equal(preview.status, 200);
+  assert.match(await preview.text(), /<title>Druckvorschau/);
   assert.ok(leaked.startsWith('<!'), 'Quellcode darf nicht ausgeliefert werden');
 
   let status;

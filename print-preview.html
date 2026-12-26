@@ -184,9 +184,10 @@
       return Number.isFinite(number) ? numberDE.format(number) : "–";
     }
 
-    function isSafeUrl(value) {
+    function isSafeUrl(value, base) {
+      if (!value) return false;
       try {
-        const url = new URL(String(value));
+        const url = new URL(String(value), base);
         return url.protocol === "http:" || url.protocol === "https:";
       } catch {
         return false;
@@ -223,7 +224,7 @@
       const nutrition = payload.nutrition || {};
       document.title = `Druckvorschau - ${recipe.name || "Rezept"}`;
 
-      const image = isSafeUrl(recipe.imageUrl)
+      const image = isSafeUrl(recipe.imageUrl, window.location.href)
         ? `<img class="recipe-image" src="${escapeHtml(recipe.imageUrl)}" alt="Foto von ${escapeHtml(recipe.name)}">`
         : "";
       const source = isSafeUrl(recipe.sourceUrl)
@@ -233,7 +234,7 @@
         .filter(item => String(item?.name || "").trim())
         .map(item => {
           const amount = [item.amount, item.unit].filter(value => String(value || "").trim()).join(" ");
-          const kcal = Number.isFinite(Number(item.printKcal))
+          const kcal = Number.isFinite(item.printKcal)
             ? ` <span class="ingredient-kcal">(${formatNumber(item.printKcal)} kcal)</span>`
             : "";
           return `<li>${escapeHtml(`${amount} ${item.name}`.trim())}${kcal}</li>`;

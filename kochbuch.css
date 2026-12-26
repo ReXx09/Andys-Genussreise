@@ -841,7 +841,6 @@ body.dark-mode .password-toggle { background: #30333a; color: var(--text); }
  #recipeToolbar .toolbar-left { display: contents; }
  #recipeToolbar .toolbar-right { flex: 1; min-width: 0; }
  #toggleFilters { display: inline-flex; padding: 6px 10px; }
- main:not(.filters-open) :is(#filterChips, .collection-controls) { display: none; }
  main.filters-open #recipeToolbar { flex-wrap: wrap; }
  #filterChips { order: 1; flex-wrap: wrap; gap: 4px; }
  #filterChips .chip { font-size: .75rem; padding: 4px 8px; }
@@ -854,10 +853,18 @@ body.dark-mode .password-toggle { background: #30333a; color: var(--text); }
  #recipeViews { width: 100%; }
  #recipeViews button { flex-direction: column; font-size: .78rem; padding: 5px 0; gap: 3px; white-space: normal; }
  [data-layout=list] .recipe-card { display: block; padding: 8px 10px; }
+ [data-layout=list] .recipe-card[data-photo-view="beside"] {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 6px 12px;
+ }
+ [data-layout=list] .recipe-card[data-photo-view="beside"] .recipe-facts { grid-column: 1 / -1; }
  [data-layout=list] .recipe-facts { justify-content: flex-start; margin-top: 4px; }
  .recipe-table .extra { display: none; }
  .recipe-table :is(td,th) { padding: 5px 3px; font-size: .78rem; }
- .recipe-table td:first-child { width: 45%; }
+ .recipe-table { table-layout: fixed; }
+ .recipe-table th:first-child { width: 48px; }
+ .recipe-table th:nth-child(4), .recipe-table th:nth-child(6) { width: 3.2rem; }
  .recipe-table .recipe-title { font-size: .97rem; }
  .recipe-heading { padding: 10px 12px; }
  .recipe-heading h1 { font-size: 1.55rem; margin: 5px 0; }
@@ -1000,6 +1007,8 @@ body.dark-mode .password-toggle { background: #30333a; color: var(--text); }
  position: absolute;
  z-index: 60;
  top: calc(100% + 7px);
+ max-height: calc(100dvh - 76px);
+ overflow-y: auto;
  right: 0;
  display: grid;
  gap: 4px;
@@ -1183,4 +1192,11 @@ body.dark-mode #recipeList .recipe-card:focus-within {
 
 @media screen and (max-width: 600px) {
  [data-layout="tiles"] .recipe-title { font-size: 1.2rem; }
+ .nav-bar .spacer { display: none !important; }
+ .nav-bar .user-menu { margin-inline-start: auto; }
+ .collection-controls select { width: 100%; }
+}
+@media screen and (max-width: 420px) {
+ .nav-bar #openLoginBtn { min-width: 44px; min-height: 44px; justify-content: center; }
+ .nav-bar #openLoginBtn :is(#authState, .user-menu-chevron) { display: none; }
 }
