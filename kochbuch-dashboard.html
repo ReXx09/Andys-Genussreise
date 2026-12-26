@@ -98,8 +98,7 @@
       border-bottom-color: var(--primary);
     }
     .nav-bar .spacer { flex: 1; }
-    .nav-actions { display: contents; }
-    #mobileNavToggle { display: none; }
+    .nav-actions { display: grid; }
     .nav-bar .badge {
       background: var(--primary);
       color: white;
@@ -1290,22 +1289,6 @@
       .nav-bar .spacer {
         display: none;
       }
-      #mobileNavToggle {
-        display: inline-flex;
-        margin-left: auto;
-      }
-      .nav-bar .nav-actions {
-        display: none;
-        flex: 1 0 100%;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 4px 10px;
-        border-top: 1px solid var(--border);
-        padding-top: 8px;
-      }
-      .nav-bar.expanded .nav-actions {
-        display: flex;
-      }
       .recipe-toolbar-filters {
         flex-basis: 100%;
         margin-left: 0;
@@ -1422,7 +1405,7 @@
     /* Bis 1200 px wandern die Aktionen ins Menü, damit die Leiste einzeilig bleibt */
     @media screen and (max-width: 1200px) {
       .nav-bar .spacer { display: none; }
-      #mobileNavToggle { display: inline-flex; margin-left: auto; }
+      #mobileNavToggle { display: none !important; }
       .nav-bar .nav-actions { display: none; flex: 1 0 100%; flex-wrap: wrap; align-items: center; gap: 4px 10px; border-top: 1px solid var(--border); padding-top: 8px; }
       .nav-bar.expanded .nav-actions { display: flex; }
     }
@@ -1475,20 +1458,24 @@
     </select>
   </div>
   <span class="spacer"></span>
-  <div class="nav-menu">
+  <div class="user-menu">
     <button id="mobileNavToggle" class="ghost nav-menu-trigger" type="button" aria-expanded="false" aria-controls="navActions" aria-label="Aktionen und Einstellungen" title="Aktionen und Einstellungen"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a7.8 7.8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a7.8 7.8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a7.8 7.8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a7.8 7.8 0 0 1 1.5.9l1.7.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z"/></svg></button>
-    <div class="nav-actions" id="navActions">
-      <button id="profileSettingsBtn" class="ghost hidden" type="button"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Einstellungen</span></button>
+    <div class="nav-actions user-menu-dropdown" id="navActions" role="menu" hidden>
+      <div class="user-menu-heading">Benutzerkonto</div>
+      <button id="switchProfileBtn" class="user-menu-item" type="button" role="menuitem"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><path d="M16 8h5M18.5 5.5 21 8l-2.5 2.5"/></svg><span>Benutzer wechseln</span></button>
+      <div class="user-menu-divider" role="separator"></div>
+      <div class="user-menu-heading">Funktionen und Einstellungen</div>
+      <button id="profileSettingsBtn" class="user-menu-item hidden" type="button" role="menuitem"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Einstellungen</span></button>
       <button id="manageProfilesBtn" class="ghost hidden" type="button"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a7.8 7.8 0 0 1-1.5.9l-.3-1.8h-2.8l-.3 1.8a7.8 7.8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a7.8 7.8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a7.8 7.8 0 0 1 1.5.9l1.7.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z"/></svg><span>Profile verwalten</span></button>
-      <button id="themeToggleBtn" class="ghost" aria-label="Hell- und Dunkelmodus umschalten">?? Darkmode</button>
-      <button id="logoutBtn" class="ghost hidden" type="button">?? Logout</button>
-      <button id="refreshBtn" class="ghost" type="button">?? Aktualisieren <span class="refresh-feedback" id="refreshFeedback">? Geladen</span></button>
-      <button id="openUrlImportBtn" class="ghost" type="button">?? URL-Import</button>
+      <button id="themeToggleBtn" class="user-menu-item" type="button" role="menuitem" aria-label="Hell- und Dunkelmodus umschalten">Darstellung</button>
+      <button id="logoutBtn" class="user-menu-item hidden" type="button" role="menuitem">Abmelden</button>
+      <button id="refreshBtn" class="user-menu-item" type="button" role="menuitem">Aktualisieren <span class="refresh-feedback" id="refreshFeedback">Geladen</span></button>
+      <button id="openUrlImportBtn" class="user-menu-item" type="button" role="menuitem">URL-Import</button>
     </div>
-  </div>
-  <button id="openLoginBtn" class="ghost profile-button" aria-label="Familienprofil anmelden oder wechseln">
-    <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span id="authState">Profil w?hlen</span>
+  <button id="openLoginBtn" class="ghost profile-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="navActions" aria-label="Benutzermenü öffnen">
+    <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span id="authState">Profil wählen</span><svg class="user-menu-chevron" aria-hidden="true" viewBox="0 0 20 20"><path d="m5 7 5 5 5-5"/></svg>
   </button>
+  </div>
 </nav>
 
 <main>
@@ -2045,6 +2032,7 @@
     navBar: document.querySelector(".nav-bar"),
     navActions: document.getElementById("navActions"),
     mobileNavToggle: document.getElementById("mobileNavToggle"),
+    switchProfileBtn: document.getElementById("switchProfileBtn"),
     newRecipeBtn: document.getElementById("newRecipeBtn"),
     newFolderBtn: document.getElementById("newFolderBtn"),
     searchInput: document.getElementById("searchInput"),
@@ -2182,7 +2170,7 @@
     const darkMode = theme === "dark";
     document.body.classList.toggle("dark-mode", darkMode);
     if (els.themeToggleBtn) {
-      els.themeToggleBtn.textContent = darkMode ? "☀️ Hellmodus" : "🌙 Darkmode";
+      els.themeToggleBtn.textContent = darkMode ? "Hellmodus" : "Dunkelmodus";
       els.themeToggleBtn.setAttribute("aria-pressed", String(darkMode));
     }
   }
@@ -3061,6 +3049,15 @@
     return Number(text.match(/\d+/)?.[0] || 0);
   }
 
+  function shortenRecipeTitle(raw, maxLength) {
+    const title = String(raw || "").replace(/\s+/g, " ").trim();
+    if (title.length <= maxLength) return title;
+    const available = Math.max(1, maxLength - 1);
+    const shortened = title.slice(0, available);
+    const lastSpace = shortened.lastIndexOf(" ");
+    return `${(lastSpace > available * 0.6 ? shortened.slice(0, lastSpace) : shortened).trimEnd()}…`;
+  }
+
   function openCookMode() {
     const recipe = selectedRecipe();
     if (!recipe) {
@@ -3492,7 +3489,11 @@
     let hasEstimates = false;
     const entries = filtered.map(recipe => {
       const fullTitle = recipe.name || "Unbenannt";
-      const title = escapeHtml(fullTitle);
+      const displayTitle = shortenRecipeTitle(
+        fullTitle,
+        layout === "tiles" ? 42 : layout === "list" ? 68 : 56
+      );
+      const title = escapeHtml(displayTitle);
       const name = `<button type="button" class="recipe-title" title="${escapeAttr(fullTitle)}" aria-label="Rezept öffnen: ${escapeAttr(fullTitle)}">${title}</button>`;
       const isFavorite = state.favoriteIds.has(recipe.id);
       const favorite = `<button class="favorite-btn ${isFavorite ? "active" : ""}" aria-pressed="${isFavorite}" data-fav-id="${escapeAttr(recipe.id)}" aria-label="${isFavorite ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen"}: ${escapeAttr(recipe.name)}">${isFavorite ? "★" : "☆"}</button>`;
@@ -5257,8 +5258,9 @@
   }
 
   function syncDashboardViewportHeight() {
-    if (window.innerWidth > 1100) {
+    if (window.innerWidth > 1100 && !isKeyboardInput(document.activeElement) && !virtualKeyboardOpen) {
       document.documentElement.style.removeProperty("--dashboard-viewport-height");
+      document.body.classList.remove("keyboard-open");
       keyboardViewportBaseline = 0;
       keyboardViewportOffsetBaseline = 0;
       virtualKeyboardOpen = false;
@@ -5281,6 +5283,7 @@
       requestAnimationFrame(() => window.scrollTo(0, 0));
     }
 
+    document.body.classList.toggle("keyboard-open", virtualKeyboardOpen);
     if (!virtualKeyboardOpen) {
       keyboardViewportBaseline = Math.max(keyboardViewportBaseline, viewportHeight);
       keyboardViewportOffsetBaseline = viewportOffset;
@@ -5311,6 +5314,8 @@
   function closeMobileNav() {
     els.navBar?.classList.remove("expanded");
     els.mobileNavToggle?.setAttribute("aria-expanded", "false");
+    els.navActions?.setAttribute("hidden", "");
+    els.openLoginBtn?.setAttribute("aria-expanded", "false");
   }
 
   function switchView(view) {
@@ -5356,16 +5361,16 @@
     if (event.target.closest("button")) closeMobileNav();
   });
   document.addEventListener("click", (event) => {
-    if (els.navBar?.classList.contains("expanded")
-        && !els.navActions?.contains(event.target)
-        && !els.mobileNavToggle?.contains(event.target)) {
+    if (els.navActions && !els.navActions.hasAttribute("hidden")
+        && !els.navActions.contains(event.target)
+        && !els.openLoginBtn?.contains(event.target)) {
       closeMobileNav();
     }
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && els.navBar?.classList.contains("expanded")) {
+    if (event.key === "Escape" && els.navActions && !els.navActions.hasAttribute("hidden")) {
       closeMobileNav();
-      els.mobileNavToggle.focus();
+      els.openLoginBtn?.focus();
     }
   });
   window.addEventListener("resize", () => {
@@ -5419,7 +5424,18 @@
     });
   });
 
-  els.openLoginBtn?.addEventListener("click", openLoginModal);
+  els.openLoginBtn?.addEventListener("click", () => {
+    if (els.navActions?.hasAttribute("hidden")) {
+      els.navActions.removeAttribute("hidden");
+      els.openLoginBtn.setAttribute("aria-expanded", "true");
+    } else {
+      closeMobileNav();
+    }
+  });
+  els.switchProfileBtn?.addEventListener("click", () => {
+    closeMobileNav();
+    openLoginModal();
+  });
   els.logoutBtn?.addEventListener("click", () => {
     logout().catch((err) => {
       console.warn("Logout fehlgeschlagen:", err);
