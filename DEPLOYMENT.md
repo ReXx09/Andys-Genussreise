@@ -1,5 +1,19 @@
 # Deployment
 
+## Familienprofile
+
+Beim ersten Start mit gesetztem `KOCHBUCH_ADMIN_PASSWORD` legt die Anwendung
+das Profil **Admin** an. Das Passwort wird als scrypt-Hash in der SQLite-
+Datenbank gespeichert. Spätere Änderungen der Umgebungsvariable ändern dieses
+Profilpasswort nicht. Admins legen weitere Familienprofile in der App an und
+können dort Passwörter neu setzen. Passwörter müssen mindestens acht Zeichen
+lang sein.
+
+Bereits vorhandene gemeinsame Favoriten werden beim Datenbank-Upgrade dem
+ersten Adminprofil zugeordnet. Neue Mitglieder erhalten eigene Favoritenlisten.
+Rezeptfotos werden verkleinert und ebenfalls in SQLite gespeichert. Sie sind
+damit im vorhandenen Datenbank-Backup enthalten.
+
 ## GHCR-Build
 
 1. Änderungen nach `main` oder `master` pushen.

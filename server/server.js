@@ -36,6 +36,7 @@ if (!fs.existsSync(dbPath)) {
 
 const db = new Database(dbPath);
 db.pragma('journal_mode = WAL');
+db.pragma('foreign_keys = ON');
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS recipes (
@@ -112,13 +113,85 @@ if (!columns.some(col => col.name === 'source_imported_at')) {
   db.exec("ALTER TABLE recipes ADD COLUMN source_imported_at TEXT DEFAULT ''");
 }
 
+db.exec(`
+  CREATE TABLE IF NOT EXISTS family_profiles (
+    id TEXT PRIMARY KEY,
+    username TEXT NOT NULL,
+    username_key TEXT NOT NULL UNIQUE,
+    role TEXT NOT NULL CHECK (role IN ('admin', 'member')),
+    password_salt TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE TABLE IF NOT EXISTS recipe_favorites (
+    profile_id TEXT NOT NULL REFERENCES family_profiles(id) ON DELETE CASCADE,
+    recipe_id TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (profile_id, recipe_id)
+  );
+  CREATE TABLE IF NOT EXISTS recipe_images (
+    recipe_id TEXT PRIMARY KEY REFERENCES recipes(id) ON DELETE CASCADE,
+    mime_type TEXT NOT NULL,
+    image_data BLOB NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS app_migrations (
+    id TEXT PRIMARY KEY,
+    applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+
 const loginFailures = new Map();
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 10;
 
-const authPassword = String(process.env.KOCHBUCH_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || '').trim();
+const bootstrapAdminPassword = String(process.env.KOCHBUCH_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || '');
 const authSessionTtlHours = Math.max(1, Number(process.env.AUTH_SESSION_TTL_HOURS) || 24);
 const authSessions = new Map();
+const profileById = db.prepare('SELECT id, username, role FROM family_profiles WHERE id = ?');
+
+function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
+  return {
+    salt,
+    hash: crypto.scryptSync(password, salt, 64).toString('hex')
+  };
+}
+
+function verifyPassword(password, profile) {
+  const expected = Buffer.from(profile.password_hash, 'hex');
+  const actual = crypto.scryptSync(password, profile.password_salt, 64);
+  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+}
+
+function publicProfile(profile) {
+  return { id: profile.id, name: profile.username, role: profile.role };
+}
+
+function normalizeProfileName(value) {
+  return clampString(value, 80).trim().replace(/\s+/g, ' ');
+}
+
+if (bootstrapAdminPassword && !db.prepare("SELECT 1 FROM family_profiles WHERE role = 'admin'").get()) {
+  const credentials = hashPassword(bootstrapAdminPassword);
+  db.prepare(`
+    INSERT INTO family_profiles (id, username, username_key, role, password_salt, password_hash)
+    VALUES (@id, 'Admin', 'admin', 'admin', @salt, @hash)
+  `).run({ id: crypto.randomUUID(), ...credentials });
+}
+
+const favoriteMigrationId = 'family-profiles-personal-favorites-v1';
+if (db.prepare('SELECT 1 FROM family_profiles WHERE role = ?').get('admin')
+    && !db.prepare('SELECT 1 FROM app_migrations WHERE id = ?').get(favoriteMigrationId)) {
+  const admin = db.prepare("SELECT id FROM family_profiles WHERE role = 'admin' ORDER BY created_at LIMIT 1").get();
+  db.transaction(() => {
+    db.prepare(`
+      INSERT OR IGNORE INTO recipe_favorites (profile_id, recipe_id)
+      SELECT ?, id FROM recipes WHERE favorite = 1
+    `).run(admin.id);
+    db.prepare('UPDATE recipes SET favorite = 0 WHERE favorite <> 0').run();
+    db.prepare('INSERT INTO app_migrations (id) VALUES (?)').run(favoriteMigrationId);
+  })();
+}
 
 function timingSafeTextEquals(a, b) {
   const left = Buffer.from(String(a || ''), 'utf8');
@@ -131,8 +204,8 @@ function timingSafeTextEquals(a, b) {
 
 function cleanupExpiredSessions() {
   const now = Date.now();
-  for (const [token, expiresAt] of authSessions.entries()) {
-    if (expiresAt <= now) {
+  for (const [token, session] of authSessions.entries()) {
+    if (session.expiresAt <= now) {
       authSessions.delete(token);
     }
   }
@@ -149,24 +222,34 @@ function parseBearerToken(req) {
 function isTokenValid(token) {
   cleanupExpiredSessions();
   if (!token) return false;
-  const expiresAt = authSessions.get(token);
-  if (!expiresAt || expiresAt <= Date.now()) {
+  const session = authSessions.get(token);
+  if (!session || session.expiresAt <= Date.now() || !profileById.get(session.profileId)) {
     authSessions.delete(token);
-    return false;
+    return null;
   }
-  return true;
+  return { ...publicProfile(profileById.get(session.profileId)), expiresAt: session.expiresAt };
 }
 
 function requireAuth(req, res, next) {
-  if (!authPassword) {
-    return res.status(503).json({ error: 'Login ist nicht konfiguriert (KOCHBUCH_ADMIN_PASSWORD fehlt).' });
+  if (!db.prepare('SELECT 1 FROM family_profiles LIMIT 1').get()) {
+    return res.status(503).json({ error: 'Login ist noch nicht eingerichtet. Setze KOCHBUCH_ADMIN_PASSWORD.' });
   }
 
   const token = parseBearerToken(req);
-  if (!isTokenValid(token)) {
+  const profile = isTokenValid(token);
+  if (!profile) {
     return res.status(401).json({ error: 'Nicht autorisiert. Bitte einloggen.' });
   }
 
+  req.profile = profile;
+  req.sessionToken = token;
+  next();
+}
+
+function requireAdmin(req, res, next) {
+  if (req.profile?.role !== 'admin') {
+    return res.status(403).json({ error: 'Nur ein Adminprofil darf Familienprofile verwalten.' });
+  }
   next();
 }
 
@@ -216,7 +299,7 @@ function recipeDbParams(recipe, now) {
     cookingTime: recipe.cookingTime,
     difficulty: recipe.difficulty,
     tags: recipe.tags,
-    favorite: recipe.favorite ? 1 : 0,
+    favorite: 0,
     source_url: recipe.sourceUrl,
     source_imported_at: recipe.sourceImportedAt,
     folder_id: recipe.folderId,
@@ -248,7 +331,8 @@ function serializeRecipe(row) {
     cookingTime: row.cookingTime,
     difficulty: row.difficulty,
     tags: row.tags,
-    favorite: Boolean(row.favorite),
+    favorite: false,
+    imageUrl: row.image_updated_at ? `/api/recipes/${encodeURIComponent(row.id)}/image?v=${encodeURIComponent(row.image_updated_at)}` : '',
     sourceUrl: row.source_url || '',
     sourceImportedAt: row.source_imported_at || '',
     folderId: row.folder_id,
@@ -271,7 +355,7 @@ function normalizeRecipe(input) {
     cookingTime: clampString(input.cookingTime || '', 100),
     difficulty: clampString(input.difficulty || 'mittel', 20),
     tags: clampString(input.tags || '', 300),
-    favorite: Boolean(input.favorite),
+    favorite: false,
     sourceUrl: normalizeSourceUrl(input.sourceUrl),
     sourceImportedAt: clampString(input.sourceImportedAt || '', 40),
     folderId: input.folderId ? clampString(input.folderId, 80) : null,
@@ -311,19 +395,30 @@ app.post('/api/audit', requireAuth, (req, res) => {
 
 app.get('/api/auth/status', (req, res) => {
   const token = parseBearerToken(req);
+  const profile = isTokenValid(token);
   res.json({
-    authConfigured: !!authPassword,
-    authenticated: isTokenValid(token)
+    authConfigured: !!db.prepare('SELECT 1 FROM family_profiles LIMIT 1').get(),
+    authenticated: !!profile,
+    user: profile ? { id: profile.id, name: profile.name, role: profile.role } : null
   });
 });
 
+app.get('/api/auth/profiles', (req, res) => {
+  const profiles = db.prepare('SELECT id, username, role FROM family_profiles ORDER BY username COLLATE NOCASE').all();
+  res.json(profiles.map(publicProfile));
+});
+
 app.post('/api/auth/login', (req, res) => {
-  if (!authPassword) {
-    return res.status(503).json({ error: 'Login ist nicht konfiguriert (KOCHBUCH_ADMIN_PASSWORD fehlt).' });
+  if (!db.prepare('SELECT 1 FROM family_profiles LIMIT 1').get()) {
+    return res.status(503).json({ error: 'Login ist noch nicht eingerichtet. Setze KOCHBUCH_ADMIN_PASSWORD.' });
   }
 
   const password = String(req.body?.password || '');
-  if (!password) {
+  const profileId = String(req.body?.profileId || '');
+  const profile = profileId
+    ? db.prepare('SELECT * FROM family_profiles WHERE id = ?').get(profileId)
+    : db.prepare("SELECT * FROM family_profiles WHERE role = 'admin' ORDER BY created_at LIMIT 1").get();
+  if (!password || password.length > 256 || !profile) {
     return res.status(400).json({ error: 'Passwort ist erforderlich.' });
   }
 
@@ -334,7 +429,7 @@ app.post('/api/auth/login', (req, res) => {
     return res.status(429).json({ error: 'Zu viele Fehlversuche. Bitte in 15 Minuten erneut probieren.' });
   }
 
-  if (!timingSafeTextEquals(password, authPassword)) {
+  if (!verifyPassword(password, profile)) {
     attempts.count += 1;
     loginFailures.set(req.ip, attempts);
     return res.status(401).json({ error: 'Falsches Passwort.' });
@@ -343,19 +438,141 @@ app.post('/api/auth/login', (req, res) => {
   loginFailures.delete(req.ip);
   const token = crypto.randomBytes(32).toString('hex');
   const expiresAt = Date.now() + authSessionTtlHours * 60 * 60 * 1000;
-  authSessions.set(token, expiresAt);
+  authSessions.set(token, { profileId: profile.id, expiresAt });
 
   res.json({
     token,
-    expiresAt: new Date(expiresAt).toISOString()
+    expiresAt: new Date(expiresAt).toISOString(),
+    user: publicProfile(profile)
   });
 });
 
-app.post('/api/auth/logout', requireAuth, (req, res) => {
-  const token = parseBearerToken(req);
-  if (token) {
-    authSessions.delete(token);
+app.post('/api/auth/profiles', requireAuth, requireAdmin, (req, res) => {
+  const username = normalizeProfileName(req.body?.name);
+  const usernameKey = username.toLocaleLowerCase('de');
+  const password = String(req.body?.password || '');
+  if (username.length < 1 || username.length > 80) {
+    return res.status(400).json({ error: 'Bitte einen Profilnamen mit maximal 80 Zeichen eingeben.' });
   }
+  if (password.length < 8 || password.length > 256) {
+    return res.status(400).json({ error: 'Das Passwort muss zwischen 8 und 256 Zeichen lang sein.' });
+  }
+  const credentials = hashPassword(password);
+  const profile = { id: crypto.randomUUID(), username, role: 'member' };
+  try {
+    db.prepare(`
+      INSERT INTO family_profiles (id, username, username_key, role, password_salt, password_hash)
+      VALUES (@id, @username, @usernameKey, @role, @salt, @hash)
+    `).run({ ...profile, usernameKey, ...credentials });
+  } catch (error) {
+    if (error.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+      return res.status(409).json({ error: 'Dieser Profilname ist bereits vergeben.' });
+    }
+    throw error;
+  }
+  res.status(201).json(publicProfile(profile));
+});
+
+app.put('/api/auth/profiles/:id/password', requireAuth, requireAdmin, (req, res) => {
+  const profile = db.prepare('SELECT id FROM family_profiles WHERE id = ?').get(req.params.id);
+  const password = String(req.body?.password || '');
+  if (!profile) return res.status(404).json({ error: 'Profil nicht gefunden.' });
+  if (password.length < 8 || password.length > 256) {
+    return res.status(400).json({ error: 'Das Passwort muss zwischen 8 und 256 Zeichen lang sein.' });
+  }
+  const credentials = hashPassword(password);
+  db.prepare('UPDATE family_profiles SET password_salt = ?, password_hash = ? WHERE id = ?')
+    .run(credentials.salt, credentials.hash, profile.id);
+  for (const [token, session] of authSessions.entries()) {
+    if (token !== req.sessionToken && session.profileId === profile.id) authSessions.delete(token);
+  }
+  res.json({ ok: true });
+});
+
+app.delete('/api/auth/profiles/:id', requireAuth, requireAdmin, (req, res) => {
+  if (req.params.id === req.profile.id) {
+    return res.status(400).json({ error: 'Das aktuell angemeldete Adminprofil kann nicht gelöscht werden.' });
+  }
+  const target = db.prepare('SELECT id, role FROM family_profiles WHERE id = ?').get(req.params.id);
+  if (!target) return res.status(404).json({ error: 'Profil nicht gefunden.' });
+  if (target.role === 'admin') {
+    return res.status(400).json({ error: 'Ein Adminprofil kann nur nach Anlegen eines anderen Admins gelöscht werden.' });
+  }
+  db.prepare('DELETE FROM family_profiles WHERE id = ?').run(target.id);
+  for (const [token, session] of authSessions.entries()) {
+    if (session.profileId === target.id) authSessions.delete(token);
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/auth/logout', requireAuth, (req, res) => {
+  authSessions.delete(req.sessionToken);
+  res.json({ ok: true });
+});
+
+app.get('/api/me/favorites', requireAuth, (req, res) => {
+  const rows = db.prepare('SELECT recipe_id FROM recipe_favorites WHERE profile_id = ? ORDER BY created_at DESC')
+    .all(req.profile.id);
+  res.json(rows.map(row => row.recipe_id));
+});
+
+app.put('/api/me/favorites/:recipeId', requireAuth, (req, res) => {
+  if (!db.prepare('SELECT 1 FROM recipes WHERE id = ?').get(req.params.recipeId)) {
+    return res.status(404).json({ error: 'Rezept nicht gefunden.' });
+  }
+  db.prepare('INSERT OR IGNORE INTO recipe_favorites (profile_id, recipe_id) VALUES (?, ?)')
+    .run(req.profile.id, req.params.recipeId);
+  res.json({ favorite: true });
+});
+
+app.delete('/api/me/favorites/:recipeId', requireAuth, (req, res) => {
+  db.prepare('DELETE FROM recipe_favorites WHERE profile_id = ? AND recipe_id = ?')
+    .run(req.profile.id, req.params.recipeId);
+  res.json({ favorite: false });
+});
+
+app.get('/api/recipes/:id/image', (req, res) => {
+  const image = db.prepare('SELECT mime_type, image_data, updated_at FROM recipe_images WHERE recipe_id = ?')
+    .get(req.params.id);
+  if (!image) return res.status(404).end();
+  res.set('Content-Type', image.mime_type);
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.send(image.image_data);
+});
+
+app.put('/api/recipes/:id/image', requireAuth, (req, res) => {
+  if (!db.prepare('SELECT 1 FROM recipes WHERE id = ?').get(req.params.id)) {
+    return res.status(404).json({ error: 'Rezept nicht gefunden.' });
+  }
+  const mimeType = String(req.body?.mimeType || '');
+  const data = String(req.body?.data || '');
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(mimeType)
+      || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
+    return res.status(400).json({ error: 'Bitte ein JPG-, PNG- oder WebP-Bild auswählen.' });
+  }
+  const imageData = Buffer.from(data, 'base64');
+  if (imageData.length < 16 || imageData.length > 1024 * 1024) {
+    return res.status(413).json({ error: 'Das Bild darf nach der Verkleinerung maximal 1 MB groß sein.' });
+  }
+  const signatures = {
+    'image/jpeg': imageData[0] === 0xff && imageData[1] === 0xd8 && imageData[2] === 0xff,
+    'image/png': imageData.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),
+    'image/webp': imageData.toString('ascii', 0, 4) === 'RIFF' && imageData.toString('ascii', 8, 12) === 'WEBP'
+  };
+  if (!signatures[mimeType]) return res.status(400).json({ error: 'Der Dateityp passt nicht zum Bildinhalt.' });
+  const updatedAt = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO recipe_images (recipe_id, mime_type, image_data, updated_at)
+    VALUES (@recipeId, @mimeType, @imageData, @updatedAt)
+    ON CONFLICT(recipe_id) DO UPDATE SET
+      mime_type = excluded.mime_type, image_data = excluded.image_data, updated_at = excluded.updated_at
+  `).run({ recipeId: req.params.id, mimeType, imageData, updatedAt });
+  res.json({ imageUrl: `/api/recipes/${encodeURIComponent(req.params.id)}/image?v=${encodeURIComponent(updatedAt)}` });
+});
+
+app.delete('/api/recipes/:id/image', requireAuth, (req, res) => {
+  db.prepare('DELETE FROM recipe_images WHERE recipe_id = ?').run(req.params.id);
   res.json({ ok: true });
 });
 
@@ -442,7 +659,12 @@ app.get('/api/nutrients/online-search', requireAuth, async (req, res) => {
 });
 
 app.get('/api/recipes', (req, res) => {
-  const rows = db.prepare('SELECT * FROM recipes ORDER BY updated_at DESC').all();
+  const rows = db.prepare(`
+    SELECT recipes.*, recipe_images.updated_at AS image_updated_at
+    FROM recipes
+    LEFT JOIN recipe_images ON recipe_images.recipe_id = recipes.id
+    ORDER BY recipes.updated_at DESC
+  `).all();
   res.json(rows.map(serializeRecipe));
 });
 
@@ -509,7 +731,7 @@ app.put('/api/recipes/:id', requireAuth, (req, res) => {
     cookingTime: recipe.cookingTime,
     difficulty: recipe.difficulty,
     tags: recipe.tags,
-    favorite: recipe.favorite ? 1 : 0,
+    favorite: 0,
     source_url: recipe.sourceUrl,
     source_imported_at: recipe.sourceImportedAt,
     folder_id: recipe.folderId,
@@ -558,7 +780,7 @@ app.delete('/api/folders/:id', requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
-app.post('/api/recipes/reset', requireAuth, (req, res) => {
+app.post('/api/recipes/reset', requireAuth, requireAdmin, (req, res) => {
   db.prepare('DELETE FROM recipes').run();
   res.json({ ok: true });
 });
@@ -617,7 +839,7 @@ app.delete('/api/nutrients/:name', requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
-app.post('/api/nutrients/reset', requireAuth, (req, res) => {
+app.post('/api/nutrients/reset', requireAuth, requireAdmin, (req, res) => {
   db.prepare('DELETE FROM nutrient_entries').run();
   res.json({ ok: true });
 });
@@ -635,8 +857,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     console.log(`Node: ${process.version} | Umgebung: ${process.env.NODE_ENV || 'development'}`);
     console.log(`HTTP: http://0.0.0.0:${port} | Health: /api/health`);
     console.log(`SQLite: ${dbPath} | WAL: aktiviert`);
-    console.log(`Auth: ${authPassword ? 'konfiguriert' : 'NICHT konfiguriert'}`);
-    if (!authPassword) {
+    const authConfigured = !!db.prepare('SELECT 1 FROM family_profiles LIMIT 1').get();
+    console.log(`Auth: ${authConfigured ? 'konfiguriert' : 'NICHT konfiguriert'}`);
+    if (!authConfigured) {
       console.warn('WARNUNG: KOCHBUCH_ADMIN_PASSWORD ist nicht gesetzt. Bearbeiten ist serverseitig gesperrt.');
     }
     console.log('====================================');

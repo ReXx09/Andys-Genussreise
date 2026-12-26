@@ -1451,14 +1451,26 @@
 <!-- ===== NAVIGATIONSLEISTE ===== -->
 <nav class="nav-bar no-print">
   <span class="brand"><span class="brand-mark" aria-hidden="true">🍲</span><span class="brand-copy"><strong>Andys Genussreise</strong><small>Dein persönliches Kochbuch</small></span></span>
-  <a href="#" class="active" data-view="recipes">Rezepte</a>
-  <a href="#" data-view="nutrients">Nährwerte</a>
+  <a href="#" class="active" data-view="recipes"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 6h12M4 18h12M8 3v17"/></svg> Rezepte</a>
+  <a href="#" data-view="nutrients"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></svg> Nährwerte</a>
+  <label class="header-filter" aria-label="Rezepte filtern">
+    <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16l-6.5 7.5v5L10.5 20v-7.5z"/></svg>
+    <select id="recipeQuickFilter" aria-label="Rezeptfilter">
+      <option value="all">Alle Rezepte</option>
+      <option value="favorites">Favoriten</option>
+      <option value="leicht">Leicht</option>
+      <option value="mittel">Mittel</option>
+      <option value="schwer">Schwer</option>
+    </select>
+  </label>
   <span class="spacer"></span>
-  <button id="mobileNavToggle" class="ghost" type="button" aria-expanded="false" aria-controls="navActions" aria-label="Weitere Aktionen">☰ Mehr</button>
+  <button id="openLoginBtn" class="ghost profile-button" aria-label="Familienprofil anmelden oder wechseln">
+    <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span id="authState">Profil wählen</span>
+  </button>
+  <button id="manageProfilesBtn" class="ghost hidden" aria-label="Familienprofile verwalten" title="Familienprofile verwalten"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a7.8 7.8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a7.8 7.8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a7.8 7.8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a7.8 7.8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z"/></svg></button>
+  <button id="mobileNavToggle" class="ghost" type="button" aria-expanded="false" aria-controls="navActions" aria-label="Weitere Aktionen"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Mehr</span></button>
   <div class="nav-actions" id="navActions">
-    <span id="authState" class="muted">🔓 Nur Lesen</span>
     <button id="themeToggleBtn" class="ghost" aria-label="Darkmode umschalten">🌙 Darkmode</button>
-    <button id="openLoginBtn" class="ghost">🔐 Login</button>
     <button id="logoutBtn" class="ghost hidden">🚪 Logout</button>
     <button id="refreshBtn" class="ghost">🔄 Aktualisieren <span class="refresh-feedback" id="refreshFeedback">✅ Geladen</span></button>
     <button id="openUrlImportBtn" class="ghost">🌐 URL-Import</button>
@@ -1468,19 +1480,10 @@
 <main>
   <!-- ===== TOOLBAR ===== -->
   <section class="toolbar no-print" id="recipeToolbar">
-    <div class="toolbar-left">
-      <button id="toggleFilters" class="secondary" aria-expanded="false" aria-controls="filterChips collectionControls">Filter</button>
-      <div class="filter-chips recipe-toolbar-filters" id="filterChips" aria-label="Rezeptfilter">
-          <button class="chip active" data-filter="all">Alle</button>
-          <button class="chip" data-filter="favorites">Favoriten</button>
-          <button class="chip" data-filter="leicht">Leicht</button>
-          <button class="chip" data-filter="mittel">Mittel</button>
-          <button class="chip" data-filter="schwer">Schwer</button>
-      </div>
-    </div>
-    <div class="toolbar-right">
+    <label class="recipe-search">
+      <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
       <input id="searchInput" type="search" aria-label="Rezepte durchsuchen" placeholder="Rezept oder Zutat suchen" class="medium" />
-    </div>
+    </label>
   </section>
 
   <!-- ===== HAUPTGRID ===== -->
@@ -1608,12 +1611,38 @@
       <h2 id="loginModalTitle">🔐 Bearbeiten freischalten</h2>
       <p class="muted">Zum Ändern, Importieren oder Löschen ist ein Passwort nötig.</p>
       <form id="loginForm" style="display:grid; gap:10px; margin-top:10px;">
+        <label>Familienprofil
+          <select id="loginProfile" required></select>
+        </label>
         <label>Passwort
-          <input type="password" id="loginPassword" autocomplete="current-password" required />
+          <span class="password-field">
+            <input type="password" id="loginPassword" autocomplete="current-password" required />
+            <button type="button" class="password-toggle" data-password-toggle="loginPassword" aria-label="Passwort anzeigen"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></button>
+          </span>
         </label>
         <p id="loginFeedback" class="muted"></p>
         <button type="submit">Anmelden</button>
       </form>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="profilesModal">
+    <div class="modal profile-manager" role="dialog" aria-modal="true" aria-labelledby="profilesTitle">
+      <button class="close-btn" id="closeProfilesModal" aria-label="Profilverwaltung schließen">×</button>
+      <h2 id="profilesTitle">Familienprofile</h2>
+      <p class="muted">Jede Person meldet sich mit eigenem Passwort an. Favoriten bleiben persönlich, Rezepte gemeinsam.</p>
+      <form id="addProfileForm" class="profile-create-form">
+        <label>Name <input id="newProfileName" maxlength="80" autocomplete="off" required /></label>
+        <label>Startpasswort
+          <span class="password-field">
+            <input id="newProfilePassword" type="password" minlength="8" maxlength="256" autocomplete="new-password" required />
+            <button type="button" class="password-toggle" data-password-toggle="newProfilePassword" aria-label="Passwort anzeigen"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></button>
+          </span>
+        </label>
+        <button type="submit">Profil hinzufügen</button>
+      </form>
+      <p id="profilesFeedback" class="muted" role="status"></p>
+      <div id="profileList" class="profile-list"></div>
     </div>
   </div>
 
@@ -1956,6 +1985,8 @@
   let nutrientEntryMode = "create";
   let nutrientEntryOriginalName = "";
   let authConfigured = false;
+  let favoriteSyncQueue = Promise.resolve();
+  let familyProfiles = [];
 
   let state = {
     recipes: [],
@@ -1967,6 +1998,8 @@
     view: "recipes",
     selectedFolderId: null,
     activeFilter: "all",
+    favoriteIds: new Set(),
+    currentUser: null,
     cookStepIndex: 0,
     nutrientGroup: "alle",
     nutrientCategory: "alle",
@@ -2015,6 +2048,8 @@
     onlineNutrientFeedback: document.getElementById("onlineNutrientFeedback"),
     openUrlImportBtn: document.getElementById("openUrlImportBtn"),
     authState: document.getElementById("authState"),
+    manageProfilesBtn: document.getElementById("manageProfilesBtn"),
+    quickFilter: document.getElementById("recipeQuickFilter"),
     themeToggleBtn: document.getElementById("themeToggleBtn"),
     openLoginBtn: document.getElementById("openLoginBtn"),
     logoutBtn: document.getElementById("logoutBtn"),
@@ -2027,7 +2062,6 @@
     folderFeedback: document.getElementById("folderFeedback"),
     refreshBtn: document.getElementById("refreshBtn"),
     refreshFeedback: document.getElementById("refreshFeedback"),
-    filterChips: document.getElementById("filterChips"),
     toastStack: document.getElementById("toastStack"),
     confirmModal: document.getElementById("confirmModal"),
     confirmModalMessage: document.getElementById("confirmModalMessage"),
@@ -2037,7 +2071,15 @@
     closeLoginModal: document.getElementById("closeLoginModal"),
     loginForm: document.getElementById("loginForm"),
     loginPassword: document.getElementById("loginPassword"),
+    loginProfile: document.getElementById("loginProfile"),
     loginFeedback: document.getElementById("loginFeedback"),
+    profilesModal: document.getElementById("profilesModal"),
+    closeProfilesModal: document.getElementById("closeProfilesModal"),
+    addProfileForm: document.getElementById("addProfileForm"),
+    newProfileName: document.getElementById("newProfileName"),
+    newProfilePassword: document.getElementById("newProfilePassword"),
+    profileList: document.getElementById("profileList"),
+    profilesFeedback: document.getElementById("profilesFeedback"),
     urlImportModal: document.getElementById("urlImportModal"),
     closeUrlImportModal: document.getElementById("closeUrlImportModal"),
     urlImportForm: document.getElementById("urlImportForm"),
@@ -2210,39 +2252,52 @@
   function canEditData() {
     if (!backendMode) return false;
     if (!authConfigured) return false;
-    return hasAuthToken();
+    return !!state.currentUser && hasAuthToken();
+  }
+
+  function isAdmin() {
+    return state.currentUser?.role === "admin";
   }
 
   function updateAuthUi() {
     if (!els.authState || !els.openLoginBtn || !els.logoutBtn) return;
 
     if (!backendMode) {
-      els.authState.textContent = "⚠️ Nur Lesen (Backend nicht erreichbar)";
-      els.openLoginBtn.classList.remove("hidden");
+      els.authState.textContent = "Anmelden";
       els.logoutBtn.classList.add("hidden");
+      els.manageProfilesBtn.classList.add("hidden");
       return;
     }
 
     if (!authConfigured) {
-      els.authState.textContent = "⚠️ Login nicht konfiguriert";
-      els.openLoginBtn.classList.add("hidden");
+      els.authState.textContent = "Login einrichten";
       els.logoutBtn.classList.add("hidden");
+      els.manageProfilesBtn.classList.add("hidden");
       return;
     }
 
-    if (hasAuthToken()) {
-      els.authState.textContent = "🔐 Bearbeiten aktiv";
-      els.openLoginBtn.classList.add("hidden");
+    if (state.currentUser) {
+      els.authState.textContent = state.currentUser.name;
       els.logoutBtn.classList.remove("hidden");
+      els.manageProfilesBtn.classList.toggle("hidden", !isAdmin());
       return;
     }
 
-    els.authState.textContent = "🔓 Nur Lesen";
-    els.openLoginBtn.classList.remove("hidden");
+    els.authState.textContent = "Anmelden";
     els.logoutBtn.classList.add("hidden");
+    els.manageProfilesBtn.classList.add("hidden");
   }
 
-  function openLoginModal() {
+  async function refreshLoginProfiles() {
+    familyProfiles = await apiRequest("/auth/profiles", { skipAuth: true });
+    const selectedId = state.currentUser?.id || els.loginProfile.value;
+    els.loginProfile.innerHTML = familyProfiles.map(profile =>
+      `<option value="${escapeAttr(profile.id)}">${escapeHtml(profile.name)}${profile.role === "admin" ? " · Admin" : ""}</option>`
+    ).join("");
+    if (familyProfiles.some(profile => profile.id === selectedId)) els.loginProfile.value = selectedId;
+  }
+
+  async function openLoginModal() {
     if (!backendMode) {
       showToast("Backend nicht erreichbar. Login derzeit nicht verfügbar.", "info");
       return;
@@ -2253,8 +2308,13 @@
     }
     els.loginFeedback.textContent = "";
     els.loginPassword.value = "";
+    try {
+      await refreshLoginProfiles();
+    } catch (error) {
+      els.loginFeedback.textContent = error.message || "Profile konnten nicht geladen werden.";
+    }
     els.loginModal.classList.add("open");
-    firstFocusable(els.loginModal)?.focus();
+    els.loginProfile.focus();
   }
 
   function closeLoginModal() {
@@ -2268,7 +2328,7 @@
     }
     showToast(
       backendMode
-        ? "🔒 Zum Bearbeiten bitte einloggen."
+      ? "🔒 Bitte zuerst ein Familienprofil anmelden."
         : "🔒 Änderungen gesperrt: Backend nicht erreichbar.",
       "error"
     );
@@ -2278,13 +2338,27 @@
 
   function handleUnauthorized(message = "Session abgelaufen. Bitte erneut einloggen.") {
     setAuthToken("");
+    state.currentUser = null;
+    state.favoriteIds.clear();
+    if (state.activeFilter === "favorites") {
+      state.activeFilter = "all";
+      els.quickFilter.value = "all";
+    }
     updateAuthUi();
+    renderRecipeList();
+    renderEditor();
     showToast(message, "info");
   }
 
   async function refreshAuthStatus() {
     if (!backendMode) {
       authConfigured = false;
+      state.currentUser = null;
+      state.favoriteIds.clear();
+      if (state.activeFilter === "favorites") {
+        state.activeFilter = "all";
+        els.quickFilter.value = "all";
+      }
       updateAuthUi();
       return;
     }
@@ -2292,18 +2366,34 @@
     try {
       const status = await apiRequest('/auth/status');
       authConfigured = !!status?.authConfigured;
+      state.currentUser = status?.authenticated ? status.user : null;
       if (!status?.authenticated && hasAuthToken()) {
         setAuthToken("");
       }
     } catch {
       authConfigured = false;
+      state.currentUser = null;
       setAuthToken("");
     }
 
     updateAuthUi();
   }
 
+  async function loadMyFavorites() {
+    if (!backendMode || !state.currentUser) {
+      state.favoriteIds.clear();
+      if (state.activeFilter === "favorites") {
+        state.activeFilter = "all";
+        els.quickFilter.value = "all";
+      }
+      return;
+    }
+    const ids = await apiRequest("/me/favorites");
+    state.favoriteIds = new Set(Array.isArray(ids) ? ids.map(String) : []);
+  }
+
   async function logout() {
+    await favoriteSyncQueue;
     try {
       if (hasAuthToken()) {
         await apiRequest('/auth/logout', { method: 'POST' });
@@ -2312,9 +2402,110 @@
       // ignore logout errors; local token will still be cleared
     }
     setAuthToken("");
+    state.currentUser = null;
+    state.favoriteIds.clear();
+    if (state.activeFilter === "favorites") {
+      state.activeFilter = "all";
+      els.quickFilter.value = "all";
+    }
     updateAuthUi();
     render();
     showToast("Abgemeldet.", "info");
+  }
+
+  async function loadFamilyProfiles() {
+    familyProfiles = await apiRequest("/auth/profiles");
+    renderFamilyProfiles();
+    return familyProfiles;
+  }
+
+  function renderFamilyProfiles() {
+    els.profileList.innerHTML = familyProfiles.map(profile => {
+      const passwordId = "reset-password-" + profile.id;
+      const canDelete = profile.role !== "admin" && profile.id !== state.currentUser?.id;
+      return `<article class="profile-row" data-profile-id="${escapeAttr(profile.id)}">
+        <div class="profile-row-heading">
+          <strong>${escapeHtml(profile.name)}</strong>
+          <span class="profile-role">${profile.role === "admin" ? "Admin" : "Familienmitglied"}</span>
+        </div>
+        <form class="profile-reset-form" data-profile-id="${escapeAttr(profile.id)}">
+          <label class="sr-only" for="${escapeAttr(passwordId)}">Neues Passwort für ${escapeAttr(profile.name)}</label>
+          <span class="password-field">
+            <input id="${escapeAttr(passwordId)}" name="password" type="password" minlength="8" maxlength="256" placeholder="Neues Passwort" autocomplete="new-password" required />
+            <button type="button" class="password-toggle" data-password-toggle="${escapeAttr(passwordId)}" aria-label="Passwort anzeigen"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></button>
+          </span>
+          <button type="submit" class="secondary">Passwort setzen</button>
+          <button type="button" class="danger profile-delete-button" data-delete-profile="${escapeAttr(profile.id)}" aria-label="Profil ${escapeAttr(profile.name)} löschen" ${canDelete ? "" : "disabled"}>Löschen</button>
+        </form>
+      </article>`;
+    }).join("");
+  }
+
+  async function openProfileManager() {
+    if (!isAdmin()) {
+      showToast("Die Profilverwaltung ist nur für Admins verfügbar.", "error");
+      return;
+    }
+    els.profilesFeedback.textContent = "";
+    try {
+      await loadFamilyProfiles();
+      els.profilesModal.classList.add("open");
+      firstFocusable(els.profilesModal)?.focus();
+    } catch (error) {
+      showToast(error.message || "Profile konnten nicht geladen werden.", "error");
+    }
+  }
+
+  async function addFamilyProfile(event) {
+    event.preventDefault();
+    const name = els.newProfileName.value.trim();
+    const password = els.newProfilePassword.value;
+    els.profilesFeedback.textContent = "Profil wird angelegt …";
+    try {
+      await apiRequest("/auth/profiles", {
+        method: "POST",
+        body: JSON.stringify({ name, password })
+      });
+      els.addProfileForm.reset();
+      await loadFamilyProfiles();
+      await refreshLoginProfiles();
+      els.profilesFeedback.textContent = "Profil angelegt.";
+    } catch (error) {
+      els.profilesFeedback.textContent = error.message || "Profil konnte nicht angelegt werden.";
+    }
+  }
+
+  async function resetFamilyProfilePassword(event) {
+    const form = event.target.closest(".profile-reset-form");
+    if (!form) return;
+    event.preventDefault();
+    const password = form.elements.password.value;
+    els.profilesFeedback.textContent = "Passwort wird gesetzt …";
+    try {
+      await apiRequest("/auth/profiles/" + encodeURIComponent(form.dataset.profileId) + "/password", {
+        method: "PUT",
+        body: JSON.stringify({ password })
+      });
+      form.reset();
+      els.profilesFeedback.textContent = "Passwort gesetzt. Das Profil muss sich neu anmelden.";
+    } catch (error) {
+      els.profilesFeedback.textContent = error.message || "Passwort konnte nicht gesetzt werden.";
+    }
+  }
+
+  async function deleteFamilyProfile(event) {
+    const button = event.target.closest("[data-delete-profile]");
+    if (!button || button.disabled) return;
+    const profile = familyProfiles.find(item => item.id === button.dataset.deleteProfile);
+    if (!profile || !await confirmAction(`Profil „${profile.name}“ und seine Favoriten wirklich löschen?`)) return;
+    try {
+      await apiRequest("/auth/profiles/" + encodeURIComponent(profile.id), { method: "DELETE" });
+      await loadFamilyProfiles();
+      await refreshLoginProfiles();
+      els.profilesFeedback.textContent = "Profil gelöscht.";
+    } catch (error) {
+      els.profilesFeedback.textContent = error.message || "Profil konnte nicht gelöscht werden.";
+    }
   }
 
   async function apiRequest(path, options = {}) {
@@ -2388,7 +2579,8 @@
       sourceUrl: String(recipe.sourceUrl || ""),
       sourceImportedAt: String(recipe.sourceImportedAt || ""),
       folderId: recipe.folderId || null,
-      favorite: !!recipe.favorite,
+      favorite: false,
+      imageUrl: String(recipe.imageUrl || ""),
       ingredients: Array.isArray(recipe.ingredients) ? recipe.ingredients : [createIngredient()],
       steps: Array.isArray(recipe.steps) && recipe.steps.length ? recipe.steps : [""]
     };
@@ -2414,7 +2606,7 @@
 
   function recipeFingerprint(r) {
     return JSON.stringify([r.name, r.category, Number(r.portions), r.prepTime, r.cookingTime, r.difficulty, r.tags,
-      !!r.favorite, r.folderId || null, r.sourceUrl || "",
+      r.folderId || null, r.sourceUrl || "",
       (r.ingredients || []).map(i => [i.name, Number(i.amount) || 0, i.unit, i.nutrientKey || "", !!i.manualNutrients,
         ...["kcal", "protein", "carbs", "fat", "fiber", "sugar", "salt", "saturatedFat"].map(k => i[k] ?? null)]),
       r.steps]);
@@ -2506,6 +2698,7 @@
         showToast("Änderung nur lokal gespeichert. Sie wird beim nächsten Laden übertragen.", "error");
         updateAuthUi();
       });
+    return syncQueue;
   }
 
   async function loadUserNutrientsFromApi() {
@@ -2725,8 +2918,35 @@
 
   function recipeMatchesFilter(recipe) {
     if (state.activeFilter === "all") return true;
-    if (state.activeFilter === "favorites") return !!recipe.favorite;
+    if (state.activeFilter === "favorites") return state.favoriteIds.has(recipe.id);
     return String(recipe.difficulty || "").toLowerCase() === state.activeFilter;
+  }
+
+  function toggleRecipeFavorite(recipeId) {
+    if (!ensureEditAccess()) return;
+    const shouldFavorite = !state.favoriteIds.has(recipeId);
+    if (shouldFavorite) state.favoriteIds.add(recipeId);
+    else state.favoriteIds.delete(recipeId);
+    renderRecipeList();
+
+    favoriteSyncQueue = favoriteSyncQueue.then(async () => {
+      try {
+        await apiRequest("/me/favorites/" + encodeURIComponent(recipeId), {
+          method: shouldFavorite ? "PUT" : "DELETE"
+        });
+      } catch (error) {
+        if (state.favoriteIds.has(recipeId) === shouldFavorite) {
+          if (shouldFavorite) state.favoriteIds.delete(recipeId);
+          else state.favoriteIds.add(recipeId);
+          renderRecipeList();
+        }
+        if (error.status === 401 || error.status === 403) {
+          handleUnauthorized("Bitte erneut mit deinem Familienprofil anmelden.");
+        } else {
+          showToast(error.message || "Favorit konnte nicht gespeichert werden.", "error");
+        }
+      }
+    });
   }
 
   function parseMinutes(raw) {
@@ -2892,6 +3112,12 @@
       if (Array.isArray(remoteRecipes)) {
         backendMode = true;
         await refreshAuthStatus();
+        try {
+          await loadMyFavorites();
+        } catch (error) {
+          state.favoriteIds.clear();
+          console.warn("Favoriten konnten nicht geladen werden:", error);
+        }
         await loadFoldersFromApi();
         try {
           await loadUserNutrientsFromApi();
@@ -2926,6 +3152,12 @@
       console.warn("Server nicht erreichbar:", error);
       backendMode = false;
       authConfigured = false;
+      state.currentUser = null;
+      state.favoriteIds.clear();
+      if (state.activeFilter === "favorites") {
+        state.activeFilter = "all";
+        els.quickFilter.value = "all";
+      }
       updateAuthUi();
     }
 
@@ -2961,7 +3193,7 @@
     state.search = "";
     els.searchInput.value = "";
     state.activeFilter = "all";
-    els.filterChips.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c.dataset.filter === "all"));
+    els.quickFilter.value = "all";
   }
 
   function createRecipe(folderId = null) {
@@ -3043,11 +3275,6 @@
   const viewButtons = document.querySelectorAll("#recipeViews button");
   const backToRecipes = document.getElementById("backToRecipes");
   const recipeMain = document.querySelector("main");
-  const toggleFilters = document.getElementById("toggleFilters");
-  toggleFilters.addEventListener("click", () => {
-    const expanded = recipeMain.classList.toggle("filters-open");
-    toggleFilters.setAttribute("aria-expanded", String(expanded));
-  });
 
   function overviewScroller() {
     return matchMedia("(max-width: 880px)").matches ? recipeMain : els.recipeListPanel;
@@ -3116,8 +3343,6 @@
   });
 
   function renderRecipeList() {
-    const filterCount = Number(state.activeFilter !== "all") + Number(state.selectedFolderId !== null) + Number(state.recipeSort !== "name");
-    toggleFilters.textContent = filterCount ? `Filter (${filterCount})` : "Filter";
     let filtered = state.recipes;
 
     if (state.selectedFolderId !== null) {
@@ -3162,7 +3387,8 @@
     const entries = filtered.map(recipe => {
       const title = escapeHtml(recipe.name || "Unbenannt");
       const name = `<button class="recipe-title">${title}</button>`;
-      const favorite = `<button class="favorite-btn ${recipe.favorite ? "active" : ""}" aria-pressed="${!!recipe.favorite}" data-fav-id="${escapeAttr(recipe.id)}" aria-label="Favorit für ${escapeAttr(recipe.name)} umschalten">${recipe.favorite ? "★" : "☆"}</button>`;
+      const isFavorite = state.favoriteIds.has(recipe.id);
+      const favorite = `<button class="favorite-btn ${isFavorite ? "active" : ""}" aria-pressed="${isFavorite}" data-fav-id="${escapeAttr(recipe.id)}" aria-label="${isFavorite ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen"}: ${escapeAttr(recipe.name)}">${isFavorite ? "★" : "☆"}</button>`;
       const minutes = parseMinutes(recipe.prepTime) + parseMinutes(recipe.cookingTime);
       const time = minutes ? minutes + " Min" : "–";
       const difficulty = escapeHtml(recipe.difficulty || "mittel");
@@ -3171,11 +3397,15 @@
       if (incomplete) hasEstimates = true;
       const kcal = formatNumber(perPortion(recipe).kcal) + (incomplete ? " *" : "");
       const id = escapeAttr(recipe.id);
+      const photo = recipe.imageUrl
+        ? `<img class="recipe-card-photo" src="${escapeAttr(recipe.imageUrl)}" alt="" loading="lazy">`
+        : `<span class="recipe-card-photo recipe-card-placeholder" aria-hidden="true">🍲</span>`;
       if (layout === "table") {
-        return `<tr data-id="${id}"><td>${name}</td><td class="extra">${category}</td>
-          <td>${time}</td><td class="extra">${difficulty}</td><td>${kcal}</td><td>${favorite}</td></tr>`;
+        return `<tr data-id="${id}"><td class="recipe-table-photo">${recipe.imageUrl ? photo : ""}</td><td>${name}</td>
+          <td class="extra">${category}</td><td>${time}</td><td class="extra">${difficulty}</td><td>${kcal}</td><td>${favorite}</td></tr>`;
       }
       return `<article class="recipe-card" data-id="${id}">
+        ${layout === "tiles" ? photo : recipe.imageUrl ? `<img class="recipe-card-thumb" src="${escapeAttr(recipe.imageUrl)}" alt="" loading="lazy">` : ""}
         <div class="card-top"><div><div class="muted">${category}</div>${name}</div>${favorite}</div>
         <div class="recipe-facts"><span>${time}</span><span>${difficulty}</span>
           <span>${kcal} kcal / Portion</span></div>
@@ -3183,7 +3413,7 @@
       </article>`;
     }).join("");
     els.recipeList.innerHTML = layout === "table"
-      ? `<table class="recipe-table" aria-label="Rezepte"><thead><tr><th>Rezept</th><th class="extra">Kategorie</th>
+      ? `<table class="recipe-table" aria-label="Rezepte"><thead><tr><th aria-label="Foto"></th><th>Rezept</th><th class="extra">Kategorie</th>
           <th>Dauer</th><th class="extra">Aufwand</th><th>kcal<span class="extra"> / Portion</span></th><th aria-label="Favorit">★</th>
         </tr></thead><tbody>${entries}</tbody></table>`
       : entries;
@@ -3201,12 +3431,7 @@
     els.recipeList.querySelectorAll('[data-fav-id]').forEach(button => {
       button.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (!ensureEditAccess()) return;
-        const recipe = state.recipes.find(r => r.id === button.dataset.favId);
-        if (!recipe) return;
-        recipe.favorite = !recipe.favorite;
-        save();
-        renderRecipeList();
+        toggleRecipeFavorite(button.dataset.favId);
       });
     });
   }
@@ -3225,6 +3450,7 @@
     }).join("");
     els.editor.innerHTML = `<article class="recipe-sheet">
       <div class="recipe-heading">
+        ${recipe.imageUrl ? `<img class="recipe-hero-image" src="${escapeAttr(recipe.imageUrl)}" alt="Foto von ${escapeAttr(recipe.name)}">` : ""}
         <p>${escapeHtml([getFolderName(recipe.folderId), recipe.category].filter(Boolean).join(" / "))}</p>
         <h1>${escapeHtml(recipe.name)}</h1>
         <p>${portions} Portionen · ${escapeHtml(recipe.difficulty)}${recipe.prepTime ? " · Vorbereitung " + escapeHtml(recipe.prepTime) : ""}${recipe.cookingTime ? " · Kochzeit " + escapeHtml(recipe.cookingTime) : ""}</p>
@@ -3314,6 +3540,18 @@
             <input data-field="cookingTime" value="${escapeAttr(recipe.cookingTime)}" placeholder="z.B. 30 Min." />
           </label>
         </div>
+
+        <section class="recipe-image-editor">
+          <h3>Rezeptfoto</h3>
+          <p class="muted">Ein Foto erscheint auf den Rezeptkacheln. Es wird automatisch verkleinert.</p>
+          ${recipe.imageUrl ? `<img class="recipe-image-preview" src="${escapeAttr(recipe.imageUrl)}" alt="Aktuelles Foto für ${escapeAttr(recipe.name)}">` : ""}
+          <div class="recipe-image-actions">
+            <label class="image-upload-label" for="recipeImageInput">📷 Foto auswählen</label>
+            <input id="recipeImageInput" type="file" accept="image/*" class="hidden">
+            ${recipe.imageUrl ? '<button type="button" class="secondary" data-remove-recipe-image>Foto entfernen</button>' : ""}
+          </div>
+          <p id="recipeImageFeedback" class="muted" role="status"></p>
+        </section>
 
         <label>Tags
           <input data-field="tags" value="${escapeAttr(recipe.tags)}" placeholder="vegetarisch, schnell, meal prep" />
@@ -3545,6 +3783,92 @@
   // ============================================================
   //  7.  EVENT-BINDING (fix: Metadaten-Listener nur ohne data-ingredient/-step)
   // ============================================================
+  async function compressRecipeImage(file) {
+    if (!file || !file.type.startsWith("image/")) throw new Error("Bitte eine Bilddatei auswählen.");
+    if (file.size > 25 * 1024 * 1024) throw new Error("Die Bilddatei darf höchstens 25 MB groß sein.");
+    let bitmap = null;
+    let objectUrl = "";
+    if (typeof createImageBitmap === "function") {
+      try {
+        bitmap = await createImageBitmap(file);
+      } catch {
+        bitmap = null;
+      }
+    }
+    if (!bitmap) {
+      objectUrl = URL.createObjectURL(file);
+      const image = new Image();
+      image.src = objectUrl;
+      try {
+        await image.decode();
+        bitmap = image;
+      } catch {
+        URL.revokeObjectURL(objectUrl);
+        throw new Error("Das Bildformat kann in diesem Browser nicht geöffnet werden.");
+      }
+    }
+    try {
+      let scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const quality = [0.86, 0.76, 0.66, 0.56, 0.46][attempt];
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
+        if (blob?.size <= 1024 * 1024) {
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result));
+            reader.onerror = () => reject(new Error("Das Bild konnte nicht gelesen werden."));
+            reader.readAsDataURL(blob);
+          });
+          return { mimeType: "image/jpeg", data: dataUrl.split(",")[1] };
+        }
+        scale *= 0.78;
+      }
+      throw new Error("Das Bild ließ sich nicht auf 1 MB verkleinern.");
+    } finally {
+      bitmap.close?.();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  async function uploadRecipeImage(recipe, file, feedback) {
+    feedback.textContent = "Bild wird verkleinert …";
+    try {
+      const image = await compressRecipeImage(file);
+      if (!knownRecipes.has(recipe.id) && readJson(PENDING_RECIPES_KEY)[recipe.id]?.recipe) {
+        if (syncTimer) clearTimeout(syncTimer);
+        await queueSync();
+      }
+      feedback.textContent = "Bild wird gespeichert …";
+      const result = await apiRequest("/recipes/" + encodeURIComponent(recipe.id) + "/image", {
+        method: "PUT",
+        body: JSON.stringify(image)
+      });
+      recipe.imageUrl = result.imageUrl;
+      renderRecipeList();
+      renderEditor();
+      showToast("Rezeptfoto gespeichert.");
+    } catch (error) {
+      feedback.textContent = error.message || "Das Foto konnte nicht gespeichert werden.";
+    }
+  }
+
+  async function removeRecipeImage(recipe, feedback) {
+    feedback.textContent = "Foto wird entfernt …";
+    try {
+      await apiRequest("/recipes/" + encodeURIComponent(recipe.id) + "/image", { method: "DELETE" });
+      recipe.imageUrl = "";
+      renderRecipeList();
+      renderEditor();
+      showToast("Rezeptfoto entfernt.");
+    } catch (error) {
+      feedback.textContent = error.message || "Das Foto konnte nicht entfernt werden.";
+    }
+  }
+
   function bindEditorEvents(recipe) {
     const editable = canEditData();
     if (!editable) {
@@ -3586,6 +3910,16 @@
         }
       });
     }
+
+    const recipeImageInput = els.editor.querySelector("#recipeImageInput");
+    const recipeImageFeedback = els.editor.querySelector("#recipeImageFeedback");
+    recipeImageInput?.addEventListener("change", () => {
+      const [file] = recipeImageInput.files || [];
+      if (file) uploadRecipeImage(recipe, file, recipeImageFeedback);
+    });
+    els.editor.querySelector("[data-remove-recipe-image]")?.addEventListener("click", () => {
+      removeRecipeImage(recipe, recipeImageFeedback);
+    });
 
     // Zutaten-Felder (haben data-ingredient)
     els.editor.querySelectorAll('[data-ingredient]').forEach(input => {
@@ -4954,15 +5288,6 @@
     applyTheme(darkMode ? "dark" : "light");
   });
 
-  els.filterChips?.querySelectorAll('[data-filter]').forEach(chip => {
-    chip.addEventListener('click', () => {
-      state.activeFilter = chip.dataset.filter;
-      els.filterChips.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
-      chip.classList.add('active');
-      renderRecipeList();
-    });
-  });
-
   document.addEventListener("input", (event) => queueAuditInput(event.target));
   document.addEventListener("click", (event) => {
     const button = event.target.closest("button");
@@ -5005,22 +5330,59 @@
 
     els.loginFeedback.textContent = "Anmeldung läuft...";
     try {
+      await favoriteSyncQueue;
       const payload = await apiRequest('/auth/login', {
         method: 'POST',
         skipAuth: true,
-        body: JSON.stringify({ password })
+        body: JSON.stringify({ profileId: els.loginProfile.value, password })
       });
+      if (hasAuthToken()) {
+        try {
+          await apiRequest("/auth/logout", { method: "POST" });
+        } catch {
+          // An already expired session has nothing left to revoke.
+        }
+      }
       setAuthToken(payload?.token || '');
       await refreshAuthStatus();
       closeLoginModal();
       await loadRecipes({ keepSelection: true });
       scheduleNutrientSync();
       render();
-      showToast("Login erfolgreich. Bearbeitung freigeschaltet.");
+      showToast(`Angemeldet als ${state.currentUser?.name || "Familienmitglied"}.`);
     } catch (error) {
       els.loginFeedback.textContent = `⚠️ ${error.message || 'Login fehlgeschlagen.'}`;
     }
   });
+  els.manageProfilesBtn?.addEventListener("click", openProfileManager);
+  els.closeProfilesModal?.addEventListener("click", () => els.profilesModal.classList.remove("open"));
+  els.profilesModal?.addEventListener("click", event => {
+    if (event.target === els.profilesModal) els.profilesModal.classList.remove("open");
+  });
+  els.profilesModal?.addEventListener("keydown", event => trapModalFocus(event, els.profilesModal));
+  els.addProfileForm?.addEventListener("submit", addFamilyProfile);
+  els.profileList?.addEventListener("submit", resetFamilyProfilePassword);
+  els.profileList?.addEventListener("click", deleteFamilyProfile);
+  document.addEventListener("click", event => {
+    const toggle = event.target.closest("[data-password-toggle]");
+    if (!toggle) return;
+    const input = document.getElementById(toggle.dataset.passwordToggle);
+    if (!input) return;
+    const showing = input.type === "password";
+    input.type = showing ? "text" : "password";
+    toggle.setAttribute("aria-label", showing ? "Passwort verbergen" : "Passwort anzeigen");
+    toggle.setAttribute("aria-pressed", String(showing));
+  });
+  els.quickFilter?.addEventListener("change", () => {
+    if (els.quickFilter.value === "favorites" && !state.currentUser) {
+      els.quickFilter.value = "all";
+      ensureEditAccess();
+      return;
+    }
+    state.activeFilter = els.quickFilter.value;
+    renderRecipeList();
+  });
+
   els.closeUrlImportModal?.addEventListener("click", closeUrlImportModal);
   els.urlImportModal?.addEventListener("click", (e) => {
     if (e.target === els.urlImportModal) closeUrlImportModal();
@@ -5094,6 +5456,7 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     if (els.confirmModal.classList.contains("open")) { els.confirmCancelBtn.click(); return; }
+    if (els.profilesModal.classList.contains("open")) { els.profilesModal.classList.remove("open"); return; }
     if (els.urlImportModal.classList.contains("open")) closeUrlImportModal();
     if (els.onlineNutrientModal.classList.contains("open")) closeOnlineNutrientModal();
     if (els.nutrientModal.classList.contains("open")) closeNutrientModal();
