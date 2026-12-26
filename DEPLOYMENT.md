@@ -13,6 +13,9 @@ Bereits vorhandene gemeinsame Favoriten werden beim Datenbank-Upgrade dem
 ersten Adminprofil zugeordnet. Neue Mitglieder erhalten eigene Favoritenlisten.
 Rezeptfotos werden verkleinert und ebenfalls in SQLite gespeichert. Sie sind
 damit im vorhandenen Datenbank-Backup enthalten.
+Jedes angemeldete Profil kann unter „Meine Einstellungen“ eine eigene Fotoansicht
+für Rezeptdetails wählen: breiter Bildkopf, abgedunkelter Hintergrund oder Foto
+neben dem Titel. Die Rezeptfotos selbst bleiben für alle Profile sichtbar.
 
 ## GHCR-Build
 

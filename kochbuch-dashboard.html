@@ -1453,20 +1453,32 @@
   <span class="brand"><span class="brand-mark" aria-hidden="true">🍲</span><span class="brand-copy"><strong>Andys Genussreise</strong><small>Dein persönliches Kochbuch</small></span></span>
   <a href="#" class="active" data-view="recipes"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 6h12M4 18h12M8 3v17"/></svg> Rezepte</a>
   <a href="#" data-view="nutrients"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></svg> Nährwerte</a>
-  <label class="header-filter" aria-label="Rezepte filtern">
-    <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16l-6.5 7.5v5L10.5 20v-7.5z"/></svg>
-    <select id="recipeQuickFilter" aria-label="Rezeptfilter">
+  <div class="header-filter">
+    <button id="recipeQuickFilterButton" class="ghost header-filter-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="recipeQuickFilterMenu" aria-label="Rezeptfilter: Alle Rezepte">
+      <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16l-6.5 7.5v5L10.5 20v-7.5z"/></svg>
+      <span id="recipeQuickFilterLabel">Alle Rezepte</span>
+      <svg class="header-filter-chevron" aria-hidden="true" viewBox="0 0 20 20"><path d="m5 7 5 5 5-5"/></svg>
+    </button>
+    <div id="recipeQuickFilterMenu" class="header-filter-menu" role="listbox" aria-label="Rezeptfilter" hidden>
+      <button type="button" class="header-filter-option" role="option" tabindex="-1" aria-selected="true" data-value="all">Alle Rezepte</button>
+      <button type="button" class="header-filter-option" role="option" tabindex="-1" aria-selected="false" data-value="favorites">Favoriten</button>
+      <button type="button" class="header-filter-option" role="option" tabindex="-1" aria-selected="false" data-value="leicht">Leicht</button>
+      <button type="button" class="header-filter-option" role="option" tabindex="-1" aria-selected="false" data-value="mittel">Mittel</button>
+      <button type="button" class="header-filter-option" role="option" tabindex="-1" aria-selected="false" data-value="schwer">Schwer</button>
+    </div>
+    <select id="recipeQuickFilter" class="header-filter-value" aria-hidden="true" tabindex="-1" inert>
       <option value="all">Alle Rezepte</option>
       <option value="favorites">Favoriten</option>
       <option value="leicht">Leicht</option>
       <option value="mittel">Mittel</option>
       <option value="schwer">Schwer</option>
     </select>
-  </label>
+  </div>
   <span class="spacer"></span>
   <button id="openLoginBtn" class="ghost profile-button" aria-label="Familienprofil anmelden oder wechseln">
     <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span id="authState">Profil wählen</span>
   </button>
+  <button id="profileSettingsBtn" class="ghost hidden" type="button" aria-label="Meine Profileinstellungen" title="Meine Profileinstellungen"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
   <button id="manageProfilesBtn" class="ghost hidden" aria-label="Familienprofile verwalten" title="Familienprofile verwalten"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a7.8 7.8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a7.8 7.8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a7.8 7.8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a7.8 7.8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z"/></svg></button>
   <button id="mobileNavToggle" class="ghost" type="button" aria-expanded="false" aria-controls="navActions" aria-label="Weitere Aktionen"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Mehr</span></button>
   <div class="nav-actions" id="navActions">
@@ -1626,6 +1638,24 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="profileSettingsModal">
+    <div class="modal profile-settings" role="dialog" aria-modal="true" aria-labelledby="profileSettingsTitle">
+      <button class="close-btn" id="closeProfileSettings" aria-label="Profileinstellungen schlie&szlig;en">&times;</button>
+      <h2 id="profileSettingsTitle">Meine Einstellungen</h2>
+      <p class="muted">Diese Fotoansicht gilt nur f&uuml;r dein Profil. Rezepte und Fotos bleiben f&uuml;r alle sichtbar.</p>
+      <form id="profileSettingsForm" class="profile-settings-form">
+        <label for="profileRecipeImageView">Fotoansicht im ge&ouml;ffneten Rezept</label>
+        <select id="profileRecipeImageView" name="recipeImageView">
+          <option value="banner">Breiter Bildkopf</option>
+          <option value="background">Foto als transparenter Hintergrund</option>
+          <option value="beside">Foto neben dem Titel</option>
+        </select>
+        <p class="muted profile-setting-help">Du kannst die Ansicht jederzeit &auml;ndern. Sie wird mit deinem Profil gespeichert.</p>
+        <button type="submit">Einstellung speichern</button>
+        <p id="profileSettingsFeedback" class="muted" role="status"></p>
+      </form>
+    </div>
+  </div>
   <div class="modal-overlay" id="profilesModal">
     <div class="modal profile-manager" role="dialog" aria-modal="true" aria-labelledby="profilesTitle">
       <button class="close-btn" id="closeProfilesModal" aria-label="Profilverwaltung schließen">×</button>
@@ -2000,6 +2030,7 @@
     activeFilter: "all",
     favoriteIds: new Set(),
     currentUser: null,
+    recipeImageView: "banner",
     cookStepIndex: 0,
     nutrientGroup: "alle",
     nutrientCategory: "alle",
@@ -2048,6 +2079,7 @@
     onlineNutrientFeedback: document.getElementById("onlineNutrientFeedback"),
     openUrlImportBtn: document.getElementById("openUrlImportBtn"),
     authState: document.getElementById("authState"),
+    profileSettingsBtn: document.getElementById("profileSettingsBtn"),
     manageProfilesBtn: document.getElementById("manageProfilesBtn"),
     quickFilter: document.getElementById("recipeQuickFilter"),
     themeToggleBtn: document.getElementById("themeToggleBtn"),
@@ -2073,6 +2105,11 @@
     loginPassword: document.getElementById("loginPassword"),
     loginProfile: document.getElementById("loginProfile"),
     loginFeedback: document.getElementById("loginFeedback"),
+    profileSettingsModal: document.getElementById("profileSettingsModal"),
+    closeProfileSettings: document.getElementById("closeProfileSettings"),
+    profileSettingsForm: document.getElementById("profileSettingsForm"),
+    profileRecipeImageView: document.getElementById("profileRecipeImageView"),
+    profileSettingsFeedback: document.getElementById("profileSettingsFeedback"),
     profilesModal: document.getElementById("profilesModal"),
     closeProfilesModal: document.getElementById("closeProfilesModal"),
     addProfileForm: document.getElementById("addProfileForm"),
@@ -2265,6 +2302,7 @@
     if (!backendMode) {
       els.authState.textContent = "Anmelden";
       els.logoutBtn.classList.add("hidden");
+      els.profileSettingsBtn?.classList.add("hidden");
       els.manageProfilesBtn.classList.add("hidden");
       return;
     }
@@ -2272,6 +2310,7 @@
     if (!authConfigured) {
       els.authState.textContent = "Login einrichten";
       els.logoutBtn.classList.add("hidden");
+      els.profileSettingsBtn?.classList.add("hidden");
       els.manageProfilesBtn.classList.add("hidden");
       return;
     }
@@ -2279,12 +2318,14 @@
     if (state.currentUser) {
       els.authState.textContent = state.currentUser.name;
       els.logoutBtn.classList.remove("hidden");
+      els.profileSettingsBtn?.classList.remove("hidden");
       els.manageProfilesBtn.classList.toggle("hidden", !isAdmin());
       return;
     }
 
     els.authState.textContent = "Anmelden";
     els.logoutBtn.classList.add("hidden");
+    els.profileSettingsBtn?.classList.add("hidden");
     els.manageProfilesBtn.classList.add("hidden");
   }
 
@@ -2339,6 +2380,7 @@
   function handleUnauthorized(message = "Session abgelaufen. Bitte erneut einloggen.") {
     setAuthToken("");
     state.currentUser = null;
+    state.recipeImageView = "banner";
     state.favoriteIds.clear();
     if (state.activeFilter === "favorites") {
       state.activeFilter = "all";
@@ -2354,6 +2396,7 @@
     if (!backendMode) {
       authConfigured = false;
       state.currentUser = null;
+      state.recipeImageView = "banner";
       state.favoriteIds.clear();
       if (state.activeFilter === "favorites") {
         state.activeFilter = "all";
@@ -2373,9 +2416,12 @@
     } catch {
       authConfigured = false;
       state.currentUser = null;
+      state.recipeImageView = "banner";
       setAuthToken("");
     }
 
+    if (state.currentUser) await loadProfilePreferences();
+    else state.recipeImageView = "banner";
     updateAuthUi();
   }
 
@@ -2392,6 +2438,22 @@
     state.favoriteIds = new Set(Array.isArray(ids) ? ids.map(String) : []);
   }
 
+  async function loadProfilePreferences() {
+    if (!backendMode || !state.currentUser) {
+      state.recipeImageView = "banner";
+      return;
+    }
+    try {
+      const preferences = await apiRequest("/me/preferences");
+      state.recipeImageView = ["background", "banner", "beside"].includes(preferences?.recipeImageView)
+        ? preferences.recipeImageView
+        : "banner";
+    } catch (error) {
+      state.recipeImageView = "banner";
+      console.warn("Profileinstellungen konnten nicht geladen werden:", error);
+    }
+  }
+
   async function logout() {
     await favoriteSyncQueue;
     try {
@@ -2403,6 +2465,7 @@
     }
     setAuthToken("");
     state.currentUser = null;
+    state.recipeImageView = "banner";
     state.favoriteIds.clear();
     if (state.activeFilter === "favorites") {
       state.activeFilter = "all";
@@ -2439,6 +2502,42 @@
         </form>
       </article>`;
     }).join("");
+  }
+
+  async function openProfileSettings() {
+    if (!state.currentUser) {
+      await openLoginModal();
+      return;
+    }
+    els.profileSettingsFeedback.textContent = "";
+    await loadProfilePreferences();
+    if (!state.currentUser) return;
+    els.profileRecipeImageView.value = state.recipeImageView;
+    els.profileSettingsModal.classList.add("open");
+    firstFocusable(els.profileSettingsModal)?.focus();
+  }
+
+  async function saveProfileSettings(event) {
+    event.preventDefault();
+    if (!state.currentUser) {
+      els.profileSettingsModal.classList.remove("open");
+      await openLoginModal();
+      return;
+    }
+    const recipeImageView = els.profileRecipeImageView.value;
+    els.profileSettingsFeedback.textContent = "Einstellung wird gespeichert ...";
+    try {
+      const saved = await apiRequest("/me/preferences", {
+        method: "PUT",
+        body: JSON.stringify({ recipeImageView })
+      });
+      state.recipeImageView = saved.recipeImageView;
+      els.profileSettingsModal.classList.remove("open");
+      if (selectedRecipe() && state.editRecipeId !== selectedRecipe().id) renderEditor();
+      showToast("Deine Fotoansicht wurde gespeichert.");
+    } catch (error) {
+      els.profileSettingsFeedback.textContent = error.message || "Einstellung konnte nicht gespeichert werden.";
+    }
   }
 
   async function openProfileManager() {
@@ -3153,6 +3252,7 @@
       backendMode = false;
       authConfigured = false;
       state.currentUser = null;
+      state.recipeImageView = "banner";
       state.favoriteIds.clear();
       if (state.activeFilter === "favorites") {
         state.activeFilter = "all";
@@ -3343,6 +3443,7 @@
   });
 
   function renderRecipeList() {
+    syncQuickFilterMenu();
     let filtered = state.recipes;
 
     if (state.selectedFolderId !== null) {
@@ -3385,8 +3486,9 @@
     const layout = els.recipeList.dataset.layout;
     let hasEstimates = false;
     const entries = filtered.map(recipe => {
-      const title = escapeHtml(recipe.name || "Unbenannt");
-      const name = `<button class="recipe-title">${title}</button>`;
+      const fullTitle = recipe.name || "Unbenannt";
+      const title = escapeHtml(fullTitle);
+      const name = `<button type="button" class="recipe-title" title="${escapeAttr(fullTitle)}" aria-label="Rezept öffnen: ${escapeAttr(fullTitle)}">${title}</button>`;
       const isFavorite = state.favoriteIds.has(recipe.id);
       const favorite = `<button class="favorite-btn ${isFavorite ? "active" : ""}" aria-pressed="${isFavorite}" data-fav-id="${escapeAttr(recipe.id)}" aria-label="${isFavorite ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen"}: ${escapeAttr(recipe.name)}">${isFavorite ? "★" : "☆"}</button>`;
       const minutes = parseMinutes(recipe.prepTime) + parseMinutes(recipe.cookingTime);
@@ -3449,13 +3551,15 @@
       return `<tr><th scope="row">${label} (${unit})</th><td data-label="Gesamt">${nutrientText(sum)}</td><td data-label="Pro Portion">${nutrientText(known ? sum / portions : null)}</td><td data-label="Pro 100 g">${nutrientText(known && weight ? sum * 100 / weight : null)}</td></tr>`;
     }).join("");
     els.editor.innerHTML = `<article class="recipe-sheet">
-      <div class="recipe-heading">
+      <div class="recipe-heading ${recipe.imageUrl ? "has-photo" : ""}" data-photo-view="${escapeAttr(recipe.imageUrl ? state.recipeImageView : "banner")}">
         ${recipe.imageUrl ? `<img class="recipe-hero-image" src="${escapeAttr(recipe.imageUrl)}" alt="Foto von ${escapeAttr(recipe.name)}">` : ""}
+        <div class="recipe-heading-content">
         <p>${escapeHtml([getFolderName(recipe.folderId), recipe.category].filter(Boolean).join(" / "))}</p>
         <h1>${escapeHtml(recipe.name)}</h1>
         <p>${portions} Portionen · ${escapeHtml(recipe.difficulty)}${recipe.prepTime ? " · Vorbereitung " + escapeHtml(recipe.prepTime) : ""}${recipe.cookingTime ? " · Kochzeit " + escapeHtml(recipe.cookingTime) : ""}</p>
         <div class="sheet-actions"><button id="sheetCook">Kochmodus starten</button><button id="sheetEdit" class="secondary">Bearbeiten</button>
           ${isSafeExternalUrl(recipe.sourceUrl) ? `<a href="${escapeAttr(recipe.sourceUrl)}" target="_blank" rel="noopener noreferrer">Rezeptquelle öffnen</a>` : ""}</div>
+        </div>
       </div>
       ${recipe.tags ? `<p class="sheet-tags">${escapeHtml(recipe.tags)}</p>` : ""}
       <div class="recipe-content"><section><h2>Zutaten</h2>
@@ -5355,6 +5459,13 @@
     }
   });
   els.manageProfilesBtn?.addEventListener("click", openProfileManager);
+  els.profileSettingsBtn?.addEventListener("click", openProfileSettings);
+  els.closeProfileSettings?.addEventListener("click", () => els.profileSettingsModal.classList.remove("open"));
+  els.profileSettingsModal?.addEventListener("click", event => {
+    if (event.target === els.profileSettingsModal) els.profileSettingsModal.classList.remove("open");
+  });
+  els.profileSettingsModal?.addEventListener("keydown", event => trapModalFocus(event, els.profileSettingsModal));
+  els.profileSettingsForm?.addEventListener("submit", saveProfileSettings);
   els.closeProfilesModal?.addEventListener("click", () => els.profilesModal.classList.remove("open"));
   els.profilesModal?.addEventListener("click", event => {
     if (event.target === els.profilesModal) els.profilesModal.classList.remove("open");
@@ -5373,13 +5484,93 @@
     toggle.setAttribute("aria-label", showing ? "Passwort verbergen" : "Passwort anzeigen");
     toggle.setAttribute("aria-pressed", String(showing));
   });
+  function syncQuickFilterMenu() {
+    const trigger = document.getElementById("recipeQuickFilterButton");
+    const label = document.getElementById("recipeQuickFilterLabel");
+    const menu = document.getElementById("recipeQuickFilterMenu");
+    if (!trigger || !label || !menu || !els.quickFilter) return;
+    const selectedOption = els.quickFilter.selectedOptions[0];
+    const selectedValue = els.quickFilter.value;
+    label.textContent = selectedOption?.textContent?.trim() || "Alle Rezepte";
+    trigger.setAttribute("aria-label", `Rezeptfilter: ${label.textContent}`);
+    menu.querySelectorAll("[role=option]").forEach(option => {
+      option.setAttribute("aria-selected", String(option.dataset.value === selectedValue));
+    });
+  }
+
+  function closeQuickFilterMenu(returnFocus = false) {
+    const trigger = document.getElementById("recipeQuickFilterButton");
+    const menu = document.getElementById("recipeQuickFilterMenu");
+    if (!trigger || !menu) return;
+    menu.hidden = true;
+    trigger.setAttribute("aria-expanded", "false");
+    if (returnFocus) trigger.focus();
+  }
+
+  function openQuickFilterMenu(focusSelected = false) {
+    const trigger = document.getElementById("recipeQuickFilterButton");
+    const menu = document.getElementById("recipeQuickFilterMenu");
+    if (!trigger || !menu) return;
+    menu.hidden = false;
+    trigger.setAttribute("aria-expanded", "true");
+    if (focusSelected) {
+      const selected = menu.querySelector('[aria-selected="true"]');
+      (selected || menu.querySelector("[role=option]"))?.focus();
+    }
+  }
+
+  const quickFilterButton = document.getElementById("recipeQuickFilterButton");
+  const quickFilterMenu = document.getElementById("recipeQuickFilterMenu");
+  quickFilterButton?.addEventListener("click", () => {
+    if (quickFilterButton.getAttribute("aria-expanded") === "true") closeQuickFilterMenu();
+    else openQuickFilterMenu(true);
+  });
+  quickFilterButton?.addEventListener("keydown", event => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      openQuickFilterMenu(true);
+    }
+  });
+  quickFilterMenu?.addEventListener("click", event => {
+    const option = event.target.closest("[role=option]");
+    if (!option || !els.quickFilter) return;
+    els.quickFilter.value = option.dataset.value;
+    els.quickFilter.dispatchEvent(new Event("change", { bubbles: true }));
+    closeQuickFilterMenu(true);
+  });
+  quickFilterMenu?.addEventListener("keydown", event => {
+    const options = [...quickFilterMenu.querySelectorAll("[role=option]")];
+    const currentIndex = options.indexOf(document.activeElement);
+    let nextIndex = currentIndex;
+    if (event.key === "ArrowDown") nextIndex = Math.min(options.length - 1, currentIndex + 1);
+    else if (event.key === "ArrowUp") nextIndex = Math.max(0, currentIndex - 1);
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = options.length - 1;
+    else if (event.key === "Escape") {
+      event.preventDefault();
+      closeQuickFilterMenu(true);
+      return;
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      document.activeElement?.click();
+      return;
+    } else return;
+    event.preventDefault();
+    options[nextIndex]?.focus();
+  });
+  document.addEventListener("click", event => {
+    if (!event.target.closest(".header-filter")) closeQuickFilterMenu();
+  });
+
   els.quickFilter?.addEventListener("change", () => {
     if (els.quickFilter.value === "favorites" && !state.currentUser) {
       els.quickFilter.value = "all";
+      syncQuickFilterMenu();
       ensureEditAccess();
       return;
     }
     state.activeFilter = els.quickFilter.value;
+    syncQuickFilterMenu();
     renderRecipeList();
   });
 
@@ -5456,6 +5647,7 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     if (els.confirmModal.classList.contains("open")) { els.confirmCancelBtn.click(); return; }
+    if (els.profileSettingsModal.classList.contains("open")) { els.profileSettingsModal.classList.remove("open"); return; }
     if (els.profilesModal.classList.contains("open")) { els.profilesModal.classList.remove("open"); return; }
     if (els.urlImportModal.classList.contains("open")) closeUrlImportModal();
     if (els.onlineNutrientModal.classList.contains("open")) closeOnlineNutrientModal();

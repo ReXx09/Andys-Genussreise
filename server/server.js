@@ -141,6 +141,11 @@ db.exec(`
   );
 `);
 
+const profileColumns = db.prepare('PRAGMA table_info(family_profiles)').all();
+if (!profileColumns.some(column => column.name === 'preferences_json')) {
+  db.exec("ALTER TABLE family_profiles ADD COLUMN preferences_json TEXT NOT NULL DEFAULT '{}'");
+}
+
 const loginFailures = new Map();
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 10;
@@ -508,6 +513,40 @@ app.delete('/api/auth/profiles/:id', requireAuth, requireAdmin, (req, res) => {
 app.post('/api/auth/logout', requireAuth, (req, res) => {
   authSessions.delete(req.sessionToken);
   res.json({ ok: true });
+});
+
+const allowedRecipeImageViews = new Set(['background', 'banner', 'beside']);
+app.get('/api/me/preferences', requireAuth, (req, res) => {
+  const row = db.prepare('SELECT preferences_json FROM family_profiles WHERE id = ?').get(req.profile.id);
+  let preferences = {};
+  try {
+    preferences = JSON.parse(row?.preferences_json || '{}');
+  } catch {
+    preferences = {};
+  }
+  res.json({
+    recipeImageView: allowedRecipeImageViews.has(preferences.recipeImageView)
+      ? preferences.recipeImageView
+      : 'banner'
+  });
+});
+
+app.put('/api/me/preferences', requireAuth, (req, res) => {
+  const recipeImageView = String(req.body?.recipeImageView || '');
+  if (!allowedRecipeImageViews.has(recipeImageView)) {
+    return res.status(400).json({ error: 'Unbekannte Fotoansicht.' });
+  }
+  const row = db.prepare('SELECT preferences_json FROM family_profiles WHERE id = ?').get(req.profile.id);
+  let preferences = {};
+  try {
+    preferences = JSON.parse(row?.preferences_json || '{}');
+  } catch {
+    preferences = {};
+  }
+  preferences.recipeImageView = recipeImageView;
+  db.prepare('UPDATE family_profiles SET preferences_json = ? WHERE id = ?')
+    .run(JSON.stringify(preferences), req.profile.id);
+  res.json({ recipeImageView });
 });
 
 app.get('/api/me/favorites', requireAuth, (req, res) => {
