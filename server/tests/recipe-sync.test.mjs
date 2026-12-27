@@ -48,6 +48,9 @@ it('speichert Rezepte einzeln, erkennt Konflikte und schützt Dateien und Login'
 
   const leaked = await (await call('GET', '/server/server.js')).text();
   const preview = await call('GET', '/print-preview.html?recipe=a');
+  const missing = await call('GET', '/api/unbekannt');
+  assert.equal(missing.status, 404);
+  assert.ok((await missing.json()).error);
   assert.equal(preview.status, 200);
   assert.match(await preview.text(), /<title>Druckvorschau/);
   assert.ok(leaked.startsWith('<!'), 'Quellcode darf nicht ausgeliefert werden');

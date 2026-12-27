@@ -900,6 +900,10 @@ app.post('/api/nutrients/reset', requireAuth, requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'API-Endpunkt nicht gefunden.' });
+});
+
 app.get('*', (req, res) => {
   res.sendFile(join(rootDir, 'index.html'));
 });
