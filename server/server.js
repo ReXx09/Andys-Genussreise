@@ -848,6 +848,41 @@ app.put('/api/recipes/:id', requireAuth, (req, res) => {
   res.json({ ...recipe, updatedAt: now });
 });
 
+app.put('/api/recipes/:id/creator', requireAuth, requireAdmin, (req, res) => {
+  const recipe = db.prepare('SELECT id FROM recipes WHERE id = ?').get(req.params.id);
+  if (!recipe) {
+    return res.status(404).json({ error: 'Rezept nicht gefunden.' });
+  }
+
+  const profileId = String(req.body?.profileId || '').trim();
+  const profile = profileId
+    ? db.prepare('SELECT id, username FROM family_profiles WHERE id = ?').get(profileId)
+    : null;
+  if (profileId && !profile) {
+    return res.status(404).json({ error: 'Profil nicht gefunden.' });
+  }
+
+  const updatedAt = new Date().toISOString();
+  db.prepare(`
+    UPDATE recipes
+    SET creator_id = @creatorId, creator_name = @creatorName, updated_at = @updatedAt
+    WHERE id = @recipeId
+  `).run({
+    recipeId: recipe.id,
+    creatorId: profile?.id || null,
+    creatorName: profile?.username || '',
+    updatedAt
+  });
+
+  const saved = db.prepare(`
+    SELECT recipes.*, recipe_images.updated_at AS image_updated_at
+    FROM recipes
+    LEFT JOIN recipe_images ON recipe_images.recipe_id = recipes.id
+    WHERE recipes.id = ?
+  `).get(recipe.id);
+  res.json(serializeRecipe(saved));
+});
+
 app.delete('/api/recipes/:id', requireAuth, (req, res) => {
   const { id } = req.params;
   const existing = db.prepare('SELECT updated_at FROM recipes WHERE id = ?').get(id);

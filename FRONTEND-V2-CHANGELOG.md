@@ -9,6 +9,7 @@
 - JSON-LD-Nährwerte werden beim Rezeptimport übernommen, auf kcal/g/mg normalisiert und mit Quelle sowie Bezugsgröße gespeichert. Fehlende Werte bleiben unbekannt.
 - Nährwertbasen unterscheiden jetzt zwischen 100 g und 100 ml. TL, EL, Tasse und Stück werden je nach Basis exakt oder als Näherung umgerechnet; Dose, Packung und Bund bleiben ohne Einzelgewicht unvollständig.
 - Neue Rezepte erhalten den Namen des angemeldeten Erstellers. Dieser wird als reversibles Wasserzeichen in Rezeptkarten, Rezeptansicht und Druckvorschau angezeigt.
+- Bearbeitungen von Rezepten und Bildern bewahren die ursprüngliche Erstellerzuordnung. Admins können ältere Rezepte in der Profilverwaltung nachträglich einem Familienprofil zuordnen oder die Zuordnung entfernen.
 
 ---
 
@@ -30,7 +31,7 @@ Ein Suchfeld nimmt Text oder Barcodes entgegen. Treffer lassen sich lokal nach P
 
 ## Prüfung und Update
 
-23 automatisierte Tests bestanden. Darunter sind eine Migration aus dem alten Zutaten-Tabellenformat, optionale Rezeptspalten sowie Schreib-/Lese-Tests über die API. Chromium-Prüfung mit separater SQLite-Testdatenbank auf Desktop- und Handybreite. Externe Produkttreffer wurden für den Browsertest simuliert. Ein Docker-Build und ein Test auf einem Unraid-Host stehen aus. Die Anleitung für das Update aus diesem ZIP steht in DEPLOYMENT.md.
+24 automatisierte Tests bestanden. Darunter sind eine Migration aus dem alten Zutaten-Tabellenformat, optionale Rezeptspalten sowie Schreib-/Lese-Tests über die API. Chromium-Prüfung mit separater SQLite-Testdatenbank auf Desktop- und Handybreite. Externe Produkttreffer wurden für den Browsertest simuliert. Ein Docker-Build und ein Test auf einem Unraid-Host stehen aus. Die Anleitung für das Update aus diesem ZIP steht in DEPLOYMENT.md.
 
 ---
 

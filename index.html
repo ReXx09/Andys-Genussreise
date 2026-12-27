@@ -1695,6 +1695,22 @@
       </form>
       <p id="profilesFeedback" class="muted" role="status"></p>
       <div id="profileList" class="profile-list"></div>
+      <section class="recipe-assignment" aria-labelledby="recipeAssignmentTitle">
+        <h3 id="recipeAssignmentTitle">Rezeptersteller nachträglich zuordnen</h3>
+        <p class="muted">Für ältere Rezepte ohne Login kannst du hier den ursprünglichen Ersteller ergänzen. Diese Zuordnung wird beim späteren Bearbeiten nicht überschrieben.</p>
+        <form id="recipeAssignmentForm" class="recipe-assignment-form">
+          <label>Rezept
+            <select id="recipeAssignmentRecipe" required></select>
+          </label>
+          <label>Ersteller
+            <select id="recipeAssignmentProfile">
+              <option value="">Keine Zuordnung</option>
+            </select>
+          </label>
+          <button type="submit" class="secondary">Zuordnung speichern</button>
+        </form>
+        <p id="recipeAssignmentFeedback" class="muted" role="status"></p>
+      </section>
     </div>
   </div>
 
@@ -2146,6 +2162,10 @@
     newProfilePassword: document.getElementById("newProfilePassword"),
     profileList: document.getElementById("profileList"),
     profilesFeedback: document.getElementById("profilesFeedback"),
+    recipeAssignmentForm: document.getElementById("recipeAssignmentForm"),
+    recipeAssignmentRecipe: document.getElementById("recipeAssignmentRecipe"),
+    recipeAssignmentProfile: document.getElementById("recipeAssignmentProfile"),
+    recipeAssignmentFeedback: document.getElementById("recipeAssignmentFeedback"),
     urlImportModal: document.getElementById("urlImportModal"),
     closeUrlImportModal: document.getElementById("closeUrlImportModal"),
     urlImportForm: document.getElementById("urlImportForm"),
@@ -2534,6 +2554,70 @@
     }).join("");
   }
 
+  function renderRecipeAssignment() {
+    if (!els.recipeAssignmentRecipe || !els.recipeAssignmentProfile) return;
+    const selectedRecipeId = els.recipeAssignmentRecipe.value;
+    const recipes = [...state.recipes].sort((left, right) =>
+      String(left.name || "").localeCompare(String(right.name || ""), "de", { sensitivity: "base" }));
+    els.recipeAssignmentRecipe.innerHTML = recipes.map(recipe => {
+      const creator = recipe.creatorName ? ` · © ${recipe.creatorName}` : " · ohne Zuordnung";
+      return `<option value="${escapeAttr(recipe.id)}">${escapeHtml(recipe.name)}${escapeHtml(creator)}</option>`;
+    }).join("");
+    const nextRecipeId = recipes.some(recipe => recipe.id === selectedRecipeId)
+      ? selectedRecipeId
+      : recipes[0]?.id || "";
+    els.recipeAssignmentRecipe.value = nextRecipeId;
+    els.recipeAssignmentProfile.innerHTML = [
+      '<option value="">Keine Zuordnung</option>',
+      ...familyProfiles.map(profile => `<option value="${escapeAttr(profile.id)}">${escapeHtml(profile.name)}${profile.role === "admin" ? " · Admin" : ""}</option>`)
+    ].join("");
+    const recipe = recipes.find(item => item.id === nextRecipeId);
+    els.recipeAssignmentProfile.value = recipe?.creatorId || "";
+    els.recipeAssignmentRecipe.disabled = recipes.length === 0;
+    els.recipeAssignmentProfile.disabled = recipes.length === 0;
+    const submit = els.recipeAssignmentForm?.querySelector('button[type="submit"]');
+    if (submit) submit.disabled = recipes.length === 0;
+  }
+
+  async function assignRecipeCreator(event) {
+    event.preventDefault();
+    if (!isAdmin()) {
+      showToast("Die Erstellerzuordnung ist nur für Admins verfügbar.", "error");
+      return;
+    }
+    const recipeId = els.recipeAssignmentRecipe.value;
+    const profileId = els.recipeAssignmentProfile.value;
+    if (!recipeId) {
+      els.recipeAssignmentFeedback.textContent = "Bitte zuerst ein Rezept auswählen.";
+      return;
+    }
+    els.recipeAssignmentFeedback.textContent = "Zuordnung wird gespeichert …";
+    try {
+      const saved = await apiRequest("/recipes/" + encodeURIComponent(recipeId) + "/creator", {
+        method: "PUT",
+        body: JSON.stringify({ profileId })
+      });
+      const local = state.recipes.find(recipe => recipe.id === recipeId);
+      if (local) {
+        local.creatorId = saved.creatorId || "";
+        local.creatorName = saved.creatorName || "";
+        local.updatedAt = saved.updatedAt;
+      }
+      const known = knownRecipes.get(recipeId);
+      if (known) known.updatedAt = saved.updatedAt;
+      writeLocalState();
+      renderRecipeList();
+      if (selectedRecipe()?.id === recipeId) renderEditor();
+      renderRecipeAssignment();
+      els.recipeAssignmentFeedback.textContent = saved.creatorName
+        ? `„${saved.creatorName}“ wurde als Ersteller gespeichert.`
+        : "Die Erstellerzuordnung wurde entfernt.";
+      showToast("Erstellerzuordnung gespeichert.");
+    } catch (error) {
+      els.recipeAssignmentFeedback.textContent = error.message || "Die Erstellerzuordnung konnte nicht gespeichert werden.";
+    }
+  }
+
   async function openProfileSettings() {
     if (!state.currentUser) {
       await openLoginModal();
@@ -2581,6 +2665,7 @@
     els.profilesFeedback.textContent = "";
     try {
       await loadFamilyProfiles();
+      renderRecipeAssignment();
       els.profilesModal.classList.add("open");
       firstFocusable(els.profilesModal)?.focus();
     } catch (error) {
@@ -2601,6 +2686,7 @@
       els.addProfileForm.reset();
       await loadFamilyProfiles();
       await refreshLoginProfiles();
+      renderRecipeAssignment();
       els.profilesFeedback.textContent = "Profil angelegt.";
     } catch (error) {
       els.profilesFeedback.textContent = error.message || "Profil konnte nicht angelegt werden.";
@@ -2634,6 +2720,7 @@
       await apiRequest("/auth/profiles/" + encodeURIComponent(profile.id), { method: "DELETE" });
       await loadFamilyProfiles();
       await refreshLoginProfiles();
+      renderRecipeAssignment();
       els.profilesFeedback.textContent = "Profil gelöscht.";
     } catch (error) {
       els.profilesFeedback.textContent = error.message || "Profil konnte nicht gelöscht werden.";
@@ -5687,6 +5774,8 @@
   els.addProfileForm?.addEventListener("submit", addFamilyProfile);
   els.profileList?.addEventListener("submit", resetFamilyProfilePassword);
   els.profileList?.addEventListener("click", deleteFamilyProfile);
+  els.recipeAssignmentRecipe?.addEventListener("change", renderRecipeAssignment);
+  els.recipeAssignmentForm?.addEventListener("submit", assignRecipeCreator);
   document.addEventListener("click", event => {
     const toggle = event.target.closest("[data-password-toggle]");
     if (!toggle) return;
