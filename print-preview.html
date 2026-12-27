@@ -101,6 +101,16 @@
       color: var(--accent);
       font-weight: 700;
     }
+    .recipe-author {
+      display: inline-block;
+      margin: -12px 0 20px;
+      padding: 3px 9px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: .78rem;
+      font-weight: 700;
+    }
     table {
       width: 100%;
       border-collapse: collapse;
@@ -221,7 +231,7 @@
 
     function render(payload) {
       const recipe = payload.recipe;
-      const nutrition = payload.nutrition || {};
+      const nutrition = payload.nutrition?.values || payload.nutrition || {};
       document.title = `Druckvorschau - ${recipe.name || "Rezept"}`;
 
       const image = isSafeUrl(recipe.imageUrl, window.location.href)
@@ -248,6 +258,9 @@
       const folder = String(payload.folderName || "").trim()
         ? `<span><strong>Ordner:</strong> ${escapeHtml(payload.folderName)}</span>`
         : "";
+      const author = String(recipe.creatorName || "").trim()
+        ? `<p class="recipe-author">© ${escapeHtml(recipe.creatorName)}</p>`
+        : "";
       const cookingTime = String(recipe.cookingTime || "").trim()
         ? `<span><strong>Kochen:</strong> ${escapeHtml(recipe.cookingTime)}</span>`
         : "";
@@ -255,6 +268,7 @@
       document.getElementById("preview").innerHTML = `
         ${image}
         <h1>${escapeHtml(recipe.name || "Rezept")}</h1>
+        ${author}
         <div class="recipe-meta">
           <span><strong>Kategorie:</strong> ${escapeHtml(recipe.category || "Hauptgericht")}</span>
           <span><strong>Schwierigkeit:</strong> ${escapeHtml(recipe.difficulty || "mittel")}</span>

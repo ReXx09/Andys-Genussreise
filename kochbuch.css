@@ -133,7 +133,7 @@ body.dark-mode .empty-icon { background: rgba(231, 165, 105, .14); }
 .sort-label { display: flex; align-items: center; gap: .6rem; font-size: .85rem; margin: .4rem 0 1rem; }
 .sort-label select { min-width: 0; }
 .recipe-sheet, .catalog, .recipe-content > section, #mainPanel, .workspace-scroll-card { min-width: 0; }
-.recipe-heading { padding: clamp(16px, 3vw, 36px); border-bottom: 2px solid #ad6f46; background: #f5ebdd; border-radius: 12px 12px 0 0; }
+.recipe-heading { position: relative; padding: clamp(16px, 3vw, 36px); border-bottom: 2px solid #ad6f46; background: #f5ebdd; border-radius: 12px 12px 0 0; }
 .recipe-heading h1, .catalog h1 { font-size: clamp(1.7rem, 3.2vw, 2.8rem); line-height: 1.12; margin: .3em 0; overflow-wrap: anywhere; }
 .recipe-heading p, .sheet-tags, .catalog-count { font-size: .9rem; color: var(--text-muted); }
 .sheet-actions, .catalog-filters { display: flex; gap: .65rem; flex-wrap: wrap; align-items: center; }
@@ -721,13 +721,15 @@ body.dark-mode .user-menu-dropdown {
  border-radius: 10px;
  background: linear-gradient(140deg, rgba(184,92,42,.16), rgba(231,165,105,.24));
 }
+.recipe-card { position: relative; }
 .recipe-card-placeholder {
  display: grid;
  place-items: center;
  font-size: 3rem;
 }
 [data-layout=tiles] .recipe-card-photo { height: 194px; margin-bottom: 2px; }
-[data-layout=list] .recipe-card { align-items: center; }
+[data-layout=list] .recipe-card {
+ position: relative; align-items: center; }
 .recipe-card-thumb {
  width: 64px;
  height: 64px;
@@ -735,6 +737,26 @@ body.dark-mode .user-menu-dropdown {
  object-fit: cover;
  border-radius: 10px;
 }
+.recipe-watermark {
+ position: absolute;
+ right: 12px;
+ bottom: 10px;
+ z-index: 3;
+ max-width: min(70%, 240px);
+ padding: 3px 8px;
+ border: 1px solid rgba(255,255,255,.5);
+ border-radius: 999px;
+ background: rgba(20, 20, 20, .58);
+ color: rgba(255,255,255,.92);
+ font-size: .7rem;
+ font-weight: 700;
+ letter-spacing: .02em;
+ overflow: hidden;
+ text-overflow: ellipsis;
+ white-space: nowrap;
+ pointer-events: none;
+}
+.recipe-heading .recipe-watermark { bottom: 14px; }
 .recipe-card .recipe-title,
 .recipe-table .recipe-title {
  display: block;

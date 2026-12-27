@@ -92,6 +92,7 @@ function normalizeIngredient(input) {
     amount: Number(input?.amount) || 0,
     unit: clampString(input?.unit, 20),
     nutrientKey: clampString(input?.nutrientKey, 120),
+    ...(input?.nutrientUnit === 'ml' || input?.nutrientUnit === 'g' ? { nutrientUnit: input.nutrientUnit } : {}),
     ...(input?.manualNutrients === true ? { manualNutrients: true } : {}),
     ...Object.fromEntries(['fiber', 'sugar', 'salt', 'saturatedFat']
       .filter(field => Number.isFinite(input?.[field]) && input[field] >= 0)
@@ -125,7 +126,7 @@ function parseIngredientText(value) {
   const amount = range.length === 2 ? (range[0] + range[1]) / 2 : range[0];
   const unitAliases = {
     kg: 'kg', g: 'g', gramm: 'g', ml: 'ml', l: 'l', el: 'EL', esslöffel: 'EL', tl: 'TL', teelöffel: 'TL',
-    st: 'Stück', stk: 'Stück', stück: 'Stück', stücke: 'Stück', dose: 'Dose', dosen: 'Dose', packung: 'Packung', packungen: 'Packung',
+    tasse: 'Tasse', tassen: 'Tasse', cup: 'Tasse', cups: 'Tasse', st: 'Stück', stk: 'Stück', stück: 'Stück', stücke: 'Stück', dose: 'Dose', dosen: 'Dose', packung: 'Packung', packungen: 'Packung',
     pkg: 'Packung', prise: 'Prise', prisen: 'Prise', bund: 'Bund', bünde: 'Bund', zehe: 'Zehe', zehen: 'Zehe'
   };
   const candidateUnit = String(match[2] || '').replace('.', '').toLowerCase();
@@ -162,6 +163,68 @@ function parsePortions(recipeYield, headings) {
   const headingText = headings.map((heading) => heading.text).join(' ');
   const headingMatch = headingText.match(/(?:ergibt|reicht\s+für|für)\s*(?:ca\.?\s*)?(\d+)\s*(?:portionen|personen|stück)/i);
   return headingMatch ? Number.parseInt(headingMatch[1], 10) : 0;
+}
+
+function parseNutritionNumber(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  const text = String(value || '').replace(/\u00a0/g, ' ').trim();
+  const match = text.match(/-?\d+(?:[.,]\d+)?/);
+  if (!match) return null;
+  const raw = match[0];
+  const normalized = /\.\d{3}(?:\D|$)/.test(raw)
+    ? raw.replace(/\./g, '').replace(',', '.')
+    : raw.replace(',', '.');
+  const number = Number(normalized);
+  return Number.isFinite(number) ? number : null;
+}
+
+function parseNutritionValue(value, field) {
+  const number = parseNutritionNumber(value);
+  if (number === null || number < 0) return null;
+  const text = String(value || '').toLowerCase();
+  if (field === 'kcal' && /\bkj\b/.test(text)) return number / 4.184;
+  if (field === 'salt' && /\bmg\b/.test(text)) return number / 1000;
+  return number;
+}
+
+function parseRecipeNutrition(input) {
+  if (!input || typeof input !== 'object') return null;
+  const values = {};
+  const gramFields = {
+    proteinContent: 'protein',
+    carbohydrateContent: 'carbs',
+    fatContent: 'fat',
+    fiberContent: 'fiber',
+    sugarContent: 'sugar',
+    saturatedFatContent: 'saturatedFat'
+  };
+
+  const kcal = parseNutritionValue(input.calories, 'kcal');
+  if (kcal !== null) values.kcal = kcal;
+  Object.entries(gramFields).forEach(([source, target]) => {
+    const value = parseNutritionValue(input[source], target);
+    if (value !== null) values[target] = value;
+  });
+
+  const salt = parseNutritionValue(input.saltContent, 'salt');
+  if (salt !== null) {
+    values.salt = salt;
+  } else {
+    const sodium = parseNutritionValue(input.sodiumContent, 'sodium');
+    if (sodium !== null) {
+      values.salt = /\bmg\b/.test(String(input.sodiumContent || '').toLowerCase())
+        ? sodium * 2.5 / 1000
+        : sodium * 2.5;
+    }
+  }
+
+  if (!Object.keys(values).length) return null;
+  return {
+    values,
+    source: 'json-ld',
+    basis: 'per-serving',
+    confidence: 'source'
+  };
 }
 
 function parseIsoDuration(value) {
@@ -202,10 +265,11 @@ function parseRecipePage(html) {
     const steps = structuredSteps.length ? structuredSteps : htmlSteps;
     const portions = parsePortions(recipe.recipeYield, headings);
     const cookingTime = parseIsoDuration(recipe.cookTime) || parseTextCookingTime(html);
+    const nutrition = parseRecipeNutrition(recipe.nutrition);
     const sourceFields = {
       category: Boolean(recipe.recipeCategory), portions: portions > 0, prepTime: Boolean(recipe.prepTime),
       cookingTime: Boolean(cookingTime), tags: Boolean(recipe.keywords),
-      ingredients: ingredients.length > 0, steps: steps.length > 0
+      ingredients: ingredients.length > 0, steps: steps.length > 0, nutrition: Boolean(nutrition)
     };
     return {
       name: clampString(extractHtmlText(recipe.name), 256),
@@ -213,10 +277,10 @@ function parseRecipePage(html) {
       portions: Math.max(1, portions || 4),
       prepTime: parseIsoDuration(recipe.prepTime), cookingTime, difficulty: 'mittel',
       tags: clampString(Array.isArray(recipe.keywords) ? recipe.keywords.join(', ') : recipe.keywords, 300),
-      ingredients, steps, sourceFields
+      ingredients, steps, nutrition, sourceFields
     };
   }
   return null;
 }
 
-export { clampString, normalizeIngredient, parseIngredientText, parseRecipePage };
+export { clampString, normalizeIngredient, parseIngredientText, parseRecipeNutrition, parseRecipePage };

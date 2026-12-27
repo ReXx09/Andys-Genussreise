@@ -57,6 +57,9 @@ db.exec(`
     folder_id TEXT DEFAULT NULL,
     ingredients_json TEXT NOT NULL DEFAULT '[]',
     steps_json TEXT NOT NULL DEFAULT '[]',
+    nutrition_json TEXT NOT NULL DEFAULT '{}',
+    creator_id TEXT DEFAULT NULL,
+    creator_name TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
@@ -77,6 +80,7 @@ db.exec(`
     protein REAL NOT NULL DEFAULT 0,
     carbs REAL NOT NULL DEFAULT 0,
     fat REAL NOT NULL DEFAULT 0,
+    unit TEXT NOT NULL DEFAULT 'g',
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
 `);
@@ -89,8 +93,11 @@ db.transaction(() => {
       db.exec(`ALTER TABLE nutrient_entries ADD COLUMN ${field} REAL`);
     }
   }
+  if (!columns.some(column => column.name === 'unit')) {
+    db.exec("ALTER TABLE nutrient_entries ADD COLUMN unit TEXT NOT NULL DEFAULT 'g'");
+  }
 })();
-const nutrientFields = ['name', 'kcal', 'protein', 'carbs', 'fat', ...extraNutrientFields, 'updated_at'];
+const nutrientFields = ['name', 'kcal', 'protein', 'carbs', 'fat', ...extraNutrientFields, 'unit', 'updated_at'];
 const upsertNutrient = db.prepare(`
   INSERT INTO nutrient_entries (${nutrientFields.join(', ')})
   VALUES (${nutrientFields.map(field => '@' + field).join(', ')})
@@ -119,6 +126,15 @@ if (!columns.some(col => col.name === 'favorite')) {
 
 if (!columns.some(col => col.name === 'source_imported_at')) {
   db.exec("ALTER TABLE recipes ADD COLUMN source_imported_at TEXT DEFAULT ''");
+}
+if (!columns.some(col => col.name === 'nutrition_json')) {
+  db.exec("ALTER TABLE recipes ADD COLUMN nutrition_json TEXT NOT NULL DEFAULT '{}'");
+}
+if (!columns.some(col => col.name === 'creator_id')) {
+  db.exec("ALTER TABLE recipes ADD COLUMN creator_id TEXT DEFAULT NULL");
+}
+if (!columns.some(col => col.name === 'creator_name')) {
+  db.exec("ALTER TABLE recipes ADD COLUMN creator_name TEXT NOT NULL DEFAULT ''");
 }
 
 db.exec(`
@@ -298,10 +314,11 @@ function recipeInsertStatement() {
   return db.prepare(`
     INSERT INTO recipes (
       id, name, category, portions, prepTime, cookingTime, difficulty, tags,
-      favorite, source_url, video_url, source_imported_at, folder_id, ingredients_json, steps_json, created_at, updated_at
+      favorite, source_url, video_url, source_imported_at, folder_id, ingredients_json, steps_json,
+      nutrition_json, creator_id, creator_name, created_at, updated_at
     ) VALUES (
       @id, @name, @category, @portions, @prepTime, @cookingTime, @difficulty, @tags,
-      @favorite, @source_url, @video_url, @source_imported_at, @folder_id, @ingredients, @steps, @created_at, @updated_at
+      @favorite, @source_url, @video_url, @source_imported_at, @folder_id, @ingredients, @steps, @nutrition, @creator_id, @creator_name, @created_at, @updated_at
     )
   `);
 }
@@ -323,6 +340,9 @@ function recipeDbParams(recipe, now) {
     folder_id: recipe.folderId,
     ingredients: JSON.stringify(recipe.ingredients),
     steps: JSON.stringify(recipe.steps),
+    nutrition: JSON.stringify(recipe.nutrition || {}),
+    creator_id: recipe.creatorId || null,
+    creator_name: recipe.creatorName || '',
     created_at: now,
     updated_at: now
   };
@@ -337,6 +357,22 @@ function normalizeSourceUrl(value) {
   } catch {
     return '';
   }
+}
+
+const recipeNutritionFields = ['kcal', 'protein', 'carbs', 'sugar', 'fat', 'saturatedFat', 'fiber', 'salt'];
+function normalizeRecipeNutrition(input) {
+  const sourceValues = input?.values && typeof input.values === 'object' ? input.values : input;
+  if (!sourceValues || typeof sourceValues !== 'object') return null;
+  const values = Object.fromEntries(recipeNutritionFields
+    .filter(field => Number.isFinite(sourceValues[field]) && sourceValues[field] >= 0)
+    .map(field => [field, sourceValues[field]]));
+  if (!Object.keys(values).length) return null;
+  return {
+    values,
+    source: clampString(input?.source || 'unknown', 40),
+    basis: clampString(input?.basis || 'unknown', 40),
+    confidence: clampString(input?.confidence || 'unknown', 40)
+  };
 }
 
 function serializeRecipe(row) {
@@ -357,6 +393,9 @@ function serializeRecipe(row) {
     folderId: row.folder_id,
     ingredients: JSON.parse(row.ingredients_json || '[]'),
     steps: JSON.parse(row.steps_json || '[]'),
+    nutrition: normalizeRecipeNutrition(JSON.parse(row.nutrition_json || '{}')),
+    creatorId: row.creator_id || '',
+    creatorName: row.creator_name || '',
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -380,7 +419,10 @@ function normalizeRecipe(input) {
     sourceImportedAt: clampString(input.sourceImportedAt || '', 40),
     folderId: input.folderId ? clampString(input.folderId, 80) : null,
     ingredients: ingredients.map(normalizeIngredient),
-    steps: steps.map((step) => clampString(step, 2000))
+    steps: steps.map((step) => clampString(step, 2000)),
+    nutrition: normalizeRecipeNutrition(input.nutrition),
+    creatorId: clampString(input.creatorId || '', 80),
+    creatorName: clampString(input.creatorName || '', 80)
   };
 }
 
@@ -398,7 +440,8 @@ function normalizeNutrient(input) {
     kcal: Number(input?.kcal) || 0,
     protein: Number(input?.protein) || 0,
     carbs: Number(input?.carbs) || 0,
-    fat: Number(input?.fat) || 0
+    fat: Number(input?.fat) || 0,
+    unit: input?.unit === 'ml' ? 'ml' : previous?.unit === 'ml' ? 'ml' : 'g'
   };
 }
 
@@ -729,6 +772,8 @@ app.post('/api/recipes', requireAuth, (req, res) => {
   }
   const recipe = normalizeRecipe(req.body);
   recipe.id = recipe.id || crypto.randomUUID();
+  recipe.creatorId = req.profile.id;
+  recipe.creatorName = req.profile.name;
 
   const now = new Date().toISOString();
   recipeInsertStatement().run(recipeDbParams(recipe, now));
@@ -754,6 +799,8 @@ app.put('/api/recipes/:id', requireAuth, (req, res) => {
   }
 
   const recipe = normalizeRecipe({ ...serializeRecipe(existing), ...req.body, id });
+  recipe.creatorId = existing.creator_id || '';
+  recipe.creatorName = existing.creator_name || '';
   const now = new Date().toISOString();
 
   const stmt = db.prepare(`
@@ -772,6 +819,7 @@ app.put('/api/recipes/:id', requireAuth, (req, res) => {
       source_imported_at = @source_imported_at,
       folder_id = @folder_id,
       ingredients_json = @ingredients,
+      nutrition_json = @nutrition,
       steps_json = @steps,
       updated_at = @updated_at
     WHERE id = @id
@@ -792,6 +840,7 @@ app.put('/api/recipes/:id', requireAuth, (req, res) => {
     source_imported_at: recipe.sourceImportedAt,
     folder_id: recipe.folderId,
     ingredients: JSON.stringify(recipe.ingredients),
+    nutrition: JSON.stringify(recipe.nutrition || {}),
     steps: JSON.stringify(recipe.steps),
     updated_at: now
   });

@@ -1572,6 +1572,7 @@
         <div class="inline-grid">
           <label>Name <input type="text" id="newNutrientName" placeholder="z.B. Tofu" required /></label>
           <label>Alias (optional) <input type="text" id="newNutrientAlias" placeholder="z.B. Tofu fest" /></label>
+          <label>Basis <select id="newNutrientUnit"><option value="g">pro 100 g</option><option value="ml">pro 100 ml</option></select></label>
         </div>
         <div class="inline-grid">
           <label>kcal <input type="number" id="newNutrientKcal" placeholder="0" /></label>
@@ -1721,6 +1722,7 @@
           <label>Kochzeit <input id="urlPreviewCookingTime" /></label>
           <label>Tags <input id="urlPreviewTags" /></label>
         </div>
+        <p id="urlPreviewNutrition" class="muted"></p>
         <label>Zutaten, je eine Zeile
           <textarea id="urlPreviewIngredients" rows="7"></textarea>
         </label>
@@ -1767,6 +1769,7 @@
         <div class="inline-grid">
           <label>Name <input type="text" id="entryNutrientName" required /></label>
           <label>Alias (optional) <input type="text" id="entryNutrientAlias" /></label>
+          <label>Basis <select id="entryNutrientUnit"><option value="g">pro 100 g</option><option value="ml">pro 100 ml</option></select></label>
         </div>
         <div class="inline-grid">
           <label>kcal <input type="number" id="entryNutrientKcal" placeholder="0" /></label>
@@ -1853,7 +1856,10 @@
           protein: Number(item.protein) || 0,
           carbs: Number(item.carbs) || 0,
           ...extraValues(item),
-          fat: Number(item.fat) || 0
+          fat: Number(item.fat) || 0,
+          unit: item.unit === "ml" ? "ml" : "g",
+          ...(item.pieceWeightG ? { pieceWeightG: Number(item.pieceWeightG) } : {}),
+          ...(item.unitWeights && typeof item.unitWeights === "object" ? { unitWeights: { ...item.unitWeights } } : {})
         };
         library[item.name] = values;
         (item.aliases || []).forEach(alias => {
@@ -2081,6 +2087,7 @@
     addNutrientForm: document.getElementById("addNutrientForm"),
     newNutrientName: document.getElementById("newNutrientName"),
     newNutrientAlias: document.getElementById("newNutrientAlias"),
+    newNutrientUnit: document.getElementById("newNutrientUnit"),
     newNutrientKcal: document.getElementById("newNutrientKcal"),
     newNutrientProtein: document.getElementById("newNutrientProtein"),
     newNutrientCarbs: document.getElementById("newNutrientCarbs"),
@@ -2156,6 +2163,7 @@
     urlPreviewPrepTime: document.getElementById("urlPreviewPrepTime"),
     urlPreviewCookingTime: document.getElementById("urlPreviewCookingTime"),
     urlPreviewTags: document.getElementById("urlPreviewTags"),
+    urlPreviewNutrition: document.getElementById("urlPreviewNutrition"),
     urlPreviewIngredients: document.getElementById("urlPreviewIngredients"),
     urlPreviewSteps: document.getElementById("urlPreviewSteps"),
     urlPreviewFolder: document.getElementById("urlPreviewFolder"),
@@ -2176,6 +2184,7 @@
     nutrientEntryFeedback: document.getElementById("nutrientEntryFeedback"),
     entryNutrientName: document.getElementById("entryNutrientName"),
     entryNutrientAlias: document.getElementById("entryNutrientAlias"),
+    entryNutrientUnit: document.getElementById("entryNutrientUnit"),
     entryNutrientKcal: document.getElementById("entryNutrientKcal"),
     entryNutrientProtein: document.getElementById("entryNutrientProtein"),
     entryNutrientCarbs: document.getElementById("entryNutrientCarbs"),
@@ -2703,6 +2712,9 @@
       videoUrl: String(recipe.videoUrl || ""),
       sourceImportedAt: String(recipe.sourceImportedAt || ""),
       folderId: recipe.folderId || null,
+      nutrition: recipe.nutrition && typeof recipe.nutrition === "object" ? recipe.nutrition : null,
+      creatorId: String(recipe.creatorId || ""),
+      creatorName: String(recipe.creatorName || ""),
       favorite: false,
       imageUrl: String(recipe.imageUrl || ""),
       ingredients: Array.isArray(recipe.ingredients) ? recipe.ingredients : [createIngredient()],
@@ -2731,6 +2743,7 @@
   function recipeFingerprint(r) {
     return JSON.stringify([r.name, r.category, Number(r.portions), r.prepTime, r.cookingTime, r.difficulty, r.tags,
       r.folderId || null, r.sourceUrl || "", r.videoUrl || "",
+      r.nutrition || null,
       (r.ingredients || []).map(i => [i.name, Number(i.amount) || 0, i.unit, i.nutrientKey || "", !!i.manualNutrients,
         ...["kcal", "protein", "carbs", "fat", "fiber", "sugar", "salt", "saturatedFat"].map(k => i[k] ?? null)]),
       r.steps]);
@@ -2798,7 +2811,12 @@
       writeJson(PENDING_RECIPES_KEY, pending);
       if (saved) {
         const local = state.recipes.find(r => r.id === id);
-        if (local) local.updatedAt = saved.updatedAt;
+        if (local) {
+          local.updatedAt = saved.updatedAt;
+          local.creatorId = saved.creatorId || local.creatorId || "";
+          local.creatorName = saved.creatorName || local.creatorName || "";
+          local.nutrition = saved.nutrition || local.nutrition || null;
+        }
         const known = knownRecipes.get(id);
         if (known) known.updatedAt = saved.updatedAt;
         writeLocalState();
@@ -3167,44 +3185,95 @@
     return null;
   }
 
+  function nutrientBaseUnit(values, ingredient) {
+    return values?.unit === "ml" || ingredient?.nutrientUnit === "ml" ? "ml" : "g";
+  }
+
+  function normalizeIngredientUnit(value) {
+    const unit = String(value || "").toLowerCase().trim().replace(/\.$/, "");
+    const aliases = {
+      gramm: "g", kilogramm: "kg", liter: "l", milliliter: "ml",
+      teelöffel: "tl", teeloeffel: "tl", esslöffel: "el", essloeffel: "el",
+      tassen: "tasse", cup: "tasse", cups: "tasse",
+      stk: "stück", st: "stück", stück: "stück", stueck: "stück", stücke: "stück",
+      zehen: "zehe"
+    };
+    return aliases[unit] || unit;
+  }
+
+  function resolveIngredientQuantity(ingredient, values) {
+    const amount = Number(ingredient.amount);
+    if (!Number.isFinite(amount) || amount <= 0) return { value: null, unit: nutrientBaseUnit(values, ingredient), approximate: false };
+    const unit = normalizeIngredientUnit(ingredient.unit);
+    const baseUnit = nutrientBaseUnit(values, ingredient);
+    const mass = { g: 1, kg: 1000 };
+    const volume = { ml: 1, l: 1000, tl: 5, el: 15, tasse: 240 };
+    if (baseUnit === "g" && mass[unit]) return { value: amount * mass[unit], unit: "g", approximate: false };
+    if (baseUnit === "ml" && volume[unit]) return { value: amount * volume[unit], unit: "ml", approximate: false };
+
+    const unitWeights = values?.unitWeights || {};
+    const unitWeight = Number(unitWeights[unit]);
+    if (Number.isFinite(unitWeight) && unitWeight > 0 && baseUnit === "g") {
+      return { value: amount * unitWeight, unit: "g", approximate: true };
+    }
+    const approximateMass = { tl: 5, el: 15, tasse: 240, prise: 0.5, stück: 100, zehe: 5 };
+    if (baseUnit === "g" && approximateMass[unit]) {
+      return { value: amount * approximateMass[unit], unit: "g", approximate: true };
+    }
+    const pieceWeight = Number(values?.pieceWeightG);
+    if (unit === "stück" || unit === "zehe") {
+      if (Number.isFinite(pieceWeight) && pieceWeight > 0 && baseUnit === "g") {
+        return { value: amount * pieceWeight, unit: "g", approximate: true };
+      }
+    }
+    return { value: null, unit: baseUnit, approximate: false };
+  }
+
   function calculateIngredientNutrients(ingredient) {
     const key = ingredient.nutrientKey || findNutrientKey(ingredient.name);
     const base = nutrientLibrary[key] || null;
-    const amount = Number(ingredient.amount) || 0;
-    const unit = String(ingredient.unit || "g").toLowerCase().trim();
-
-    // null = Gewicht unbekannt (z. B. Dose, Packung, Bund)
-    const gramsPerUnit = { g: 1, gramm: 1, "": null, kg: 1000, ml: 1, l: 1000, tasse: 240, el: 15, tl: 5, prise: 0.5, zehe: 5, zehen: 5,
-      "stück": 100, "stücke": 100, stk: 100, st: 100 };
-    const perUnit = gramsPerUnit[unit.replace(/\.$/, "")] ?? null;
-    const grams = perUnit === null ? null : amount * perUnit;
-
-    const factor = grams === null ? null : grams / 100;
     const values = ingredient.manualNutrients ? ingredient : base || ingredient;
+    const quantity = resolveIngredientQuantity(ingredient, values);
+    const factor = quantity.value === null ? null : quantity.value / 100;
     const scaled = Object.fromEntries(nutrientColumns.map(([field]) => {
       const value = values[field];
       return [field, factor !== null && Number.isFinite(value) ? value * factor : null];
     }));
-    return { ...scaled, nutrientKey: key, weightUnknown: factor === null && !!normalizeText(ingredient.name) && amount > 0 };
+    return {
+      ...scaled,
+      nutrientKey: key,
+      quantity: quantity.value,
+      quantityUnit: quantity.unit,
+      approximate: quantity.approximate,
+      weightUnknown: factor === null && !!normalizeText(ingredient.name) && Number(ingredient.amount) > 0
+    };
   }
 
   function calculateTotals(recipe) {
+    const initial = Object.fromEntries(nutrientColumns.map(([field]) => [field, 0]));
     return recipe.ingredients.reduce((sum, ingredient) => {
       const n = calculateIngredientNutrients(ingredient);
-      sum.kcal += n.kcal; sum.protein += n.protein; sum.carbs += n.carbs; sum.fat += n.fat;
+      nutrientColumns.forEach(([field]) => {
+        if (Number.isFinite(n[field])) sum[field] += n[field];
+      });
       return sum;
-    }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+    }, initial);
   }
 
   function perPortion(recipe) {
     const totals = calculateTotals(recipe);
     const portions = Number(recipe.portions) || 1;
-    return {
-      kcal: totals.kcal / portions,
-      protein: totals.protein / portions,
-      carbs: totals.carbs / portions,
-      fat: totals.fat / portions
-    };
+    const imported = recipe.nutrition?.values || {};
+    return Object.fromEntries(nutrientColumns.map(([field]) => [
+      field,
+      Number.isFinite(imported[field]) ? imported[field] : totals[field] / portions
+    ]));
+  }
+
+  function totalNutrition(recipe) {
+    const portions = Number(recipe.portions) || 1;
+    const portion = perPortion(recipe);
+    return Object.fromEntries(nutrientColumns.map(([field]) => [field, portion[field] * portions]));
   }
 
   function trafficClass(value, type) {
@@ -3554,6 +3623,7 @@
           <span title="Kalorien pro Portion"><svg class="nav-icon" aria-hidden="true"><use href="#fact-energy"/></svg><span>${kcal} kcal / Portion</span></span>
         </div>
         ${layout === "tiles" ? `<div class="muted">${Number(recipe.portions) || 1} Port. · ${recipe.ingredients.length} ${recipe.ingredients.length === 1 ? "Zutat" : "Zutaten"}</div>` : ""}
+        ${recipe.creatorName ? `<span class="recipe-watermark" title="Erstellt von ${escapeAttr(recipe.creatorName)}">© ${escapeHtml(recipe.creatorName)}</span>` : ""}
       </article>`;
     }).join("");
     els.recipeList.innerHTML = layout === "table"
@@ -3587,13 +3657,23 @@
     const weightsKnown = ingredients.length && ingredients.every(item => ["g", "kg"].includes(String(item.unit).trim().toLowerCase()) && Number(item.amount) > 0);
     const weight = weightsKnown ? ingredients.reduce((sum, item) => sum + Number(item.amount) * (String(item.unit).trim().toLowerCase() === "kg" ? 1000 : 1), 0) : 0;
     const values = ingredients.map(calculateIngredientNutrients);
+    const totalValues = totalNutrition(recipe);
+    const portionValues = perPortion(recipe);
     const nutrients = nutrientColumns.map(([key, label, unit]) => {
-      const known = values.length && values.every(value => Number.isFinite(value[key]));
-      const sum = known ? values.reduce((total, value) => total + value[key], 0) : null;
-      return { key, label, unit, sum, portion: known ? sum / portions : null };
+      const calculatedKnown = values.length && values.every(value => Number.isFinite(value[key]));
+      const calculatedSum = calculatedKnown ? values.reduce((total, value) => total + value[key], 0) : null;
+      const imported = Number.isFinite(recipe.nutrition?.values?.[key]);
+      return {
+        key,
+        label,
+        unit,
+        sum: imported || calculatedKnown ? totalValues[key] : null,
+        portion: imported || calculatedKnown ? portionValues[key] : null,
+        calculatedSum
+      };
     });
-    const rows = nutrients.map(({ label, unit, sum, portion }) =>
-      `<tr><th scope="row">${label} (${unit})</th><td data-label="Gesamt">${nutrientText(sum)}</td><td data-label="Pro Portion">${nutrientText(portion)}</td><td data-label="Pro 100 g">${nutrientText(sum !== null && weight ? sum * 100 / weight : null)}</td></tr>`
+    const rows = nutrients.map(({ label, unit, sum, portion, calculatedSum }) =>
+      `<tr><th scope="row">${label} (${unit})</th><td data-label="Gesamt">${nutrientText(sum)}</td><td data-label="Pro Portion">${nutrientText(portion)}</td><td data-label="Pro 100 g">${nutrientText(calculatedSum !== null && weight ? calculatedSum * 100 / weight : null)}</td></tr>`
     ).join("");
     const portionFacts = nutrients.filter(({ key }) => coreNutrientFields.includes(key)).map(({ key, label, unit, portion }) => {
       const value = portion === null ? '<span aria-hidden="true">–</span><span class="sr-only">Angaben unvollständig</span>' : nutrientText(portion) + " " + unit;
@@ -3603,6 +3683,7 @@
     els.editor.innerHTML = `<article class="recipe-sheet">
       <div class="recipe-heading ${recipe.imageUrl ? "has-photo" : ""}" data-photo-view="${escapeAttr(recipe.imageUrl ? state.recipeImageView : "banner")}">
         ${recipe.imageUrl ? `<img class="recipe-hero-image" src="${escapeAttr(recipe.imageUrl)}" alt="Foto von ${escapeAttr(recipe.name)}">` : ""}
+        ${recipe.creatorName ? `<span class="recipe-watermark" title="Erstellt von ${escapeAttr(recipe.creatorName)}">© ${escapeHtml(recipe.creatorName)}</span>` : ""}
         <div class="recipe-heading-content">
         <p>${escapeHtml([getFolderName(recipe.folderId), recipe.category].filter(Boolean).join(" / "))}</p>
         <h1>${escapeHtml(recipe.name)}</h1>
@@ -3617,8 +3698,8 @@
         <span class="portion-facts">${portionFacts}</span>
         <span class="analysis-toggle">Nährwertanalyse <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
       </summary><div class="table-wrapper"><table>
-        <thead><tr><th>Nährwert</th><th>Gesamt</th><th>Pro Portion</th><th>Pro 100 g¹</th></tr></thead><tbody>${rows}</tbody></table></div>
-        <small>Bei Löffel-, Tassen- und Stückangaben verwendet das Kochbuch Näherungswerte. – = unvollständige Angaben. ¹ Bezogen auf das Zutatengewicht vor dem Garen. Die Spalte setzt Mengen in g oder kg voraus.</small>
+        <thead><tr><th>Nährwert</th><th>Gesamt</th><th>Pro Portion</th><th>Pro 100 g/ml¹</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <small>${recipe.nutrition ? `Quelle: ${escapeHtml(recipe.nutrition.source === "json-ld" ? "JSON-LD der Rezeptseite" : recipe.nutrition.source)} · Bezugsgröße: ${escapeHtml(recipe.nutrition.basis || "unbekannt")}. ` : ""}TL/EL/Tasse werden bei Volumenwerten direkt und bei festen Zutaten näherungsweise umgerechnet; Stück- und unklare Einheiten bleiben ohne Einzelgewicht unvollständig. – = unbekannt. ¹ Aus bekannten Zutatenmengen vor dem Garen berechnet.</small>
       </details>
       ${recipe.tags ? `<p class="sheet-tags">${escapeHtml(recipe.tags)}</p>` : ""}
       <div class="recipe-content"><section><h2>Zutaten</h2>
@@ -3879,7 +3960,7 @@
     if (!product || !hasCoreValues(product) || !recipe || !ingredient || !ensureEditAccess()) return;
     const userNutrients = loadUserNutrients();
     const key = (product.brand ? `${product.name} (${product.brand})` : product.name).slice(0, 120);
-    userNutrients[key] = { kcal: product.kcal, protein: product.protein, carbs: product.carbs, fat: product.fat, fiber: product.fiber ?? null, sugar: product.sugar ?? null, salt: product.salt ?? null, saturatedFat: product.saturatedFat ?? null };
+    userNutrients[key] = { kcal: product.kcal, protein: product.protein, carbs: product.carbs, fat: product.fat, fiber: product.fiber ?? null, sugar: product.sugar ?? null, salt: product.salt ?? null, saturatedFat: product.saturatedFat ?? null, unit: "g" };
     saveUserNutrients(userNutrients);
     refreshLibrary();
     delete ingredient.manualNutrients;
@@ -3905,8 +3986,9 @@
     const displayedNutrients = baseNutrients && !ingredient.manualNutrients
       ? baseNutrients
       : ingredient;
+    const nutrientUnit = nutrientBaseUnit(displayedNutrients, ingredient);
     const libraryNote = nutrientLibrary[autoKey]
-      ? `✅ ${escapeHtml(autoKey)}`
+      ? `✅ ${escapeHtml(autoKey)} · pro 100 ${nutrientUnit}`
       : (normalizeText(ingredient.name) ? "⚠️ manuell" : "⏳ Zutat");
 
     return `
@@ -3919,13 +4001,13 @@
         <td><input data-ingredient="${index}" data-field="unit" value="${escapeAttr(ingredient.unit)}" placeholder="z.B. g, ml, stk" list="unitSuggestions" autocomplete="off" /></td>
         <td>
           <div class="nutrition-inputs">
-            <label><span>kcal</span><input data-ingredient="${index}" data-field="kcal" aria-label="Kalorien pro 100 g" type="number" min="0" step="1" value="${escapeAttr(displayedNutrients.kcal)}" /></label>
-            <label><span>Eiweiß (g)</span><input data-ingredient="${index}" data-field="protein" aria-label="Eiweiß pro 100 g" type="number" min="0" step="0.1" value="${escapeAttr(displayedNutrients.protein)}" /></label>
-            <label><span title="Kohlenhydrate (g)">KH (g)</span><input data-ingredient="${index}" data-field="carbs" aria-label="Kohlenhydrate pro 100 g" type="number" min="0" step="0.1" value="${escapeAttr(displayedNutrients.carbs)}" /></label>
-            <label><span>Fett (g)</span><input data-ingredient="${index}" data-field="fat" aria-label="Fett pro 100 g" type="number" min="0" step="0.1" value="${escapeAttr(displayedNutrients.fat)}" /></label>
+            <label><span>kcal</span><input data-ingredient="${index}" data-field="kcal" aria-label="Kalorien pro 100 ${nutrientUnit}" type="number" min="0" step="1" value="${escapeAttr(displayedNutrients.kcal)}" /></label>
+            <label><span>Eiweiß (g)</span><input data-ingredient="${index}" data-field="protein" aria-label="Eiweiß pro 100 ${nutrientUnit}" type="number" min="0" step="0.1" value="${escapeAttr(displayedNutrients.protein)}" /></label>
+            <label><span title="Kohlenhydrate (g)">KH (g)</span><input data-ingredient="${index}" data-field="carbs" aria-label="Kohlenhydrate pro 100 ${nutrientUnit}" type="number" min="0" step="0.1" value="${escapeAttr(displayedNutrients.carbs)}" /></label>
+            <label><span>Fett (g)</span><input data-ingredient="${index}" data-field="fat" aria-label="Fett pro 100 ${nutrientUnit}" type="number" min="0" step="0.1" value="${escapeAttr(displayedNutrients.fat)}" /></label>
           </div>
         </td>
-        <td><strong>${nutrients.weightUnknown ? "Gewicht?" : formatNumber(nutrients.kcal)}</strong></td>
+        <td><strong>${nutrients.weightUnknown ? "Gewicht?" : `${nutrients.approximate ? "≈ " : ""}${formatNumber(nutrients.kcal)}`}</strong></td>
         <td class="no-print">
           <button class="small ghost" data-online-nutrient="${index}" title="Online-Nährwerte suchen">🌐</button>
           <button class="small danger" data-remove-ingredient="${index}">✕</button>
@@ -4116,6 +4198,7 @@
           const found = getNutrientValues(ingredient.name);
           if (found) {
             ingredient.nutrientKey = found.key;
+            ingredient.nutrientUnit = found.unit || "g";
             ingredient.kcal = found.kcal;
             ingredient.protein = found.protein;
             ingredient.carbs = found.carbs;
@@ -4134,7 +4217,7 @@
               if (fatInput) fatInput.value = found.fat;
               if (keyInput) keyInput.value = found.key;
               const note = row.querySelector('.muted');
-              if (note) note.textContent = `✅ ${found.key}`;
+              if (note) note.textContent = `✅ ${found.key} · pro 100 ${found.unit || "g"}`;
             }
           } else {
             const hadMatch = !!ingredient.nutrientKey;
@@ -4151,7 +4234,7 @@
               const keyInput = row.querySelector('[data-field="nutrientKey"]');
               if (keyInput) keyInput.value = '';
               const note = row.querySelector('.muted');
-              if (note && ingredient.name) note.textContent = '⚠️ manuell';
+              if (note && ingredient.name) note.textContent = '⚠️ manuell · Basis pro 100 g';
             }
           }
         }
@@ -4233,7 +4316,7 @@
   }
 
   function createIngredient() {
-    return { name: "", amount: 100, unit: "g", nutrientKey: "", kcal: 0, protein: 0, carbs: 0, fat: 0 };
+    return { name: "", amount: 100, unit: "g", nutrientKey: "", nutrientUnit: "g", kcal: 0, protein: 0, carbs: 0, fat: 0 };
   }
 
   function updateIngredientSummary(recipe, changedIndex) {
@@ -4248,7 +4331,7 @@
     const note = row.querySelector(".muted");
     if (note) note.textContent = libraryNote;
     const cells = row.querySelectorAll("td");
-    if (cells[4]) cells[4].innerHTML = `<strong>${nutrients.weightUnknown ? "Gewicht?" : formatNumber(nutrients.kcal)}</strong>`;
+    if (cells[4]) cells[4].innerHTML = `<strong>${nutrients.weightUnknown ? "Gewicht?" : `${nutrients.approximate ? "≈ " : ""}${formatNumber(nutrients.kcal)}`}</strong>`;
     updateSummary(recipe);
   }
 
@@ -4383,6 +4466,7 @@
             protein: Number(item?.protein) || 0,
             carbs: Number(item?.carbs) || 0,
             fat: Number(item?.fat) || 0,
+            unit: item?.unit === "ml" ? "ml" : "g",
             ...extraValues(item)
           });
         });
@@ -4403,6 +4487,7 @@
           protein: Number(val?.protein) || 0,
           carbs: Number(val?.carbs) || 0,
           fat: Number(val?.fat) || 0,
+          unit: val?.unit === "ml" ? "ml" : "g",
           ...extraValues(val)
         });
       });
@@ -4423,11 +4508,11 @@
       <p class="muted" style="margin:4px 0 10px">Alle Angaben je 100 g bzw. 100 ml. Fehlende Werte werden als „–“ angezeigt, nicht als Null interpretiert.</p>
       <div class="nutrient-table-wrap">
       <table class="nutrient-base-table">
-        <thead><tr><th>Zutat</th><th>Kategorie</th><th>kcal</th><th>Eiweiß</th><th>Kohlenh.</th><th>Fett</th><th>ges. Fett</th><th>Zucker</th><th>Ballastst.</th><th>Salz</th></tr></thead>
+        <thead><tr><th>Zutat</th><th>Basis</th><th>Kategorie</th><th>kcal</th><th>Eiweiß</th><th>Kohlenh.</th><th>Fett</th><th>ges. Fett</th><th>Zucker</th><th>Ballastst.</th><th>Salz</th></tr></thead>
         <tbody>
           ${baseRows.map(row => `<tr>
             <td><strong>${escapeHtml(row.name)}</strong></td>
-            <td>${escapeHtml(row.category)}</td><td>${row.kcal}</td><td>${row.protein}</td><td>${row.carbs}</td><td>${row.fat}</td>
+            <td>100 ${row.unit}</td><td>${escapeHtml(row.category)}</td><td>${row.kcal}</td><td>${row.protein}</td><td>${row.carbs}</td><td>${row.fat}</td>
             <td>${nutrientText(row.saturatedFat)}</td><td>${nutrientText(row.sugar)}</td><td>${nutrientText(row.fiber)}</td><td>${nutrientText(row.salt)}</td>
           </tr>`).join("")}
         </tbody>
@@ -4437,10 +4522,10 @@
       ${userEntries.length === 0
         ? `<p class="muted">Bisher keine eigenen Zutaten hinzugefügt.</p>`
         : `<div class="nutrient-table-wrap"><table>
-            <thead><tr><th>Name</th><th>kcal</th><th>Eiweiß</th><th>Kohlenh.</th><th>Fett</th><th>ges. Fett</th><th>Zucker</th><th>Ballastst.</th><th>Salz</th><th>Aktion</th></tr></thead>
+            <thead><tr><th>Name</th><th>Basis</th><th>kcal</th><th>Eiweiß</th><th>Kohlenh.</th><th>Fett</th><th>ges. Fett</th><th>Zucker</th><th>Ballastst.</th><th>Salz</th><th>Aktion</th></tr></thead>
             <tbody>
               ${userEntries.map(([key, val]) => `<tr>
-                <td><strong>${escapeHtml(key)}</strong></td><td>${Number(val?.kcal) || 0}</td><td>${Number(val?.protein) || 0}</td><td>${Number(val?.carbs) || 0}</td><td>${Number(val?.fat) || 0}</td><td>${nutrientText(val?.saturatedFat)}</td><td>${nutrientText(val?.sugar)}</td><td>${nutrientText(val?.fiber)}</td><td>${nutrientText(val?.salt)}</td>
+                <td><strong>${escapeHtml(key)}</strong></td><td>100 ${val?.unit === "ml" ? "ml" : "g"}</td><td>${Number(val?.kcal) || 0}</td><td>${Number(val?.protein) || 0}</td><td>${Number(val?.carbs) || 0}</td><td>${Number(val?.fat) || 0}</td><td>${nutrientText(val?.saturatedFat)}</td><td>${nutrientText(val?.sugar)}</td><td>${nutrientText(val?.fiber)}</td><td>${nutrientText(val?.salt)}</td>
                 <td><button class="small danger" data-remove-user-nutrient="${escapeAttr(key)}">Löschen</button></td>
               </tr>`).join("")}
             </tbody>
@@ -4488,6 +4573,7 @@
     const sugar = els.newNutrientSugar.value === "" ? null : Number(els.newNutrientSugar.value);
     const saturatedFat = els.newNutrientSaturatedFat.value === "" ? null : Number(els.newNutrientSaturatedFat.value);
     const salt = els.newNutrientSalt.value === "" ? null : Number(els.newNutrientSalt.value);
+    const unit = els.newNutrientUnit.value === "ml" ? "ml" : "g";
     const alias = normalizeText(els.newNutrientAlias.value);
 
     const user = loadUserNutrients();
@@ -4495,7 +4581,7 @@
       els.nutrientFeedback.textContent = `⚠️ "${name}" existiert bereits. Bitte anderen Namen wählen.`;
       return;
     }
-    const nutrientValues = { kcal, protein, carbs, fat, fiber, sugar, saturatedFat, salt };
+    const nutrientValues = { kcal, protein, carbs, fat, fiber, sugar, saturatedFat, salt, unit };
     user[name] = nutrientValues;
     if (alias && alias !== name) {
       user[alias] = { ...nutrientValues };
@@ -4599,13 +4685,14 @@
           showToast("Ausgewählte Basis-Zutat nicht gefunden.", "error");
           return;
         }
-        val = { kcal: base.kcal, protein: base.protein, carbs: base.carbs, fat: base.fat, fiber: base.fiber, sugar: base.sugar, saturatedFat: base.saturatedFat, salt: base.salt };
+        val = { kcal: base.kcal, protein: base.protein, carbs: base.carbs, fat: base.fat, fiber: base.fiber, sugar: base.sugar, saturatedFat: base.saturatedFat, salt: base.salt, unit: base.unit };
       }
       els.nutrientEntryTitle.textContent = selectedSource === "base"
         ? "✏️ Basis-Zutat überschreiben"
         : "✏️ Eigene Zutat bearbeiten";
       els.entryNutrientName.value = selectedName;
       els.entryNutrientAlias.value = "";
+      els.entryNutrientUnit.value = val?.unit === "ml" ? "ml" : "g";
       els.entryNutrientKcal.value = Number(val?.kcal) || 0;
       els.entryNutrientProtein.value = Number(val?.protein) || 0;
       els.entryNutrientCarbs.value = Number(val?.carbs) || 0;
@@ -4673,6 +4760,7 @@
     const sugar = els.entryNutrientSugar.value === "" ? null : Number(els.entryNutrientSugar.value);
     const saturatedFat = els.entryNutrientSaturatedFat.value === "" ? null : Number(els.entryNutrientSaturatedFat.value);
     const salt = els.entryNutrientSalt.value === "" ? null : Number(els.entryNutrientSalt.value);
+    const unit = els.entryNutrientUnit.value === "ml" ? "ml" : "g";
 
     if (!name) {
       els.nutrientEntryFeedback.textContent = "⚠️ Bitte einen Namen eingeben.";
@@ -4692,7 +4780,7 @@
       delete next[nutrientEntryOriginalName];
     }
 
-    const nutrientValues = { kcal, protein, carbs, fat, fiber, sugar, saturatedFat, salt };
+    const nutrientValues = { kcal, protein, carbs, fat, fiber, sugar, saturatedFat, salt, unit };
     next[name] = nutrientValues;
     if (alias && alias !== name) {
       next[alias] = { ...nutrientValues };
@@ -4928,7 +5016,8 @@
       cookingTime: "Kochzeit",
       tags: "Tags",
       ingredients: "Zutaten",
-      steps: "Zubereitungsschritte"
+      steps: "Zubereitungsschritte",
+      nutrition: "Nährwerte"
     };
     const missing = Object.entries(fieldLabels)
       .filter(([field]) => sourceFields[field] === false)
@@ -5253,6 +5342,9 @@
     els.urlPreviewPrepTime.value = recipe.prepTime || "";
     els.urlPreviewCookingTime.value = recipe.cookingTime || "";
     els.urlPreviewTags.value = recipe.tags || "";
+    els.urlPreviewNutrition.textContent = recipe.nutrition?.values
+      ? `✅ JSON-LD-Nährwerte übernommen (${Object.keys(recipe.nutrition.values).length} Werte, pro Portion).`
+      : "⚠️ Keine verwertbaren JSON-LD-Nährwerte gefunden; die Zutatenberechnung bleibt aktiv.";
     els.urlPreviewIngredients.value = (recipe.ingredients || []).map((ingredient) => {
       const parts = [ingredient.amount || "", ingredient.unit || "", ingredient.name || ""].filter(Boolean);
       return parts.join(" ");
@@ -5312,6 +5404,7 @@
       tags: els.urlPreviewTags.value.trim(),
       sourceUrl: urlImportRecipe?.sourceUrl || "",
       sourceImportedAt: urlImportRecipe?.sourceImportedAt || "",
+      nutrition: urlImportRecipe?.nutrition || null,
       favorite: false,
       folderId: els.urlPreviewFolder.value || null,
       ingredients,

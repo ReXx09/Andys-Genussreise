@@ -62,4 +62,35 @@ describe('Rezeptimport-Katalog', () => {
     })}</script>`;
     assert.deepEqual(parseRecipePage(html).steps, ['Schneiden', 'Backen']);
   });
+
+  it('importiert JSON-LD-Nährwerte mit Einheiten und wandelt Natrium in Salz um', () => {
+    const html = `<script type="application/ld+json">${JSON.stringify({
+      '@type': 'Recipe',
+      name: 'Nährwerttest',
+      nutrition: {
+        '@type': 'NutritionInformation',
+        calories: '2.092 kJ',
+        proteinContent: '32,5 g',
+        carbohydrateContent: '45 g',
+        fatContent: '18 g',
+        fiberContent: '6 g',
+        sodiumContent: '850 mg'
+      }
+    })}</script>`;
+    const nutrition = parseRecipePage(html).nutrition;
+    assert.equal(nutrition.source, 'json-ld');
+    assert.equal(nutrition.basis, 'per-serving');
+    assert.equal(nutrition.values.kcal, 2092 / 4.184);
+    assert.equal(nutrition.values.protein, 32.5);
+    assert.equal(nutrition.values.salt, 2.125);
+  });
+
+  it('markiert JSON-LD-Rezepte ohne Nährwerte als unvollständig', () => {
+    const html = `<script type="application/ld+json">${JSON.stringify({
+      '@type': 'Recipe', name: 'Ohne Nährwerte'
+    })}</script>`;
+    const recipe = parseRecipePage(html);
+    assert.equal(recipe.nutrition, null);
+    assert.equal(recipe.sourceFields.nutrition, false);
+  });
 });
