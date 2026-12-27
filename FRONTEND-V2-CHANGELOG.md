@@ -13,6 +13,7 @@
 - Paket 1 der persönlichen Profileinstellungen ergänzt: Standardansicht, Sortierung, Filter, Startansicht, Theme, Nährwertbasis und Kochmodus-Schriftgröße werden pro Profil gespeichert.
 - Der Rezeptheader übernimmt jetzt auch ältere direkte Nährwertformate. Importierte Werte werden in den Kennzahlen angezeigt; die gewählte Nährwertbasis steuert die Headerdarstellung.
 - Die Admin-Profilverwaltung ist auf breiten Bildschirmen jetzt größer und in getrennte Bereiche für Profile und Rezeptersteller-Zuordnung gegliedert. Auf kleinen Fenstern bleibt sie einspaltig und scrollbar.
+- Im Login-Dialog kann die Anmeldung jetzt optional für dieses Gerät gespeichert werden. Gemerkte Sitzungen werden serverseitig als SHA-256-Token-Hash in SQLite verwaltet und überstehen Container-Neustarts.
 
 ---
 

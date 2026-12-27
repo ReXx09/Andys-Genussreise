@@ -1654,6 +1654,10 @@
             <button type="button" class="password-toggle" data-password-toggle="loginPassword" aria-label="Passwort anzeigen"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></button>
           </span>
         </label>
+        <label class="checkbox-label">
+          <input type="checkbox" id="rememberLogin" />
+          <span>Auf diesem Gerät angemeldet bleiben</span>
+        </label>
         <p id="loginFeedback" class="muted"></p>
         <button type="submit">Anmelden</button>
       </form>
@@ -2095,6 +2099,8 @@
   const STORAGE_KEY = "digitales-kochbuch-v1";
   const LEGACY_PENDING_KEY = "digitales-kochbuch-pending-recipe-sync";
   const AUTH_TOKEN_KEY = "digitales-kochbuch-auth-token";
+  const AUTH_SESSION_TOKEN_KEY = "digitales-kochbuch-session-auth-token";
+  const AUTH_REMEMBER_KEY = "digitales-kochbuch-remember-login";
   const API_BASE = "/api";
 
   let backendMode = false;
@@ -2202,6 +2208,7 @@
     loginForm: document.getElementById("loginForm"),
     loginPassword: document.getElementById("loginPassword"),
     loginProfile: document.getElementById("loginProfile"),
+    rememberLogin: document.getElementById("rememberLogin"),
     loginFeedback: document.getElementById("loginFeedback"),
     profileSettingsModal: document.getElementById("profileSettingsModal"),
     closeProfileSettings: document.getElementById("closeProfileSettings"),
@@ -2416,14 +2423,23 @@
   function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
 
   function getAuthToken() {
-    return localStorage.getItem(AUTH_TOKEN_KEY) || "";
+    return localStorage.getItem(AUTH_TOKEN_KEY)
+      || sessionStorage.getItem(AUTH_SESSION_TOKEN_KEY)
+      || "";
   }
 
-  function setAuthToken(token) {
+  function setAuthToken(token, remember = localStorage.getItem(AUTH_REMEMBER_KEY) !== "false") {
     if (token) {
-      localStorage.setItem(AUTH_TOKEN_KEY, token);
+      if (remember) {
+        localStorage.setItem(AUTH_TOKEN_KEY, token);
+        sessionStorage.removeItem(AUTH_SESSION_TOKEN_KEY);
+      } else {
+        sessionStorage.setItem(AUTH_SESSION_TOKEN_KEY, token);
+        localStorage.removeItem(AUTH_TOKEN_KEY);
+      }
     } else {
       localStorage.removeItem(AUTH_TOKEN_KEY);
+      sessionStorage.removeItem(AUTH_SESSION_TOKEN_KEY);
     }
   }
 
@@ -2494,6 +2510,9 @@
     }
     els.loginFeedback.textContent = "";
     els.loginPassword.value = "";
+    if (els.rememberLogin) {
+      els.rememberLogin.checked = localStorage.getItem(AUTH_REMEMBER_KEY) !== "false";
+    }
     try {
       await refreshLoginProfiles();
     } catch (error) {
@@ -5913,10 +5932,12 @@
     els.loginFeedback.textContent = "Anmeldung läuft...";
     try {
       await favoriteSyncQueue;
+      const rememberMe = els.rememberLogin?.checked === true;
+      localStorage.setItem(AUTH_REMEMBER_KEY, String(rememberMe));
       const payload = await apiRequest('/auth/login', {
         method: 'POST',
         skipAuth: true,
-        body: JSON.stringify({ profileId: els.loginProfile.value, password })
+        body: JSON.stringify({ profileId: els.loginProfile.value, password, rememberMe })
       });
       if (hasAuthToken()) {
         try {
@@ -5925,7 +5946,7 @@
           // An already expired session has nothing left to revoke.
         }
       }
-      setAuthToken(payload?.token || '');
+      setAuthToken(payload?.token || '', rememberMe);
       await refreshAuthStatus();
       closeLoginModal();
       await loadRecipes({ keepSelection: true });

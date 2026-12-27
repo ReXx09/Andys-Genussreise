@@ -9,6 +9,13 @@ Profilpasswort nicht. Admins legen weitere Familienprofile in der App an und
 können dort Passwörter neu setzen. Passwörter müssen mindestens acht Zeichen
 lang sein.
 
+Im Login-Dialog kann **Auf diesem Gerät angemeldet bleiben** aktiviert werden.
+Normale Sitzungen laufen nach `AUTH_SESSION_TTL_HOURS` (standardmäßig 24 Stunden)
+ab. Gemerkte Sitzungen werden als Hash in der SQLite-Datenbank gespeichert und
+bleiben standardmäßig 30 Tage gültig, auch wenn der Container neu gestartet
+wird. Die Dauer kann mit `AUTH_REMEMBER_TTL_DAYS` angepasst werden. Beim
+Abmelden wird die jeweilige Sitzung serverseitig gelöscht.
+
 Bereits vorhandene gemeinsame Favoriten werden beim Datenbank-Upgrade dem
 ersten Adminprofil zugeordnet. Neue Mitglieder erhalten eigene Favoritenlisten.
 Rezeptfotos werden verkleinert und ebenfalls in SQLite gespeichert. Sie sind

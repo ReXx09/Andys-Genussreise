@@ -147,6 +147,12 @@ db.exec(`
     password_hash TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
+  CREATE TABLE IF NOT EXISTS auth_sessions (
+    token_hash TEXT PRIMARY KEY,
+    profile_id TEXT NOT NULL REFERENCES family_profiles(id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
   CREATE TABLE IF NOT EXISTS recipe_favorites (
     profile_id TEXT NOT NULL REFERENCES family_profiles(id) ON DELETE CASCADE,
     recipe_id TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
@@ -176,7 +182,7 @@ const LOGIN_MAX_FAILURES = 10;
 
 const bootstrapAdminPassword = String(process.env.KOCHBUCH_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || '');
 const authSessionTtlHours = Math.max(1, Number(process.env.AUTH_SESSION_TTL_HOURS) || 24);
-const authSessions = new Map();
+const authRememberTtlDays = Math.max(1, Number(process.env.AUTH_REMEMBER_TTL_DAYS) || 30);
 const profileById = db.prepare('SELECT id, username, role FROM family_profiles WHERE id = ?');
 
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
@@ -231,13 +237,12 @@ function timingSafeTextEquals(a, b) {
   return crypto.timingSafeEqual(left, right);
 }
 
+function hashSessionToken(token) {
+  return crypto.createHash('sha256').update(String(token), 'utf8').digest('hex');
+}
+
 function cleanupExpiredSessions() {
-  const now = Date.now();
-  for (const [token, session] of authSessions.entries()) {
-    if (session.expiresAt <= now) {
-      authSessions.delete(token);
-    }
-  }
+  db.prepare('DELETE FROM auth_sessions WHERE expires_at <= ?').run(Date.now());
 }
 
 function parseBearerToken(req) {
@@ -251,12 +256,13 @@ function parseBearerToken(req) {
 function isTokenValid(token) {
   cleanupExpiredSessions();
   if (!token) return false;
-  const session = authSessions.get(token);
-  if (!session || session.expiresAt <= Date.now() || !profileById.get(session.profileId)) {
-    authSessions.delete(token);
+  const session = db.prepare('SELECT profile_id, expires_at FROM auth_sessions WHERE token_hash = ?')
+    .get(hashSessionToken(token));
+  if (!session || session.expires_at <= Date.now() || !profileById.get(session.profile_id)) {
+    db.prepare('DELETE FROM auth_sessions WHERE token_hash = ?').run(hashSessionToken(token));
     return null;
   }
-  return { ...publicProfile(profileById.get(session.profileId)), expiresAt: session.expiresAt };
+  return { ...publicProfile(profileById.get(session.profile_id)), expiresAt: session.expires_at };
 }
 
 function requireAuth(req, res, next) {
@@ -500,8 +506,15 @@ app.post('/api/auth/login', (req, res) => {
 
   loginFailures.delete(req.ip);
   const token = crypto.randomBytes(32).toString('hex');
-  const expiresAt = Date.now() + authSessionTtlHours * 60 * 60 * 1000;
-  authSessions.set(token, { profileId: profile.id, expiresAt });
+  const rememberMe = req.body?.rememberMe === true;
+  const sessionLifetimeMs = rememberMe
+    ? authRememberTtlDays * 24 * 60 * 60 * 1000
+    : authSessionTtlHours * 60 * 60 * 1000;
+  const expiresAt = Date.now() + sessionLifetimeMs;
+  db.prepare(`
+    INSERT INTO auth_sessions (token_hash, profile_id, expires_at)
+    VALUES (?, ?, ?)
+  `).run(hashSessionToken(token), profile.id, expiresAt);
 
   res.json({
     token,
@@ -546,9 +559,8 @@ app.put('/api/auth/profiles/:id/password', requireAuth, requireAdmin, (req, res)
   const credentials = hashPassword(password);
   db.prepare('UPDATE family_profiles SET password_salt = ?, password_hash = ? WHERE id = ?')
     .run(credentials.salt, credentials.hash, profile.id);
-  for (const [token, session] of authSessions.entries()) {
-    if (token !== req.sessionToken && session.profileId === profile.id) authSessions.delete(token);
-  }
+  db.prepare('DELETE FROM auth_sessions WHERE profile_id = ? AND token_hash <> ?')
+    .run(profile.id, hashSessionToken(req.sessionToken));
   res.json({ ok: true });
 });
 
@@ -562,14 +574,11 @@ app.delete('/api/auth/profiles/:id', requireAuth, requireAdmin, (req, res) => {
     return res.status(400).json({ error: 'Ein Adminprofil kann nur nach Anlegen eines anderen Admins gelöscht werden.' });
   }
   db.prepare('DELETE FROM family_profiles WHERE id = ?').run(target.id);
-  for (const [token, session] of authSessions.entries()) {
-    if (session.profileId === target.id) authSessions.delete(token);
-  }
   res.json({ ok: true });
 });
 
 app.post('/api/auth/logout', requireAuth, (req, res) => {
-  authSessions.delete(req.sessionToken);
+  db.prepare('DELETE FROM auth_sessions WHERE token_hash = ?').run(hashSessionToken(req.sessionToken));
   res.json({ ok: true });
 });
 

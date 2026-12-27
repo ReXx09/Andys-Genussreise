@@ -20,6 +20,7 @@ services:
       - DB_PATH=/data/database.sqlite
       - KOCHBUCH_ADMIN_PASSWORD=${KOCHBUCH_ADMIN_PASSWORD}
       - AUTH_SESSION_TTL_HOURS=${AUTH_SESSION_TTL_HOURS:-24}
+      - AUTH_REMEMBER_TTL_DAYS=${AUTH_REMEMBER_TTL_DAYS:-30}
     volumes:
       - ${DATA_DIR:-/mnt/user/appdata/andys-kochbuch}:/data
     working_dir: /app/server
