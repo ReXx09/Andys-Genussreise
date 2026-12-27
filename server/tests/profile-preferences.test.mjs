@@ -38,7 +38,16 @@ it('speichert Fotoansichten getrennt pro Familienprofil', async t => {
 
   const adminToken = await login();
   const adminDefault = await (await call(adminToken, 'GET', '/me/preferences')).json();
-  assert.equal(adminDefault.recipeImageView, 'banner');
+  assert.deepEqual(adminDefault, {
+    recipeImageView: 'banner',
+    recipeLayout: 'list',
+    recipeSort: 'name',
+    defaultFilter: 'all',
+    startView: 'recipes',
+    theme: 'system',
+    nutritionBasis: 'per-serving',
+    cookingFontSize: 'large'
+  });
   assert.equal((await call(adminToken, 'PUT', '/me/preferences', { recipeImageView: 'background' })).status, 200);
 
   const created = await call(adminToken, 'POST', '/auth/profiles', {
@@ -50,13 +59,26 @@ it('speichert Fotoansichten getrennt pro Familienprofil', async t => {
   const memberToken = await login(member.id);
   const memberDefault = await (await call(memberToken, 'GET', '/me/preferences')).json();
   assert.equal(memberDefault.recipeImageView, 'banner');
-  assert.equal((await call(memberToken, 'PUT', '/me/preferences', { recipeImageView: 'beside' })).status, 200);
+  const memberPreferences = {
+    recipeImageView: 'beside',
+    recipeLayout: 'tiles',
+    recipeSort: 'time',
+    defaultFilter: 'favorites',
+    startView: 'nutrients',
+    theme: 'dark',
+    nutritionBasis: 'per-100g',
+    cookingFontSize: 'small'
+  };
+  const savedMemberPreferences = await call(memberToken, 'PUT', '/me/preferences', memberPreferences);
+  assert.equal(savedMemberPreferences.status, 200);
+  assert.deepEqual(await savedMemberPreferences.json(), memberPreferences);
 
   const adminSaved = await (await call(adminToken, 'GET', '/me/preferences')).json();
   const memberSaved = await (await call(memberToken, 'GET', '/me/preferences')).json();
   assert.equal(adminSaved.recipeImageView, 'background');
-  assert.equal(memberSaved.recipeImageView, 'beside');
+  assert.deepEqual(memberSaved, memberPreferences);
   assert.equal((await call(memberToken, 'PUT', '/me/preferences', { recipeImageView: 'unknown' })).status, 400);
+  assert.equal((await call(memberToken, 'PUT', '/me/preferences', { theme: 'unknown' })).status, 400);
   assert.equal((await call(memberToken, 'POST', '/auth/profiles', { name: 'No Admin', password: 'test-fixture' })).status, 403);
 
   const recipe = { id: 'family-recipe', name: 'Familienrezept', ingredients: [], steps: [] };

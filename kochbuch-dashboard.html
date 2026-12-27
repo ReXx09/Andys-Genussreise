@@ -1672,7 +1672,50 @@
           <option value="background">Foto als transparenter Hintergrund</option>
           <option value="beside">Foto neben dem Titel</option>
         </select>
-        <p class="muted profile-setting-help">Die Wahl gilt f&uuml;r Rezeptdetails sowie Kachel- und Listenansicht. Die Tabelle zeigt Fotos kompakt.</p>
+        <label for="profileRecipeLayout">Standardansicht der Rezeptsammlung</label>
+        <select id="profileRecipeLayout" name="recipeLayout">
+          <option value="list">Listen-Kacheln</option>
+          <option value="tiles">Große Kacheln</option>
+          <option value="table">Tabelle</option>
+        </select>
+        <label for="profileRecipeSort">Standardsortierung</label>
+        <select id="profileRecipeSort" name="recipeSort">
+          <option value="name">Name A–Z</option>
+          <option value="time">Kürzeste Dauer</option>
+          <option value="kcal">Wenigste kcal pro Portion</option>
+        </select>
+        <label for="profileDefaultFilter">Standardfilter</label>
+        <select id="profileDefaultFilter" name="defaultFilter">
+          <option value="all">Alle Rezepte</option>
+          <option value="favorites">Favoriten</option>
+          <option value="leicht">Leicht</option>
+          <option value="mittel">Mittel</option>
+          <option value="schwer">Schwer</option>
+        </select>
+        <label for="profileStartView">Startansicht</label>
+        <select id="profileStartView" name="startView">
+          <option value="recipes">Rezepte</option>
+          <option value="nutrients">Nährwerte</option>
+        </select>
+        <label for="profileTheme">Darstellung</label>
+        <select id="profileTheme" name="theme">
+          <option value="system">Systemeinstellung</option>
+          <option value="light">Hell</option>
+          <option value="dark">Dunkel</option>
+        </select>
+        <label for="profileNutritionBasis">Nährwertbasis im Rezeptheader</label>
+        <select id="profileNutritionBasis" name="nutritionBasis">
+          <option value="per-serving">Pro Portion</option>
+          <option value="per-100g">Pro 100 g</option>
+          <option value="per-100ml">Pro 100 ml</option>
+        </select>
+        <label for="profileCookingFontSize">Schriftgröße im Kochmodus</label>
+        <select id="profileCookingFontSize" name="cookingFontSize">
+          <option value="small">Klein</option>
+          <option value="normal">Normal</option>
+          <option value="large">Groß</option>
+        </select>
+        <p class="muted profile-setting-help">Die Einstellungen gelten nur f&uuml;r dein Profil und werden nach der Anmeldung auf weiteren Ger&auml;ten &uuml;bernommen.</p>
         <button type="submit">Einstellung speichern</button>
         <p id="profileSettingsFeedback" class="muted" role="status"></p>
       </form>
@@ -2074,6 +2117,11 @@
     favoriteIds: new Set(),
     currentUser: null,
     recipeImageView: "banner",
+    recipeLayout: "list",
+    startView: "recipes",
+    theme: "system",
+    nutritionBasis: "per-serving",
+    cookingFontSize: "large",
     cookStepIndex: 0,
     nutrientGroup: "alle",
     nutrientCategory: "alle",
@@ -2154,6 +2202,13 @@
     closeProfileSettings: document.getElementById("closeProfileSettings"),
     profileSettingsForm: document.getElementById("profileSettingsForm"),
     profileRecipeImageView: document.getElementById("profileRecipeImageView"),
+    profileRecipeLayout: document.getElementById("profileRecipeLayout"),
+    profileRecipeSort: document.getElementById("profileRecipeSort"),
+    profileDefaultFilter: document.getElementById("profileDefaultFilter"),
+    profileStartView: document.getElementById("profileStartView"),
+    profileTheme: document.getElementById("profileTheme"),
+    profileNutritionBasis: document.getElementById("profileNutritionBasis"),
+    profileCookingFontSize: document.getElementById("profileCookingFontSize"),
     profileSettingsFeedback: document.getElementById("profileSettingsFeedback"),
     profilesModal: document.getElementById("profilesModal"),
     closeProfilesModal: document.getElementById("closeProfilesModal"),
@@ -2228,14 +2283,49 @@
   const THEME_KEY = "andys-kochbuch-theme";
 
   function applyTheme(theme) {
-    const darkMode = theme === "dark";
+    const darkMode = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
     document.body.classList.toggle("dark-mode", darkMode);
     if (els.themeToggleBtn) {
       document.getElementById("themeActionLabel").textContent = darkMode ? "Hellmodus" : "Dunkelmodus";
     }
   }
 
-  applyTheme(localStorage.getItem(THEME_KEY) || "light");
+  const storedTheme = localStorage.getItem(THEME_KEY);
+  state.theme = ["system", "light", "dark"].includes(storedTheme) ? storedTheme : "system";
+  applyTheme(state.theme);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
+    if (state.theme === "system") applyTheme("system");
+  });
+
+  function applyProfilePreferences(preferences = {}) {
+    state.recipeImageView = ["background", "banner", "beside"].includes(preferences.recipeImageView)
+      ? preferences.recipeImageView : "banner";
+    state.recipeLayout = ["tiles", "list", "table"].includes(preferences.recipeLayout)
+      ? preferences.recipeLayout : "list";
+    state.recipeSort = ["name", "time", "kcal"].includes(preferences.recipeSort)
+      ? preferences.recipeSort : "name";
+    state.activeFilter = ["all", "favorites", "leicht", "mittel", "schwer"].includes(preferences.defaultFilter)
+      ? preferences.defaultFilter : "all";
+    if (state.activeFilter === "favorites" && !state.currentUser) state.activeFilter = "all";
+    state.startView = ["recipes", "nutrients"].includes(preferences.startView)
+      ? preferences.startView : "recipes";
+    state.theme = ["system", "light", "dark"].includes(preferences.theme)
+      ? preferences.theme : "system";
+    state.nutritionBasis = ["per-serving", "per-100g", "per-100ml"].includes(preferences.nutritionBasis)
+      ? preferences.nutritionBasis : "per-serving";
+    state.cookingFontSize = ["small", "normal", "large"].includes(preferences.cookingFontSize)
+      ? preferences.cookingFontSize : "large";
+    applyTheme(state.theme);
+    if (els.recipeSort) els.recipeSort.value = state.recipeSort;
+    if (els.quickFilter) {
+      els.quickFilter.value = state.activeFilter;
+      syncQuickFilterMenu();
+    }
+    document.body.dataset.cookingFontSize = state.cookingFontSize;
+    if (els.recipeList && els.recipeList.dataset.layout !== state.recipeLayout) {
+      applyRecipeLayout(state.recipeLayout);
+    }
+  }
 
   function configureBottomActionBar(options = {}) {
     if (!els.mobileActions) return;
@@ -2430,7 +2520,7 @@
   function handleUnauthorized(message = "Session abgelaufen. Bitte erneut einloggen.") {
     setAuthToken("");
     state.currentUser = null;
-    state.recipeImageView = "banner";
+    applyProfilePreferences({});
     state.favoriteIds.clear();
     if (state.activeFilter === "favorites") {
       state.activeFilter = "all";
@@ -2446,7 +2536,7 @@
     if (!backendMode) {
       authConfigured = false;
       state.currentUser = null;
-      state.recipeImageView = "banner";
+      applyProfilePreferences({});
       state.favoriteIds.clear();
       if (state.activeFilter === "favorites") {
         state.activeFilter = "all";
@@ -2466,12 +2556,12 @@
     } catch {
       authConfigured = false;
       state.currentUser = null;
-      state.recipeImageView = "banner";
+      applyProfilePreferences({});
       setAuthToken("");
     }
 
     if (state.currentUser) await loadProfilePreferences();
-    else state.recipeImageView = "banner";
+    else applyProfilePreferences({});
     updateAuthUi();
   }
 
@@ -2490,16 +2580,14 @@
 
   async function loadProfilePreferences() {
     if (!backendMode || !state.currentUser) {
-      state.recipeImageView = "banner";
+      applyProfilePreferences({});
       return;
     }
     try {
       const preferences = await apiRequest("/me/preferences");
-      state.recipeImageView = ["background", "banner", "beside"].includes(preferences?.recipeImageView)
-        ? preferences.recipeImageView
-        : "banner";
+      applyProfilePreferences(preferences);
     } catch (error) {
-      state.recipeImageView = "banner";
+      applyProfilePreferences({});
       console.warn("Profileinstellungen konnten nicht geladen werden:", error);
     }
   }
@@ -2515,7 +2603,7 @@
     }
     setAuthToken("");
     state.currentUser = null;
-    state.recipeImageView = "banner";
+    applyProfilePreferences({});
     state.favoriteIds.clear();
     if (state.activeFilter === "favorites") {
       state.activeFilter = "all";
@@ -2627,6 +2715,13 @@
     await loadProfilePreferences();
     if (!state.currentUser) return;
     els.profileRecipeImageView.value = state.recipeImageView;
+    els.profileRecipeLayout.value = state.recipeLayout;
+    els.profileRecipeSort.value = state.recipeSort;
+    els.profileDefaultFilter.value = state.activeFilter;
+    els.profileStartView.value = state.startView;
+    els.profileTheme.value = state.theme;
+    els.profileNutritionBasis.value = state.nutritionBasis;
+    els.profileCookingFontSize.value = state.cookingFontSize;
     els.profileSettingsModal.classList.add("open");
     firstFocusable(els.profileSettingsModal)?.focus();
   }
@@ -2638,22 +2733,46 @@
       await openLoginModal();
       return;
     }
-    const recipeImageView = els.profileRecipeImageView.value;
+    const preferences = {
+      recipeImageView: els.profileRecipeImageView.value,
+      recipeLayout: els.profileRecipeLayout.value,
+      recipeSort: els.profileRecipeSort.value,
+      defaultFilter: els.profileDefaultFilter.value,
+      startView: els.profileStartView.value,
+      theme: els.profileTheme.value,
+      nutritionBasis: els.profileNutritionBasis.value,
+      cookingFontSize: els.profileCookingFontSize.value
+    };
     els.profileSettingsFeedback.textContent = "Einstellung wird gespeichert ...";
     try {
       const saved = await apiRequest("/me/preferences", {
         method: "PUT",
-        body: JSON.stringify({ recipeImageView })
+        body: JSON.stringify(preferences)
       });
-      state.recipeImageView = saved.recipeImageView;
+      applyProfilePreferences(saved);
       els.profileSettingsModal.classList.remove("open");
-      if (state.view === "recipes") {
+      if (state.view !== state.startView) {
+        switchView(state.startView);
+      } else if (state.view === "recipes") {
         renderRecipeList();
         if (selectedRecipe() && state.editRecipeId !== selectedRecipe().id) renderEditor();
       }
-      showToast("Deine Fotoansicht wurde gespeichert.");
+      showToast("Deine persönlichen Einstellungen wurden gespeichert.");
     } catch (error) {
       els.profileSettingsFeedback.textContent = error.message || "Einstellung konnte nicht gespeichert werden.";
+    }
+  }
+
+  async function saveProfilePreferencePatch(patch) {
+    if (!state.currentUser || !backendMode) return;
+    try {
+      const saved = await apiRequest("/me/preferences", {
+        method: "PUT",
+        body: JSON.stringify(patch)
+      });
+      applyProfilePreferences(saved);
+    } catch (error) {
+      showToast(error.message || "Die Einstellung konnte nicht gespeichert werden.", "error");
     }
   }
 
@@ -2799,7 +2918,7 @@
       videoUrl: String(recipe.videoUrl || ""),
       sourceImportedAt: String(recipe.sourceImportedAt || ""),
       folderId: recipe.folderId || null,
-      nutrition: recipe.nutrition && typeof recipe.nutrition === "object" ? recipe.nutrition : null,
+      nutrition: normalizeRecipeNutritionForState(recipe.nutrition),
       creatorId: String(recipe.creatorId || ""),
       creatorName: String(recipe.creatorName || ""),
       favorite: false,
@@ -3042,6 +3161,21 @@
   }
   function normalizeText(value) { return String(value || "").trim(); }
 
+  function normalizeRecipeNutritionForState(input) {
+    if (!input || typeof input !== "object") return null;
+    const sourceValues = input.values && typeof input.values === "object" ? input.values : input;
+    const values = Object.fromEntries(nutrientColumns
+      .filter(([field]) => Number.isFinite(Number(sourceValues[field])) && Number(sourceValues[field]) >= 0)
+      .map(([field]) => [field, Number(sourceValues[field])]));
+    if (!Object.keys(values).length) return null;
+    return {
+      values,
+      source: String(input.source || "unknown"),
+      basis: String(input.basis || "unknown"),
+      confidence: String(input.confidence || "unknown")
+    };
+  }
+
   function normalizeForSearch(value) {
     return String(value || "")
       .toLowerCase()
@@ -3223,9 +3357,9 @@
         <strong>${escapeHtml(recipe.name)}</strong>
         <div class="muted">${escapeHtml(recipe.category || "Kategorie")} · ${Number(recipe.portions) || 1} Portionen</div>
       </div>
-      <div class="cook-step">
+      <div class="cook-step" data-font-size="${escapeAttr(state.cookingFontSize)}">
         <div class="muted">Schritt ${index + 1} von ${safeSteps.length}</div>
-        <p style="margin-top:8px; font-size:1.02rem;">${escapeHtml(currentStep)}</p>
+        <p>${escapeHtml(currentStep)}</p>
       </div>
       <div class="cook-controls">
         <button id="cookPrevBtn" class="secondary" ${index === 0 ? "disabled" : ""}>◀ Zurück</button>
@@ -3347,14 +3481,43 @@
     }, initial);
   }
 
+  function importedNutritionForServing(recipe) {
+    const basis = recipe.nutrition?.basis;
+    return (!basis || basis === "unknown" || basis === "per-serving") ? (recipe.nutrition?.values || {}) : {};
+  }
+
   function perPortion(recipe) {
     const totals = calculateTotals(recipe);
     const portions = Number(recipe.portions) || 1;
-    const imported = recipe.nutrition?.values || {};
+    const imported = importedNutritionForServing(recipe);
     return Object.fromEntries(nutrientColumns.map(([field]) => [
       field,
       Number.isFinite(imported[field]) ? imported[field] : totals[field] / portions
     ]));
+  }
+
+  function perNutrientBase(recipe, baseUnit) {
+    const values = recipe.ingredients.map(calculateIngredientNutrients);
+    if (!values.length || values.some(value => value.quantityUnit !== baseUnit || !Number.isFinite(value.quantity))) {
+      return {};
+    }
+    const quantity = values.reduce((sum, value) => sum + value.quantity, 0);
+    if (!quantity) return {};
+    return Object.fromEntries(nutrientColumns.map(([field]) => {
+      const complete = values.every(value => Number.isFinite(value[field]));
+      return [field, complete ? values.reduce((sum, value) => sum + value[field], 0) * 100 / quantity : null];
+    }));
+  }
+
+  function nutritionValuesForBasis(recipe, basis) {
+    if (basis === "per-serving") return perPortion(recipe);
+    const importedBasis = recipe.nutrition?.basis;
+    if (importedBasis === basis && recipe.nutrition?.values) return recipe.nutrition.values;
+    return perNutrientBase(recipe, basis === "per-100ml" ? "ml" : "g");
+  }
+
+  function nutritionBasisLabel(basis) {
+    return basis === "per-100g" ? "Pro 100 g" : basis === "per-100ml" ? "Pro 100 ml" : "Pro Portion";
   }
 
   function totalNutrition(recipe) {
@@ -3442,7 +3605,7 @@
       backendMode = false;
       authConfigured = false;
       state.currentUser = null;
-      state.recipeImageView = "banner";
+      applyProfilePreferences({});
       state.favoriteIds.clear();
       if (state.activeFilter === "favorites") {
         state.activeFilter = "all";
@@ -3596,13 +3759,17 @@
   }
 
   function loadRecipeLayout() {
-    const layout = localStorage.getItem(layoutKey()) || "list";
+    const layout = state.currentUser
+      ? state.recipeLayout
+      : localStorage.getItem(layoutKey()) || "list";
     if (layout !== els.recipeList.dataset.layout) applyRecipeLayout(layout);
   }
 
   viewButtons.forEach(button => button.addEventListener("click", () => {
+    state.recipeLayout = button.dataset.layout;
     localStorage.setItem(layoutKey(), button.dataset.layout);
     applyRecipeLayout(button.dataset.layout);
+    void saveProfilePreferencePatch({ recipeLayout: button.dataset.layout });
   }));
   phoneWidth.addEventListener("change", loadRecipeLayout);
   tabletWidth.addEventListener("change", loadRecipeLayout);
@@ -3746,10 +3913,12 @@
     const values = ingredients.map(calculateIngredientNutrients);
     const totalValues = totalNutrition(recipe);
     const portionValues = perPortion(recipe);
+    const summaryValues = nutritionValuesForBasis(recipe, state.nutritionBasis);
+    const summaryLabel = nutritionBasisLabel(state.nutritionBasis);
     const nutrients = nutrientColumns.map(([key, label, unit]) => {
       const calculatedKnown = values.length && values.every(value => Number.isFinite(value[key]));
       const calculatedSum = calculatedKnown ? values.reduce((total, value) => total + value[key], 0) : null;
-      const imported = Number.isFinite(recipe.nutrition?.values?.[key]);
+      const imported = Number.isFinite(importedNutritionForServing(recipe)[key]);
       return {
         key,
         label,
@@ -3762,8 +3931,10 @@
     const rows = nutrients.map(({ label, unit, sum, portion, calculatedSum }) =>
       `<tr><th scope="row">${label} (${unit})</th><td data-label="Gesamt">${nutrientText(sum)}</td><td data-label="Pro Portion">${nutrientText(portion)}</td><td data-label="Pro 100 g">${nutrientText(calculatedSum !== null && weight ? calculatedSum * 100 / weight : null)}</td></tr>`
     ).join("");
-    const portionFacts = nutrients.filter(({ key }) => coreNutrientFields.includes(key)).map(({ key, label, unit, portion }) => {
-      const value = portion === null ? '<span aria-hidden="true">–</span><span class="sr-only">Angaben unvollständig</span>' : nutrientText(portion) + " " + unit;
+    const portionFacts = nutrients.filter(({ key }) => coreNutrientFields.includes(key)).map(({ key, label, unit }) => {
+      const value = Number.isFinite(summaryValues[key])
+        ? nutrientText(summaryValues[key]) + " " + unit
+        : '<span aria-hidden="true">–</span><span class="sr-only">Angaben unvollständig</span>';
       return `<span class="portion-fact"><svg class="nav-icon fact-${key}" aria-hidden="true"><use href="#fact-${key === "kcal" ? "energy" : key}"/></svg>
         <span>${label} <strong>${value}</strong></span></span>`;
     }).join("");
@@ -3781,7 +3952,7 @@
         </div>
       </div>
       <details class="sheet-analysis"><summary>
-        <strong class="portion-title">Pro Portion</strong>
+        <strong class="portion-title">${summaryLabel}</strong>
         <span class="portion-facts">${portionFacts}</span>
         <span class="analysis-toggle">Nährwertanalyse <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
       </summary><div class="table-wrapper"><table>
@@ -5676,8 +5847,10 @@
   });
   els.themeToggleBtn?.addEventListener("click", () => {
     const darkMode = !document.body.classList.contains("dark-mode");
-    localStorage.setItem(THEME_KEY, darkMode ? "dark" : "light");
-    applyTheme(darkMode ? "dark" : "light");
+    state.theme = darkMode ? "dark" : "light";
+    localStorage.setItem(THEME_KEY, state.theme);
+    applyTheme(state.theme);
+    void saveProfilePreferencePatch({ theme: state.theme });
   });
 
   document.addEventListener("input", (event) => queueAuditInput(event.target));
@@ -5874,6 +6047,7 @@
     state.activeFilter = els.quickFilter.value;
     syncQuickFilterMenu();
     renderRecipeList();
+    void saveProfilePreferencePatch({ defaultFilter: state.activeFilter });
   });
 
   els.closeUrlImportModal?.addEventListener("click", closeUrlImportModal);
@@ -5964,6 +6138,7 @@
   document.getElementById("recipeSort").addEventListener("change", event => {
     state.recipeSort = event.target.value;
     renderRecipeList();
+    void saveProfilePreferencePatch({ recipeSort: state.recipeSort });
   });
   els.searchInput.addEventListener("input", () => {
     state.search = els.searchInput.value;
@@ -5986,7 +6161,7 @@
     loadRecipeLayout();
     renderIngredientSuggestions();
     await loadRecipes();
-    switchView("recipes");
+    switchView(state.startView);
   }
 
   initApp().catch((err) => {

@@ -573,38 +573,63 @@ app.post('/api/auth/logout', requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
-const allowedRecipeImageViews = new Set(['background', 'banner', 'beside']);
-app.get('/api/me/preferences', requireAuth, (req, res) => {
-  const row = db.prepare('SELECT preferences_json FROM family_profiles WHERE id = ?').get(req.profile.id);
+const profilePreferenceDefaults = {
+  recipeImageView: 'banner',
+  recipeLayout: 'list',
+  recipeSort: 'name',
+  defaultFilter: 'all',
+  startView: 'recipes',
+  theme: 'system',
+  nutritionBasis: 'per-serving',
+  cookingFontSize: 'large'
+};
+const profilePreferenceOptions = {
+  recipeImageView: new Set(['background', 'banner', 'beside']),
+  recipeLayout: new Set(['tiles', 'list', 'table']),
+  recipeSort: new Set(['name', 'time', 'kcal']),
+  defaultFilter: new Set(['all', 'favorites', 'leicht', 'mittel', 'schwer']),
+  startView: new Set(['recipes', 'nutrients']),
+  theme: new Set(['system', 'light', 'dark']),
+  nutritionBasis: new Set(['per-serving', 'per-100g', 'per-100ml']),
+  cookingFontSize: new Set(['small', 'normal', 'large'])
+};
+
+function normalizeProfilePreferences(input) {
+  return Object.fromEntries(Object.entries(profilePreferenceDefaults).map(([key, fallback]) => [
+    key,
+    profilePreferenceOptions[key].has(input?.[key]) ? input[key] : fallback
+  ]));
+}
+
+function readProfilePreferences(profileId) {
+  const row = db.prepare('SELECT preferences_json FROM family_profiles WHERE id = ?').get(profileId);
   let preferences = {};
   try {
     preferences = JSON.parse(row?.preferences_json || '{}');
   } catch {
     preferences = {};
   }
-  res.json({
-    recipeImageView: allowedRecipeImageViews.has(preferences.recipeImageView)
-      ? preferences.recipeImageView
-      : 'banner'
-  });
+  return normalizeProfilePreferences(preferences);
+}
+
+app.get('/api/me/preferences', requireAuth, (req, res) => {
+  res.json(readProfilePreferences(req.profile.id));
 });
 
 app.put('/api/me/preferences', requireAuth, (req, res) => {
-  const recipeImageView = String(req.body?.recipeImageView || '');
-  if (!allowedRecipeImageViews.has(recipeImageView)) {
-    return res.status(400).json({ error: 'Unbekannte Fotoansicht.' });
+  const input = req.body && typeof req.body === 'object' ? req.body : {};
+  for (const [key, options] of Object.entries(profilePreferenceOptions)) {
+    if (Object.hasOwn(input, key) && !options.has(input[key])) {
+      return res.status(400).json({ error: `Ungültige Einstellung: ${key}.` });
+    }
   }
-  const row = db.prepare('SELECT preferences_json FROM family_profiles WHERE id = ?').get(req.profile.id);
-  let preferences = {};
-  try {
-    preferences = JSON.parse(row?.preferences_json || '{}');
-  } catch {
-    preferences = {};
-  }
-  preferences.recipeImageView = recipeImageView;
+  const preferences = normalizeProfilePreferences({
+    ...readProfilePreferences(req.profile.id),
+    ...input
+  });
   db.prepare('UPDATE family_profiles SET preferences_json = ? WHERE id = ?')
     .run(JSON.stringify(preferences), req.profile.id);
-  res.json({ recipeImageView });
+  res.json(preferences);
 });
 
 app.get('/api/me/favorites', requireAuth, (req, res) => {
