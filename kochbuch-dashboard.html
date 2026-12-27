@@ -1439,8 +1439,10 @@
 <!-- ===== NAVIGATIONSLEISTE ===== -->
 <nav class="nav-bar no-print">
   <span class="brand"><span class="brand-mark" aria-hidden="true">🍲</span><span class="brand-copy"><strong>Andys Genussreise</strong><small>Dein persönliches Kochbuch</small></span></span>
+  <span class="nav-section-label">Bereiche</span>
   <a href="#" class="active" data-view="recipes"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 6h12M4 18h12M8 3v17"/></svg> Rezepte</a>
   <a href="#" data-view="nutrients"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></svg> Nährwerte</a>
+  <span class="nav-section-label nav-filter-label">Filter</span>
   <div class="header-filter">
     <button id="recipeQuickFilterButton" class="ghost header-filter-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="recipeQuickFilterMenu" aria-label="Rezeptfilter: Alle Rezepte">
       <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16l-6.5 7.5v5L10.5 20v-7.5z"/></svg>
@@ -1700,6 +1702,7 @@
         <select id="profileStartView" name="startView">
           <option value="recipes">Rezepte</option>
           <option value="nutrients">Nährwerte</option>
+          <option value="last-recipe">Letztes geöffnetes Rezept</option>
         </select>
         <label for="profileTheme">Darstellung</label>
         <select id="profileTheme" name="theme">
@@ -1718,6 +1721,11 @@
           <option value="small">Klein</option>
           <option value="normal">Normal</option>
           <option value="large">Groß</option>
+        </select>
+        <label for="profileUnitConversionPrompts">Dialoge für unklare Einheiten</label>
+        <select id="profileUnitConversionPrompts" name="unitConversionPrompts">
+          <option value="ask">Vor der Berechnung nachfragen</option>
+          <option value="silent">Keine Dialoge, Näherungswerte verwenden</option>
         </select>
         <p class="muted profile-setting-help">Die Einstellungen gelten nur f&uuml;r dein Profil und werden nach der Anmeldung auf weiteren Ger&auml;ten &uuml;bernommen.</p>
         <button type="submit">Einstellung speichern</button>
@@ -1763,6 +1771,28 @@
           <p id="recipeAssignmentFeedback" class="muted" role="status"></p>
         </section>
       </div>
+    </div>
+  </div>
+  <div class="modal-overlay" id="unitConversionModal">
+    <div class="modal unit-conversion-modal" role="dialog" aria-modal="true" aria-labelledby="unitConversionTitle">
+      <button class="close-btn" id="closeUnitConversion" aria-label="Umrechnungsdialog schließen">✕</button>
+      <h2 id="unitConversionTitle">Einheit umrechnen</h2>
+      <p id="unitConversionDescription" class="muted"></p>
+      <div class="unit-conversion-hint">
+        <strong>Hinweis</strong>
+        <p id="unitConversionHint"></p>
+      </div>
+      <form id="unitConversionForm" class="unit-conversion-form">
+        <label for="unitConversionValue">1 <span id="unitConversionSourceUnit"></span> entspricht</label>
+        <div class="unit-conversion-value">
+          <input id="unitConversionValue" type="number" min="0.01" step="0.1" required />
+          <span id="unitConversionTargetUnit"></span>
+        </div>
+        <div class="unit-conversion-actions">
+          <button type="button" class="secondary" id="cancelUnitConversion">Abbrechen</button>
+          <button type="submit">Übernehmen</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -2101,6 +2131,7 @@
   const AUTH_TOKEN_KEY = "digitales-kochbuch-auth-token";
   const AUTH_SESSION_TOKEN_KEY = "digitales-kochbuch-session-auth-token";
   const AUTH_REMEMBER_KEY = "digitales-kochbuch-remember-login";
+  const LAST_RECIPE_KEY_PREFIX = "digitales-kochbuch-last-recipe:";
   const API_BASE = "/api";
 
   let backendMode = false;
@@ -2133,6 +2164,7 @@
     theme: "system",
     nutritionBasis: "per-serving",
     cookingFontSize: "large",
+    unitConversionPrompts: "ask",
     cookStepIndex: 0,
     nutrientGroup: "alle",
     nutrientCategory: "alle",
@@ -2221,6 +2253,7 @@
     profileTheme: document.getElementById("profileTheme"),
     profileNutritionBasis: document.getElementById("profileNutritionBasis"),
     profileCookingFontSize: document.getElementById("profileCookingFontSize"),
+    profileUnitConversionPrompts: document.getElementById("profileUnitConversionPrompts"),
     profileSettingsFeedback: document.getElementById("profileSettingsFeedback"),
     profilesModal: document.getElementById("profilesModal"),
     closeProfilesModal: document.getElementById("closeProfilesModal"),
@@ -2233,6 +2266,15 @@
     recipeAssignmentRecipe: document.getElementById("recipeAssignmentRecipe"),
     recipeAssignmentProfile: document.getElementById("recipeAssignmentProfile"),
     recipeAssignmentFeedback: document.getElementById("recipeAssignmentFeedback"),
+    unitConversionModal: document.getElementById("unitConversionModal"),
+    closeUnitConversion: document.getElementById("closeUnitConversion"),
+    cancelUnitConversion: document.getElementById("cancelUnitConversion"),
+    unitConversionForm: document.getElementById("unitConversionForm"),
+    unitConversionDescription: document.getElementById("unitConversionDescription"),
+    unitConversionHint: document.getElementById("unitConversionHint"),
+    unitConversionSourceUnit: document.getElementById("unitConversionSourceUnit"),
+    unitConversionValue: document.getElementById("unitConversionValue"),
+    unitConversionTargetUnit: document.getElementById("unitConversionTargetUnit"),
     urlImportModal: document.getElementById("urlImportModal"),
     closeUrlImportModal: document.getElementById("closeUrlImportModal"),
     urlImportForm: document.getElementById("urlImportForm"),
@@ -2319,7 +2361,7 @@
     state.activeFilter = ["all", "favorites", "leicht", "mittel", "schwer"].includes(preferences.defaultFilter)
       ? preferences.defaultFilter : "all";
     if (state.activeFilter === "favorites" && !state.currentUser) state.activeFilter = "all";
-    state.startView = ["recipes", "nutrients"].includes(preferences.startView)
+    state.startView = ["recipes", "nutrients", "last-recipe"].includes(preferences.startView)
       ? preferences.startView : "recipes";
     state.theme = ["system", "light", "dark"].includes(preferences.theme)
       ? preferences.theme : "system";
@@ -2327,6 +2369,8 @@
       ? preferences.nutritionBasis : "per-serving";
     state.cookingFontSize = ["small", "normal", "large"].includes(preferences.cookingFontSize)
       ? preferences.cookingFontSize : "large";
+    state.unitConversionPrompts = ["ask", "silent"].includes(preferences.unitConversionPrompts)
+      ? preferences.unitConversionPrompts : "ask";
     applyTheme(state.theme);
     if (els.recipeSort) els.recipeSort.value = state.recipeSort;
     if (els.quickFilter) {
@@ -2447,6 +2491,20 @@
     return !!normalizeText(getAuthToken());
   }
 
+  function lastRecipeStorageKey() {
+    return state.currentUser ? LAST_RECIPE_KEY_PREFIX + state.currentUser.id : "";
+  }
+
+  function rememberLastRecipe(recipeId) {
+    const key = lastRecipeStorageKey();
+    if (key && recipeId) localStorage.setItem(key, recipeId);
+  }
+
+  function getLastRecipeId() {
+    const key = lastRecipeStorageKey();
+    return key ? localStorage.getItem(key) || "" : "";
+  }
+
   function canEditData() {
     if (!backendMode) return false;
     if (!authConfigured) return false;
@@ -2544,6 +2602,8 @@
   function handleUnauthorized(message = "Session abgelaufen. Bitte erneut einloggen.") {
     setAuthToken("");
     state.currentUser = null;
+    els.profileSettingsModal?.classList.remove("open");
+    els.profilesModal?.classList.remove("open");
     applyProfilePreferences({});
     state.favoriteIds.clear();
     if (state.activeFilter === "favorites") {
@@ -2746,6 +2806,7 @@
     els.profileTheme.value = state.theme;
     els.profileNutritionBasis.value = state.nutritionBasis;
     els.profileCookingFontSize.value = state.cookingFontSize;
+    els.profileUnitConversionPrompts.value = state.unitConversionPrompts;
     els.profileSettingsModal.classList.add("open");
     firstFocusable(els.profileSettingsModal)?.focus();
   }
@@ -2765,7 +2826,8 @@
       startView: els.profileStartView.value,
       theme: els.profileTheme.value,
       nutritionBasis: els.profileNutritionBasis.value,
-      cookingFontSize: els.profileCookingFontSize.value
+      cookingFontSize: els.profileCookingFontSize.value,
+      unitConversionPrompts: els.profileUnitConversionPrompts.value
     };
     els.profileSettingsFeedback.textContent = "Einstellung wird gespeichert ...";
     try {
@@ -2775,12 +2837,7 @@
       });
       applyProfilePreferences(saved);
       els.profileSettingsModal.classList.remove("open");
-      if (state.view !== state.startView) {
-        switchView(state.startView);
-      } else if (state.view === "recipes") {
-        renderRecipeList();
-        if (selectedRecipe() && state.editRecipeId !== selectedRecipe().id) renderEditor();
-      }
+      applyStartView();
       showToast("Deine persönlichen Einstellungen wurden gespeichert.");
     } catch (error) {
       els.profileSettingsFeedback.textContent = error.message || "Einstellung konnte nicht gespeichert werden.";
@@ -2891,6 +2948,9 @@
         if (payload?.error) message = payload.error;
       } catch {
         // ignore json parse errors for non-json responses
+      }
+      if (response.status === 401 && !skipAuth && path !== "/auth/status") {
+        handleUnauthorized("Sitzung abgelaufen. Bitte erneut anmelden.");
       }
       const error = new Error(message);
       error.status = response.status;
@@ -3453,6 +3513,11 @@
     const baseUnit = nutrientBaseUnit(values, ingredient);
     const mass = { g: 1, kg: 1000 };
     const volume = { ml: 1, l: 1000, tl: 5, el: 15, tasse: 240 };
+    const savedConversion = ingredient?.unitConversion;
+    const conversionValue = Number(savedConversion?.value);
+    if (savedConversion?.unit === baseUnit && Number.isFinite(conversionValue) && conversionValue > 0) {
+      return { value: amount * conversionValue, unit: baseUnit, approximate: true };
+    }
     if (baseUnit === "g" && mass[unit]) return { value: amount * mass[unit], unit: "g", approximate: false };
     if (baseUnit === "ml" && volume[unit]) return { value: amount * volume[unit], unit: "ml", approximate: false };
 
@@ -3461,15 +3526,15 @@
     if (Number.isFinite(unitWeight) && unitWeight > 0 && baseUnit === "g") {
       return { value: amount * unitWeight, unit: "g", approximate: true };
     }
-    const approximateMass = { tl: 5, el: 15, tasse: 240, prise: 0.5, stück: 100, zehe: 5 };
-    if (baseUnit === "g" && approximateMass[unit]) {
-      return { value: amount * approximateMass[unit], unit: "g", approximate: true };
-    }
     const pieceWeight = Number(values?.pieceWeightG);
     if (unit === "stück" || unit === "zehe") {
       if (Number.isFinite(pieceWeight) && pieceWeight > 0 && baseUnit === "g") {
         return { value: amount * pieceWeight, unit: "g", approximate: true };
       }
+    }
+    const approximateMass = { tl: 5, el: 15, tasse: 240, prise: 0.5, stück: 100, zehe: 5 };
+    if (baseUnit === "g" && approximateMass[unit]) {
+      return { value: amount * approximateMass[unit], unit: "g", approximate: true };
     }
     return { value: null, unit: baseUnit, approximate: false };
   }
@@ -3765,6 +3830,7 @@
     state.selectedId = id;
     state.editRecipeId = null;
     state.cookStepIndex = 0;
+    rememberLastRecipe(id);
     writeLocalState();
     renderEditor();
     backToRecipes.focus({ preventScroll: true });
@@ -4298,6 +4364,52 @@
     `;
   }
 
+  let unitConversionResolver = null;
+  const conversionUnitLabels = { tl: "TL", el: "EL", tasse: "Tasse", stück: "Stück", zehe: "Zehe", prise: "Prise" };
+  const conversionDefaults = { tl: 5, el: 15, tasse: 240, stück: 100, zehe: 5, prise: 0.5 };
+  const conversionHints = {
+    tl: "1 TL entspricht ungefähr 5 ml. In Gramm hängt der Wert von der Dichte der Zutat ab.",
+    el: "1 EL entspricht ungefähr 15 ml. In Gramm hängt der Wert von der Dichte der Zutat ab.",
+    tasse: "Eine Tasse wird hier mit ungefähr 240 ml angesetzt. In Gramm hängt der Wert von der Dichte der Zutat ab.",
+    stück: "Stück hat kein festes Gewicht. Eier, Tomaten oder Zwiebeln können sich deutlich unterscheiden.",
+    zehe: "Eine Zehe hat kein festes Gewicht. Bei Knoblauch ist die Größe besonders unterschiedlich.",
+    prise: "Eine Prise ist eine Näherung und hängt von Körnung und verwendeter Menge ab."
+  };
+
+  function isConvertibleIngredientUnit(unit) {
+    return Object.prototype.hasOwnProperty.call(conversionUnitLabels, normalizeIngredientUnit(unit));
+  }
+
+  function closeUnitConversion(result = null) {
+    els.unitConversionModal?.classList.remove("open");
+    if (unitConversionResolver) {
+      const resolve = unitConversionResolver;
+      unitConversionResolver = null;
+      resolve(result);
+    }
+  }
+
+  function openUnitConversionDialog(ingredient) {
+    const unit = normalizeIngredientUnit(ingredient.unit);
+    const values = ingredient.manualNutrients ? ingredient : nutrientLibrary[ingredient.nutrientKey || findNutrientKey(ingredient.name)] || ingredient;
+    const targetUnit = nutrientBaseUnit(values, ingredient);
+    const savedValue = ingredient.unitConversion?.unit === targetUnit ? Number(ingredient.unitConversion.value) : NaN;
+    const suggestedValue = Number.isFinite(savedValue) && savedValue > 0 ? savedValue : conversionDefaults[unit] || 1;
+
+    els.unitConversionDescription.textContent = `Lege fest, wie viel 1 ${conversionUnitLabels[unit] || ingredient.unit} bei „${ingredient.name || "dieser Zutat"}“ entspricht.`;
+    els.unitConversionSourceUnit.textContent = conversionUnitLabels[unit] || ingredient.unit;
+    els.unitConversionTargetUnit.textContent = targetUnit;
+    els.unitConversionHint.textContent = conversionHints[unit] || "Die vorgeschlagene Umrechnung kann je nach Zutat abweichen.";
+    els.unitConversionValue.value = String(suggestedValue);
+    els.unitConversionValue.step = targetUnit === "g" ? "0.1" : "1";
+    els.unitConversionModal.classList.add("open");
+    firstFocusable(els.unitConversionModal)?.focus();
+
+    return new Promise(resolve => {
+      unitConversionResolver = value => resolve(value);
+    });
+  }
+
   function renderStepRow(recipe, step, index) {
     return `
       <tr class="step-row">
@@ -4456,11 +4568,35 @@
 
     // Zutaten-Felder (haben data-ingredient)
     els.editor.querySelectorAll('[data-ingredient]').forEach(input => {
-      input.addEventListener("input", () => {
+      input.addEventListener(input.dataset.field === "unit" ? "change" : "input", async () => {
         if (!ensureEditAccess()) return;
         const index = Number(input.dataset.ingredient);
         const field = input.dataset.field;
         const ingredient = recipe.ingredients[index];
+
+        if (field === "unit") {
+          const previousUnit = ingredient.unit;
+          const previousConversion = ingredient.unitConversion ? { ...ingredient.unitConversion } : null;
+          const nextUnit = input.value;
+          ingredient.unit = nextUnit;
+          if (isConvertibleIngredientUnit(nextUnit) && state.unitConversionPrompts === "ask") {
+            const conversion = await openUnitConversionDialog(ingredient);
+            if (!conversion) {
+              ingredient.unit = previousUnit;
+              if (previousConversion) ingredient.unitConversion = previousConversion;
+              else delete ingredient.unitConversion;
+              input.value = previousUnit;
+              return;
+            }
+            ingredient.unitConversion = conversion;
+          } else if (normalizeIngredientUnit(previousUnit) !== normalizeIngredientUnit(nextUnit)) {
+            delete ingredient.unitConversion;
+          }
+          save();
+          renderEditor();
+          updatePrintArea(recipe);
+          return;
+        }
 
         if (["amount","kcal","protein","carbs","fat"].includes(field)) {
           ingredient[field] = Number(input.value) || 0;
@@ -4475,6 +4611,7 @@
           ingredient.manualNutrients = true;
         }
         if (field === "name") {
+          delete ingredient.unitConversion;
           delete ingredient.manualNutrients;
           Object.assign(ingredient, extraValues(null));
           const found = getNutrientValues(ingredient.name);
@@ -5814,6 +5951,23 @@
     }
   }
 
+  function applyStartView() {
+    if (state.startView === "nutrients") {
+      switchView("nutrients");
+      return;
+    }
+
+    switchView("recipes");
+    if (state.startView !== "last-recipe") return;
+
+    const lastRecipeId = getLastRecipeId();
+    if (lastRecipeId && state.recipes.some(recipe => recipe.id === lastRecipeId)) {
+      openRecipe(lastRecipeId);
+    } else {
+      showOverview();
+    }
+  }
+
   // ============================================================
   //  14. HAUPT-RENDER & EVENT-LISTENER
   // ============================================================
@@ -5965,6 +6119,21 @@
   });
   els.profileSettingsModal?.addEventListener("keydown", event => trapModalFocus(event, els.profileSettingsModal));
   els.profileSettingsForm?.addEventListener("submit", saveProfileSettings);
+  els.closeUnitConversion?.addEventListener("click", () => closeUnitConversion());
+  els.cancelUnitConversion?.addEventListener("click", () => closeUnitConversion());
+  els.unitConversionModal?.addEventListener("click", event => {
+    if (event.target === els.unitConversionModal) closeUnitConversion();
+  });
+  els.unitConversionModal?.addEventListener("keydown", event => trapModalFocus(event, els.unitConversionModal));
+  els.unitConversionForm?.addEventListener("submit", event => {
+    event.preventDefault();
+    const value = Number(els.unitConversionValue.value);
+    if (!Number.isFinite(value) || value <= 0) {
+      els.unitConversionValue.focus();
+      return;
+    }
+    closeUnitConversion({ value, unit: els.unitConversionTargetUnit.textContent });
+  });
   els.closeProfilesModal?.addEventListener("click", () => els.profilesModal.classList.remove("open"));
   els.profilesModal?.addEventListener("click", event => {
     if (event.target === els.profilesModal) els.profilesModal.classList.remove("open");
@@ -6150,6 +6319,7 @@
     if (e.key !== "Escape") return;
     if (els.confirmModal.classList.contains("open")) { els.confirmCancelBtn.click(); return; }
     if (els.profileSettingsModal.classList.contains("open")) { els.profileSettingsModal.classList.remove("open"); return; }
+    if (els.unitConversionModal.classList.contains("open")) { closeUnitConversion(); return; }
     if (els.profilesModal.classList.contains("open")) { els.profilesModal.classList.remove("open"); return; }
     if (els.urlImportModal.classList.contains("open")) closeUrlImportModal();
     if (els.onlineNutrientModal.classList.contains("open")) closeOnlineNutrientModal();
@@ -6187,7 +6357,7 @@
     loadRecipeLayout();
     renderIngredientSuggestions();
     await loadRecipes();
-    switchView(state.startView);
+    applyStartView();
   }
 
   initApp().catch((err) => {

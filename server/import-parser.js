@@ -87,12 +87,17 @@ function extractRecipeSteps(html) {
 }
 
 function normalizeIngredient(input) {
+  const conversionValue = Number(input?.unitConversion?.value);
+  const conversionUnit = input?.unitConversion?.unit === 'ml' ? 'ml' : input?.unitConversion?.unit === 'g' ? 'g' : '';
   return {
     name: clampString(input?.name, 200),
     amount: Number(input?.amount) || 0,
     unit: clampString(input?.unit, 20),
     nutrientKey: clampString(input?.nutrientKey, 120),
     ...(input?.nutrientUnit === 'ml' || input?.nutrientUnit === 'g' ? { nutrientUnit: input.nutrientUnit } : {}),
+    ...(Number.isFinite(conversionValue) && conversionValue > 0 && conversionUnit
+      ? { unitConversion: { value: conversionValue, unit: conversionUnit } }
+      : {}),
     ...(input?.manualNutrients === true ? { manualNutrients: true } : {}),
     ...Object.fromEntries(['fiber', 'sugar', 'salt', 'saturatedFat']
       .filter(field => Number.isFinite(input?.[field]) && input[field] >= 0)

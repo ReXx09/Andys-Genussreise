@@ -590,17 +590,19 @@ const profilePreferenceDefaults = {
   startView: 'recipes',
   theme: 'system',
   nutritionBasis: 'per-serving',
-  cookingFontSize: 'large'
+  cookingFontSize: 'large',
+  unitConversionPrompts: 'ask'
 };
 const profilePreferenceOptions = {
   recipeImageView: new Set(['background', 'banner', 'beside']),
   recipeLayout: new Set(['tiles', 'list', 'table']),
   recipeSort: new Set(['name', 'time', 'kcal']),
   defaultFilter: new Set(['all', 'favorites', 'leicht', 'mittel', 'schwer']),
-  startView: new Set(['recipes', 'nutrients']),
+  startView: new Set(['recipes', 'nutrients', 'last-recipe']),
   theme: new Set(['system', 'light', 'dark']),
   nutritionBasis: new Set(['per-serving', 'per-100g', 'per-100ml']),
-  cookingFontSize: new Set(['small', 'normal', 'large'])
+  cookingFontSize: new Set(['small', 'normal', 'large']),
+  unitConversionPrompts: new Set(['ask', 'silent'])
 };
 
 function normalizeProfilePreferences(input) {

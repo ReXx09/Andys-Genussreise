@@ -46,7 +46,8 @@ it('speichert Fotoansichten getrennt pro Familienprofil', async t => {
     startView: 'recipes',
     theme: 'system',
     nutritionBasis: 'per-serving',
-    cookingFontSize: 'large'
+    cookingFontSize: 'large',
+    unitConversionPrompts: 'ask'
   });
   assert.equal((await call(adminToken, 'PUT', '/me/preferences', { recipeImageView: 'background' })).status, 200);
 
@@ -64,10 +65,11 @@ it('speichert Fotoansichten getrennt pro Familienprofil', async t => {
     recipeLayout: 'tiles',
     recipeSort: 'time',
     defaultFilter: 'favorites',
-    startView: 'nutrients',
+    startView: 'last-recipe',
     theme: 'dark',
     nutritionBasis: 'per-100g',
-    cookingFontSize: 'small'
+    cookingFontSize: 'small',
+    unitConversionPrompts: 'silent'
   };
   const savedMemberPreferences = await call(memberToken, 'PUT', '/me/preferences', memberPreferences);
   assert.equal(savedMemberPreferences.status, 200);

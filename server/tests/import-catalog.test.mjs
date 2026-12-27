@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-const { parseIngredientText, parseRecipePage } = await import('../import-parser.js');
+const { normalizeIngredient, parseIngredientText, parseRecipePage } = await import('../import-parser.js');
 
 describe('Rezeptimport-Katalog', () => {
   it('verarbeitet einfache Zutaten mit Einheit', () => {
@@ -17,6 +17,21 @@ describe('Rezeptimport-Katalog', () => {
 
   it('verarbeitet Zutaten ohne Mengenangabe', () => {
     assert.deepEqual(parseIngredientText('Salz nach Geschmack'), { name: 'Salz nach Geschmack', amount: 1, unit: '' });
+  });
+
+  it('übernimmt bestätigte Umrechnungen und verwirft ungültige Werte', () => {
+    assert.deepEqual(normalizeIngredient({
+      name: 'Tomate',
+      amount: 1,
+      unit: 'Stück',
+      unitConversion: { value: 85, unit: 'g' }
+    }).unitConversion, { value: 85, unit: 'g' });
+    assert.equal(normalizeIngredient({
+      name: 'Tomate',
+      amount: 1,
+      unit: 'Stück',
+      unitConversion: { value: -1, unit: 'g' }
+    }).unitConversion, undefined);
   });
 
   it('übernimmt Zutaten und Schritte aus dem HTML bei unvollständigem JSON-LD', () => {
