@@ -47,7 +47,10 @@ it('speichert Fotoansichten getrennt pro Familienprofil', async t => {
     theme: 'system',
     nutritionBasis: 'per-serving',
     cookingFontSize: 'large',
-    unitConversionPrompts: 'ask'
+    unitConversionPrompts: 'ask',
+    editorSections: true,
+    editorBakingTimes: true,
+    editorTips: true
   });
   assert.equal((await call(adminToken, 'PUT', '/me/preferences', { recipeImageView: 'background' })).status, 200);
 
@@ -69,7 +72,10 @@ it('speichert Fotoansichten getrennt pro Familienprofil', async t => {
     theme: 'dark',
     nutritionBasis: 'per-100g',
     cookingFontSize: 'small',
-    unitConversionPrompts: 'silent'
+    unitConversionPrompts: 'silent',
+    editorSections: false,
+    editorBakingTimes: true,
+    editorTips: false
   };
   const savedMemberPreferences = await call(memberToken, 'PUT', '/me/preferences', memberPreferences);
   assert.equal(savedMemberPreferences.status, 200);

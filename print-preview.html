@@ -111,6 +111,16 @@
       font-size: .78rem;
       font-weight: 700;
     }
+    h3 {
+      margin: 18px 0 6px;
+      font-size: 1.05rem;
+    }
+    .recipe-extra {
+      margin-top: 14px;
+      padding: 8px 12px;
+      border-left: 4px solid var(--accent);
+      background: #faf6ef;
+    }
     table {
       width: 100%;
       border-collapse: collapse;
@@ -229,6 +239,52 @@
       document.getElementById("printButton").hidden = true;
     }
 
+    function renderInstructions(recipe) {
+      const steps = Array.isArray(recipe.steps) ? recipe.steps : [];
+      const sections = (Array.isArray(recipe.sections) ? recipe.sections : [])
+        .map(section => ({
+          title: String(section?.title || "").trim(),
+          stepIndex: Math.max(0, Math.min(steps.length, Math.floor(Number(section?.stepIndex) || 0)))
+        }))
+        .filter(section => section.title)
+        .sort((a, b) => a.stepIndex - b.stepIndex);
+      const markers = new Map();
+      sections.forEach(section => {
+        const titles = markers.get(section.stepIndex) || [];
+        titles.push(section.title);
+        markers.set(section.stepIndex, titles);
+      });
+      const groups = [];
+      let current = { title: "", items: [] };
+      const flush = () => {
+        if (current.title || current.items.length) groups.push(current);
+        current = { title: "", items: [] };
+      };
+      for (let index = 0; index <= steps.length; index += 1) {
+        if (markers.has(index)) {
+          flush();
+          current.title = markers.get(index).join(" · ");
+        }
+        if (index < steps.length && String(steps[index] || "").trim()) current.items.push(steps[index]);
+      }
+      flush();
+      const instructionHtml = groups.length
+        ? groups.map(group => `${group.title ? `<h3>${escapeHtml(group.title)}</h3>` : ""}
+            ${group.items.length ? `<ol>${group.items.map(step => `<li>${escapeHtml(step)}</li>`).join("")}</ol>` : ""}`).join("")
+        : "<p>Noch keine Zubereitungsschritte eingetragen.</p>";
+      const bakingTimes = Array.isArray(recipe.bakingTimes) ? recipe.bakingTimes.filter(time => time?.duration || time?.temperature) : [];
+      const tips = Array.isArray(recipe.tips) ? recipe.tips.filter(tip => String(tip || "").trim()) : [];
+      const bakingHtml = bakingTimes.length
+        ? `<section class="recipe-extra"><h3>Backzeiten</h3><ul>${bakingTimes.map(time =>
+          `<li><strong>${escapeHtml(time.label || "Backzeit")}</strong>: ${escapeHtml(time.duration || "")}${time.temperature ? ` · ${escapeHtml(time.temperature)}` : ""}</li>`
+        ).join("")}</ul></section>`
+        : "";
+      const tipsHtml = tips.length
+        ? `<section class="recipe-extra recipe-tips"><h3>Tipps</h3><ul>${tips.map(tip => `<li>${escapeHtml(tip)}</li>`).join("")}</ul></section>`
+        : "";
+      return `${instructionHtml}${bakingHtml}${tipsHtml}`;
+    }
+
     function render(payload) {
       const recipe = payload.recipe;
       const nutrition = payload.nutrition?.values || payload.nutrition || {};
@@ -249,9 +305,6 @@
             : "";
           return `<li>${escapeHtml(`${amount} ${item.name}`.trim())}${kcal}</li>`;
         }).join("");
-      const steps = (Array.isArray(recipe.steps) ? recipe.steps : [])
-        .filter(step => String(step || "").trim())
-        .map(step => `<li>${escapeHtml(step)}</li>`).join("");
       const tags = String(recipe.tags || "").trim()
         ? `<p class="recipe-tags">${escapeHtml(recipe.tags)}</p>`
         : "";
@@ -292,7 +345,7 @@
         <h2>Zutaten</h2>
         <ul>${ingredients || "<li>Keine Zutaten eingetragen.</li>"}</ul>
         <h2>Zubereitung</h2>
-        <ol>${steps || "<li>Noch keine Zubereitungsschritte eingetragen.</li>"}</ol>
+        ${renderInstructions(recipe)}
       `;
     }
 

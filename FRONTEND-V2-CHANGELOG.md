@@ -20,6 +20,7 @@
 - Im Login-Dialog kann die Anmeldung jetzt optional für dieses Gerät gespeichert werden. Gemerkte Sitzungen werden serverseitig als SHA-256-Token-Hash in SQLite verwaltet und überstehen Container-Neustarts.
 - Bei der Auswahl von TL, EL, Tasse, Stück, Zehe und Prise kann eine bestätigbare Umrechnung pro Zutat hinterlegt werden. Die vorgeschlagenen Werte sind als Näherung gekennzeichnet; beim Abbrechen bleibt die vorherige Einheit erhalten und es wird kein neuer Wert gespeichert.
 - Die Umrechnungsdialoge lassen sich pro Benutzerprofil deaktivieren. In diesem Fall bleibt die bisherige automatische Näherungslogik aktiv.
+- Der Erstellermodus unterstützt jetzt frei platzierbare Zubereitungsabschnitte, mehrere Backzeiten mit Temperatur, Dauer und Bezeichnung sowie zusätzliche Tipps. Alle drei Werkzeuggruppen können je Benutzerprofil ein- oder ausgeblendet werden.
 
 ---
 

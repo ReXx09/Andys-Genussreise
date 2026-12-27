@@ -26,6 +26,9 @@ it('speichert Rezepte einzeln, erkennt Konflikte und schützt Dateien und Login'
     name: 'A',
     ingredients: [],
     steps: [],
+    sections: [{ title: 'Kochstück', stepIndex: 0 }],
+    bakingTimes: [{ label: 'Backen', duration: '25 Min.', temperature: '180 °C' }],
+    tips: ['Teig vor dem Formen entspannen lassen.'],
     sourceImportedAt: '2026-01-01T00:00:00.000Z',
     nutrition: { values: { kcal: 520, protein: 32 }, source: 'json-ld', basis: 'per-serving', confidence: 'source' }
   };
@@ -41,6 +44,9 @@ it('speichert Rezepte einzeln, erkennt Konflikte und schützt Dateien und Login'
   assert.deepEqual([saved.name, saved.sourceImportedAt], ['B', recipe.sourceImportedAt]);
   assert.equal(saved.videoUrl, videoUrl, 'Updates älterer Clients behalten den Video-Link');
   assert.deepEqual(saved.nutrition.values, recipe.nutrition.values);
+  assert.deepEqual(saved.sections, recipe.sections);
+  assert.deepEqual(saved.bakingTimes, recipe.bakingTimes);
+  assert.deepEqual(saved.tips, recipe.tips);
   assert.equal(saved.creatorName, 'Admin');
   const updateVideo = videoUrl => call('PUT', '/api/recipes/a', { ...saved, videoUrl });
   assert.equal((await updateVideo('kein gültiger Link')).status, 400);

@@ -57,6 +57,9 @@ db.exec(`
     folder_id TEXT DEFAULT NULL,
     ingredients_json TEXT NOT NULL DEFAULT '[]',
     steps_json TEXT NOT NULL DEFAULT '[]',
+    sections_json TEXT NOT NULL DEFAULT '[]',
+    baking_times_json TEXT NOT NULL DEFAULT '[]',
+    tips_json TEXT NOT NULL DEFAULT '[]',
     nutrition_json TEXT NOT NULL DEFAULT '{}',
     creator_id TEXT DEFAULT NULL,
     creator_name TEXT NOT NULL DEFAULT '',
@@ -71,6 +74,15 @@ if (!recipeTableColumns.some((column) => column.name === 'source_url')) {
 }
 if (!recipeTableColumns.some(column => column.name === 'video_url')) {
   db.exec("ALTER TABLE recipes ADD COLUMN video_url TEXT NOT NULL DEFAULT ''");
+}
+if (!recipeTableColumns.some(column => column.name === 'sections_json')) {
+  db.exec("ALTER TABLE recipes ADD COLUMN sections_json TEXT NOT NULL DEFAULT '[]'");
+}
+if (!recipeTableColumns.some(column => column.name === 'baking_times_json')) {
+  db.exec("ALTER TABLE recipes ADD COLUMN baking_times_json TEXT NOT NULL DEFAULT '[]'");
+}
+if (!recipeTableColumns.some(column => column.name === 'tips_json')) {
+  db.exec("ALTER TABLE recipes ADD COLUMN tips_json TEXT NOT NULL DEFAULT '[]'");
 }
 
 db.exec(`
@@ -304,6 +316,15 @@ function validatePayload(input) {
   if (steps.length > 300) {
     return { ok: false, error: 'Zu viele Schritte (max. 300)' };
   }
+  if (Array.isArray(input.sections) && input.sections.length > 100) {
+    return { ok: false, error: 'Zu viele Abschnitte (max. 100)' };
+  }
+  if (Array.isArray(input.bakingTimes) && input.bakingTimes.length > 50) {
+    return { ok: false, error: 'Zu viele Backzeiten (max. 50)' };
+  }
+  if (Array.isArray(input.tips) && input.tips.length > 100) {
+    return { ok: false, error: 'Zu viele Tipps (max. 100)' };
+  }
   return { ok: true };
 }
 
@@ -321,10 +342,10 @@ function recipeInsertStatement() {
     INSERT INTO recipes (
       id, name, category, portions, prepTime, cookingTime, difficulty, tags,
       favorite, source_url, video_url, source_imported_at, folder_id, ingredients_json, steps_json,
-      nutrition_json, creator_id, creator_name, created_at, updated_at
+      sections_json, baking_times_json, tips_json, nutrition_json, creator_id, creator_name, created_at, updated_at
     ) VALUES (
       @id, @name, @category, @portions, @prepTime, @cookingTime, @difficulty, @tags,
-      @favorite, @source_url, @video_url, @source_imported_at, @folder_id, @ingredients, @steps, @nutrition, @creator_id, @creator_name, @created_at, @updated_at
+      @favorite, @source_url, @video_url, @source_imported_at, @folder_id, @ingredients, @steps, @sections, @bakingTimes, @tips, @nutrition, @creator_id, @creator_name, @created_at, @updated_at
     )
   `);
 }
@@ -346,6 +367,9 @@ function recipeDbParams(recipe, now) {
     folder_id: recipe.folderId,
     ingredients: JSON.stringify(recipe.ingredients),
     steps: JSON.stringify(recipe.steps),
+    sections: JSON.stringify(recipe.sections || []),
+    bakingTimes: JSON.stringify(recipe.bakingTimes || []),
+    tips: JSON.stringify(recipe.tips || []),
     nutrition: JSON.stringify(recipe.nutrition || {}),
     creator_id: recipe.creatorId || null,
     creator_name: recipe.creatorName || '',
@@ -382,6 +406,14 @@ function normalizeRecipeNutrition(input) {
 }
 
 function serializeRecipe(row) {
+  const parseArray = (value) => {
+    try {
+      const parsed = JSON.parse(value || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
   return {
     id: row.id,
     name: row.name,
@@ -397,8 +429,11 @@ function serializeRecipe(row) {
     videoUrl: row.video_url || '',
     sourceImportedAt: row.source_imported_at || '',
     folderId: row.folder_id,
-    ingredients: JSON.parse(row.ingredients_json || '[]'),
-    steps: JSON.parse(row.steps_json || '[]'),
+    ingredients: parseArray(row.ingredients_json),
+    steps: parseArray(row.steps_json),
+    sections: parseArray(row.sections_json),
+    bakingTimes: parseArray(row.baking_times_json),
+    tips: parseArray(row.tips_json),
     nutrition: normalizeRecipeNutrition(JSON.parse(row.nutrition_json || '{}')),
     creatorId: row.creator_id || '',
     creatorName: row.creator_name || '',
@@ -410,6 +445,22 @@ function serializeRecipe(row) {
 function normalizeRecipe(input) {
   const ingredients = Array.isArray(input.ingredients) ? input.ingredients : [];
   const steps = Array.isArray(input.steps) ? input.steps : [];
+  const sections = (Array.isArray(input.sections) ? input.sections : [])
+    .map(section => ({
+      title: clampString(section?.title || '', 120).trim(),
+      stepIndex: Math.max(0, Math.min(steps.length, Math.floor(Number(section?.stepIndex) || 0)))
+    }))
+    .filter(section => section.title);
+  const bakingTimes = (Array.isArray(input.bakingTimes) ? input.bakingTimes : [])
+    .map(time => ({
+      label: clampString(time?.label || 'Backzeit', 100).trim(),
+      duration: clampString(time?.duration || '', 100).trim(),
+      temperature: clampString(time?.temperature || '', 60).trim()
+    }))
+    .filter(time => time.duration || time.temperature);
+  const tips = (Array.isArray(input.tips) ? input.tips : [])
+    .map(tip => clampString(tip, 1000).trim())
+    .filter(Boolean);
   return {
     id: String(input.id || ''),
     name: clampString(input.name || 'Neues Rezept', 256),
@@ -426,6 +477,9 @@ function normalizeRecipe(input) {
     folderId: input.folderId ? clampString(input.folderId, 80) : null,
     ingredients: ingredients.map(normalizeIngredient),
     steps: steps.map((step) => clampString(step, 2000)),
+    sections,
+    bakingTimes,
+    tips,
     nutrition: normalizeRecipeNutrition(input.nutrition),
     creatorId: clampString(input.creatorId || '', 80),
     creatorName: clampString(input.creatorName || '', 80)
@@ -591,7 +645,10 @@ const profilePreferenceDefaults = {
   theme: 'system',
   nutritionBasis: 'per-serving',
   cookingFontSize: 'large',
-  unitConversionPrompts: 'ask'
+  unitConversionPrompts: 'ask',
+  editorSections: true,
+  editorBakingTimes: true,
+  editorTips: true
 };
 const profilePreferenceOptions = {
   recipeImageView: new Set(['background', 'banner', 'beside']),
@@ -602,7 +659,10 @@ const profilePreferenceOptions = {
   theme: new Set(['system', 'light', 'dark']),
   nutritionBasis: new Set(['per-serving', 'per-100g', 'per-100ml']),
   cookingFontSize: new Set(['small', 'normal', 'large']),
-  unitConversionPrompts: new Set(['ask', 'silent'])
+  unitConversionPrompts: new Set(['ask', 'silent']),
+  editorSections: new Set([true, false]),
+  editorBakingTimes: new Set([true, false]),
+  editorTips: new Set([true, false])
 };
 
 function normalizeProfilePreferences(input) {
@@ -857,6 +917,9 @@ app.put('/api/recipes/:id', requireAuth, (req, res) => {
       ingredients_json = @ingredients,
       nutrition_json = @nutrition,
       steps_json = @steps,
+      sections_json = @sections,
+      baking_times_json = @bakingTimes,
+      tips_json = @tips,
       updated_at = @updated_at
     WHERE id = @id
   `);
@@ -878,6 +941,9 @@ app.put('/api/recipes/:id', requireAuth, (req, res) => {
     ingredients: JSON.stringify(recipe.ingredients),
     nutrition: JSON.stringify(recipe.nutrition || {}),
     steps: JSON.stringify(recipe.steps),
+    sections: JSON.stringify(recipe.sections || []),
+    bakingTimes: JSON.stringify(recipe.bakingTimes || []),
+    tips: JSON.stringify(recipe.tips || []),
     updated_at: now
   });
 
