@@ -1431,6 +1431,9 @@
   <symbol id="fact-time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
   <symbol id="fact-level" viewBox="0 0 24 24"><path d="M4 20v-5h4v5zm6 0V10h4v10zm6 0V4h4v16z"/></symbol>
   <symbol id="fact-energy" viewBox="0 0 24 24"><path d="M13 2c1 6-5 7-4 12-2-1-2-3-2-5-5 6-3 13 5 13 7 0 10-7 6-13 0 3-2 4-3 5 1-4 2-7-2-12z"/></symbol>
+  <symbol id="fact-protein" viewBox="0 0 24 24"><path d="M3 9v6m4-9v12m10-12v12m4-9v6M3 12h4m0 0h10m0 0h4"/></symbol>
+  <symbol id="fact-carbs" viewBox="0 0 24 24"><path d="m3 21 13-13m-4 5c-4 0-5-3-5-6 4 0 6 3 5 6zm-4 4c3 1 7 0 8-4-4-1-7 1-8 4zm7-7c-1-4 1-7 5-8 1 4-1 7-5 8z"/></symbol>
+  <symbol id="fact-fat" viewBox="0 0 24 24"><path d="M12 2c-2 4-7 9-7 13a7 7 0 0 0 14 0c0-4-5-9-7-13z"/></symbol>
 </svg>
 
 <!-- ===== NAVIGATIONSLEISTE ===== -->
@@ -3584,10 +3587,18 @@
     const weightsKnown = ingredients.length && ingredients.every(item => ["g", "kg"].includes(String(item.unit).trim().toLowerCase()) && Number(item.amount) > 0);
     const weight = weightsKnown ? ingredients.reduce((sum, item) => sum + Number(item.amount) * (String(item.unit).trim().toLowerCase() === "kg" ? 1000 : 1), 0) : 0;
     const values = ingredients.map(calculateIngredientNutrients);
-    const rows = nutrientColumns.map(([key, label, unit]) => {
+    const nutrients = nutrientColumns.map(([key, label, unit]) => {
       const known = values.length && values.every(value => Number.isFinite(value[key]));
       const sum = known ? values.reduce((total, value) => total + value[key], 0) : null;
-      return `<tr><th scope="row">${label} (${unit})</th><td data-label="Gesamt">${nutrientText(sum)}</td><td data-label="Pro Portion">${nutrientText(known ? sum / portions : null)}</td><td data-label="Pro 100 g">${nutrientText(known && weight ? sum * 100 / weight : null)}</td></tr>`;
+      return { key, label, unit, sum, portion: known ? sum / portions : null };
+    });
+    const rows = nutrients.map(({ label, unit, sum, portion }) =>
+      `<tr><th scope="row">${label} (${unit})</th><td data-label="Gesamt">${nutrientText(sum)}</td><td data-label="Pro Portion">${nutrientText(portion)}</td><td data-label="Pro 100 g">${nutrientText(sum !== null && weight ? sum * 100 / weight : null)}</td></tr>`
+    ).join("");
+    const portionFacts = nutrients.filter(({ key }) => coreNutrientFields.includes(key)).map(({ key, label, unit, portion }) => {
+      const value = portion === null ? '<span aria-hidden="true">–</span><span class="sr-only">Angaben unvollständig</span>' : nutrientText(portion) + " " + unit;
+      return `<span class="portion-fact"><svg class="nav-icon fact-${key}" aria-hidden="true"><use href="#fact-${key === "kcal" ? "energy" : key}"/></svg>
+        <span>${label} <strong>${value}</strong></span></span>`;
     }).join("");
     els.editor.innerHTML = `<article class="recipe-sheet">
       <div class="recipe-heading ${recipe.imageUrl ? "has-photo" : ""}" data-photo-view="${escapeAttr(recipe.imageUrl ? state.recipeImageView : "banner")}">
@@ -3601,14 +3612,19 @@
           ${isSafeExternalUrl(recipe.sourceUrl) ? `<a href="${escapeAttr(recipe.sourceUrl)}" target="_blank" rel="noopener noreferrer">Rezeptquelle öffnen</a>` : ""}</div>
         </div>
       </div>
+      <details class="sheet-analysis"><summary>
+        <strong class="portion-title">Pro Portion</strong>
+        <span class="portion-facts">${portionFacts}</span>
+        <span class="analysis-toggle">Nährwertanalyse <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+      </summary><div class="table-wrapper"><table>
+        <thead><tr><th>Nährwert</th><th>Gesamt</th><th>Pro Portion</th><th>Pro 100 g¹</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <small>Bei Löffel-, Tassen- und Stückangaben verwendet das Kochbuch Näherungswerte. – = unvollständige Angaben. ¹ Bezogen auf das Zutatengewicht vor dem Garen. Die Spalte setzt Mengen in g oder kg voraus.</small>
+      </details>
       ${recipe.tags ? `<p class="sheet-tags">${escapeHtml(recipe.tags)}</p>` : ""}
       <div class="recipe-content"><section><h2>Zutaten</h2>
       ${ingredients.length ? `<ul class="sheet-ingredients">${ingredients.map(item => `<li><span>${escapeHtml(item.name)}</span><b>${escapeHtml(item.amount)} ${escapeHtml(item.unit)}</b></li>`).join("")}</ul>` : "<p>Keine Zutaten eingetragen.</p>"}</section>
       <section><h2>Zubereitung</h2>${steps.length ? `<ol class="sheet-steps">${steps.map(step => `<li>${escapeHtml(step)}</li>`).join("")}</ol>` : "<p>Keine Schritte eingetragen.</p>"}</section></div>
-      <details class="sheet-analysis"><summary>Nährwertanalyse</summary><div class="table-wrapper"><table>
-        <thead><tr><th>Nährwert</th><th>Gesamt</th><th>Pro Portion</th><th>Pro 100 g¹</th></tr></thead><tbody>${rows}</tbody></table></div>
-        <small>Bei Löffel-, Tassen- und Stückangaben verwendet das Kochbuch Näherungswerte. – = unvollständige Angaben. ¹ Bezogen auf das Zutatengewicht vor dem Garen. Die Spalte setzt Mengen in g oder kg voraus.</small>
-      </details></article>`;
+      </article>`;
     document.getElementById("sheetCook").addEventListener("click", openCookMode);
     document.getElementById("sheetEdit").addEventListener("click", () => {
       if (!ensureEditAccess()) return;

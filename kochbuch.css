@@ -147,8 +147,53 @@ body.dark-mode .empty-icon { background: rgba(231, 165, 105, .14); }
 .sheet-steps { padding-left: 1.6rem; }
 .sheet-steps li { padding: .2rem 0 .75rem .4rem; white-space: pre-line; }
 .sheet-steps li::marker { color: var(--primary); font-weight: bold; }
-.sheet-analysis { border-top: 1px solid var(--border); padding: 1rem 0; }
-.sheet-analysis summary { font-weight: bold; cursor: pointer; margin-bottom: .75rem; }
+.sheet-analysis { container-type: inline-size; border-bottom: 1px solid var(--border); }
+.sheet-analysis summary {
+ display: grid;
+ grid-template-columns: auto 1fr auto;
+ grid-template-areas: "title facts toggle";
+ gap: .6rem 1rem;
+ align-items: center;
+ padding: .65rem .75rem;
+ min-height: 48px;
+ cursor: pointer;
+}
+.sheet-analysis summary::-webkit-details-marker { display: none; }
+.sheet-analysis summary:hover { background-color: var(--bg); }
+.sheet-analysis summary:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.portion-title { grid-area: title; font-family: Georgia, serif; }
+.portion-facts { grid-area: facts; display: flex; justify-content: space-around; gap: .5rem; }
+.portion-fact { display: flex; align-items: center; gap: .45rem; font-size: .88rem; }
+.portion-fact strong { display: inline-block; font-variant-numeric: tabular-nums; }
+.fact-kcal { color: #b94f14; }
+.fact-protein { color: #257251; }
+.fact-carbs { color: #416cb0; }
+.fact-fat { color: #946815; }
+.dark-mode .fact-kcal { color: #ffaa70; }
+.dark-mode .fact-protein { color: #79d6ac; }
+.dark-mode .fact-carbs { color: #93b7ff; }
+.dark-mode .fact-fat { color: #f0c462; }
+.analysis-toggle {
+ grid-area: toggle;
+ justify-self: end;
+ display: inline-flex;
+ align-items: center;
+ gap: .3rem;
+ color: var(--text-muted);
+ font-size: .85rem;
+ font-weight: 600;
+}
+.sheet-analysis[open] .analysis-toggle svg { transform: rotate(180deg); }
+.sheet-analysis > small { display: block; padding: .5rem .75rem .8rem; color: var(--text-muted); }
+@container (max-width: 54rem) {
+ .sheet-analysis summary { grid-template-columns: 1fr auto; grid-template-areas: "title toggle" "facts facts"; }
+ .portion-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (max-width: 35rem) {
+ .portion-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+ .portion-fact { align-items: baseline; overflow-wrap: anywhere; }
+ .portion-fact svg { align-self: center; }
+}
 .sheet-analysis table { min-width: 330px; }
 .catalog-filters { align-items: end; margin: 1rem 0; }
 .catalog-filters label, .online-search-row label { display: grid; gap: .25rem; flex: 1 1 10rem; font-size: .87rem; }
