@@ -1726,34 +1726,39 @@
       <button class="close-btn" id="closeProfilesModal" aria-label="Profilverwaltung schließen">×</button>
       <h2 id="profilesTitle">Familienprofile</h2>
       <p class="muted">Jede Person meldet sich mit eigenem Passwort an. Favoriten bleiben persönlich, Rezepte gemeinsam.</p>
-      <form id="addProfileForm" class="profile-create-form">
-        <label>Name <input id="newProfileName" maxlength="80" autocomplete="off" required /></label>
-        <label>Startpasswort
-          <span class="password-field">
-            <input id="newProfilePassword" type="password" minlength="8" maxlength="256" autocomplete="new-password" required />
-            <button type="button" class="password-toggle" data-password-toggle="newProfilePassword" aria-label="Passwort anzeigen"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></button>
-          </span>
-        </label>
-        <button type="submit">Profil hinzufügen</button>
-      </form>
-      <p id="profilesFeedback" class="muted" role="status"></p>
-      <div id="profileList" class="profile-list"></div>
-      <section class="recipe-assignment" aria-labelledby="recipeAssignmentTitle">
-        <h3 id="recipeAssignmentTitle">Rezeptersteller nachträglich zuordnen</h3>
-        <p class="muted">Für ältere Rezepte ohne Login kannst du hier den ursprünglichen Ersteller ergänzen. Diese Zuordnung wird beim späteren Bearbeiten nicht überschrieben.</p>
-        <form id="recipeAssignmentForm" class="recipe-assignment-form">
-          <label>Rezept
-            <select id="recipeAssignmentRecipe" required></select>
-          </label>
-          <label>Ersteller
-            <select id="recipeAssignmentProfile">
-              <option value="">Keine Zuordnung</option>
-            </select>
-          </label>
-          <button type="submit" class="secondary">Zuordnung speichern</button>
-        </form>
-        <p id="recipeAssignmentFeedback" class="muted" role="status"></p>
-      </section>
+      <div class="profile-manager-layout">
+        <section class="profile-manager-section" aria-labelledby="profileListTitle">
+          <h3 id="profileListTitle">Profile</h3>
+          <form id="addProfileForm" class="profile-create-form">
+            <label>Name <input id="newProfileName" maxlength="80" autocomplete="off" required /></label>
+            <label>Startpasswort
+              <span class="password-field">
+                <input id="newProfilePassword" type="password" minlength="8" maxlength="256" autocomplete="new-password" required />
+                <button type="button" class="password-toggle" data-password-toggle="newProfilePassword" aria-label="Passwort anzeigen"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></button>
+              </span>
+            </label>
+            <button type="submit">Profil hinzufügen</button>
+          </form>
+          <p id="profilesFeedback" class="muted" role="status"></p>
+          <div id="profileList" class="profile-list"></div>
+        </section>
+        <section class="recipe-assignment" aria-labelledby="recipeAssignmentTitle">
+          <h3 id="recipeAssignmentTitle">Rezeptersteller zuordnen</h3>
+          <p class="muted">Für ältere Rezepte ohne Login kannst du hier den ursprünglichen Ersteller ergänzen. Diese Zuordnung wird beim späteren Bearbeiten nicht überschrieben.</p>
+          <form id="recipeAssignmentForm" class="recipe-assignment-form">
+            <label>Rezept
+              <select id="recipeAssignmentRecipe" required></select>
+            </label>
+            <label>Ersteller
+              <select id="recipeAssignmentProfile">
+                <option value="">Keine Zuordnung</option>
+              </select>
+            </label>
+            <button type="submit" class="secondary">Zuordnung speichern</button>
+          </form>
+          <p id="recipeAssignmentFeedback" class="muted" role="status"></p>
+        </section>
+      </div>
     </div>
   </div>
 

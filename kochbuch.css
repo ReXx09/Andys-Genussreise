@@ -619,9 +619,29 @@ body.dark-mode .user-menu-dropdown {
 #searchInput { width: 100%; padding-left: 4px; border: 0; background: transparent; box-shadow: none; }
 #searchInput:focus { box-shadow: none; }
 .profile-manager {
- width: min(94vw, 680px);
+ width: min(96vw, 1080px);
  max-height: 88vh;
  overflow: auto;
+}
+.profile-manager-layout {
+ display: grid;
+ grid-template-columns: minmax(0, 1.12fr) minmax(320px, .88fr);
+ gap: 22px;
+ align-items: start;
+ margin-top: 18px;
+}
+.profile-manager-section,
+.recipe-assignment {
+ min-width: 0;
+ padding: 18px;
+ border: 1px solid var(--border);
+ border-radius: 16px;
+ background: var(--bg);
+}
+.profile-manager-section h3,
+.recipe-assignment h3 {
+ margin: 0 0 7px;
+ font-size: 1.08rem;
 }
 .profile-create-form {
  display: grid;
@@ -656,7 +676,14 @@ body.dark-mode .user-menu-dropdown {
  color: var(--text);
  box-shadow: none;
 }
-.profile-list { display: grid; gap: 9px; margin-top: 10px; }
+.profile-list {
+ display: grid;
+ gap: 10px;
+ max-height: 55vh;
+ overflow-y: auto;
+ margin-top: 12px;
+ padding-right: 3px;
+}
 .profile-row {
  padding: 11px 12px;
  border: 1px solid var(--border);
@@ -674,17 +701,11 @@ body.dark-mode .user-menu-dropdown {
 }
 .profile-reset-form { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: end; gap: 7px; }
 .recipe-assignment {
- margin-top: 18px;
- padding-top: 16px;
- border-top: 1px solid var(--border);
-}
-.recipe-assignment h3 {
- margin: 0 0 6px;
- font-size: 1rem;
+ margin-top: 0;
 }
 .recipe-assignment-form {
  display: grid;
- grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) auto;
+ grid-template-columns: 1fr;
  align-items: end;
  gap: 9px;
  margin-top: 12px;
@@ -821,8 +842,8 @@ body.dark-mode .password-toggle { background: #30333a; color: var(--text); }
  .header-filter-menu { width: 100%; }
  .nav-bar .profile-button { padding-inline: 9px; max-width: 145px; }
  #recipeToolbar { padding: 5px 8px; margin: 4px 0; }
+ .profile-manager-layout { grid-template-columns: 1fr; gap: 14px; }
  .profile-create-form { grid-template-columns: 1fr; }
- .recipe-assignment-form { grid-template-columns: 1fr; }
  .profile-reset-form { grid-template-columns: minmax(0,1fr) auto; }
  .profile-reset-form .password-field { grid-column: 1/-1; }
  .profile-reset-form [type=submit] { grid-column: 1; }
@@ -837,6 +858,8 @@ body.dark-mode .password-toggle { background: #30333a; color: var(--text); }
  .nav-bar .profile-button > span:first-child { font-size: 1.1rem; }
  .header-filter { order: 6; }
  .profile-manager { padding: 18px 13px; }
+ .profile-manager-section,
+ .recipe-assignment { padding: 14px; }
  .profile-row { padding: 9px; }
  [data-layout=tiles] .recipe-card-photo { height: 150px; }
  .recipe-hero-image { max-height: 210px; }

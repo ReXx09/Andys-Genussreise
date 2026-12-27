@@ -12,6 +12,7 @@
 - Bearbeitungen von Rezepten und Bildern bewahren die ursprüngliche Erstellerzuordnung. Admins können ältere Rezepte in der Profilverwaltung nachträglich einem Familienprofil zuordnen oder die Zuordnung entfernen.
 - Paket 1 der persönlichen Profileinstellungen ergänzt: Standardansicht, Sortierung, Filter, Startansicht, Theme, Nährwertbasis und Kochmodus-Schriftgröße werden pro Profil gespeichert.
 - Der Rezeptheader übernimmt jetzt auch ältere direkte Nährwertformate. Importierte Werte werden in den Kennzahlen angezeigt; die gewählte Nährwertbasis steuert die Headerdarstellung.
+- Die Admin-Profilverwaltung ist auf breiten Bildschirmen jetzt größer und in getrennte Bereiche für Profile und Rezeptersteller-Zuordnung gegliedert. Auf kleinen Fenstern bleibt sie einspaltig und scrollbar.
 
 ---
 
