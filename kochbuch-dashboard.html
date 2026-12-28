@@ -1746,10 +1746,10 @@
           <option value="ask">Vor der Berechnung nachfragen</option>
           <option value="silent">Keine Dialoge, Näherungswerte verwenden</option>
         </select>
-        <span class="profile-settings-subtitle">Werkzeuge im Erstellermodus</span>
+        <span class="profile-settings-subtitle">Abschnitts-Trenner und Werkzeuge</span>
         <label class="checkbox-label">
           <input type="checkbox" id="profileEditorSections" />
-          <span>Abschnitte in der Zubereitung anzeigen</span>
+          <span>Abschnitts-Trenner anzeigen</span>
         </label>
         <label class="checkbox-label">
           <input type="checkbox" id="profileEditorBakingTimes" />
@@ -3526,7 +3526,7 @@
         <div class="muted">${escapeHtml(recipe.category || "Kategorie")} · ${Number(recipe.portions) || 1} Portionen</div>
       </div>
       <div class="cook-step" data-font-size="${escapeAttr(state.cookingFontSize)}">
-        ${currentStep.section ? `<h3>${escapeHtml(currentStep.section)}</h3>` : ""}
+        ${state.editorSections && currentStep.section ? `<h3>${escapeHtml(currentStep.section)}</h3>` : ""}
         <div class="muted">Schritt ${index + 1} von ${safeSteps.length}</div>
         <p>${escapeHtml(currentStep.text)}</p>
         ${currentStep.tips.map(tip => `<aside class="recipe-extra recipe-tips"><strong>Tipp</strong><p>${escapeHtml(tip)}</p></aside>`).join("")}
@@ -4152,7 +4152,9 @@
 
   function renderInstructionContent(recipe, listClass = "") {
     let number = 0;
-    const items = RecipeInstructions.getItems(recipe).filter(item => normalizeText(item.text));
+    const items = RecipeInstructions.getItems(recipe)
+      .filter(item => state.editorSections || item.type !== "section")
+      .filter(item => normalizeText(item.text));
     if (!items.length) return "<p>Keine Schritte eingetragen.</p>";
     return items.map(item => {
       if (item.type === "section") return `<h3 class="instruction-section-heading"><span>${escapeHtml(item.text)}</span></h3>`;
