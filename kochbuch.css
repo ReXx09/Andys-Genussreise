@@ -140,6 +140,12 @@ body.dark-mode .empty-icon { background: rgba(231, 165, 105, .14); }
 .sheet-actions, .catalog-filters { display: flex; gap: .65rem; flex-wrap: wrap; align-items: center; }
 .sheet-actions { margin-top: 1rem; }
 .sheet-actions a { color: var(--text); }
+.ingredient-calculator { margin: 0 0 1.1rem; padding: .8rem; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
+.ingredient-calculator-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.ingredient-calculator-heading h3 { margin: 0; font-size: 1rem; }
+.ingredient-calculator-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin-top: .65rem; }
+.ingredient-calculator-grid label { display: grid; gap: .25rem; font-size: .82rem; }
+.ingredient-calculator-hint { margin: .55rem 0 0; font-size: .78rem; }
 .recipe-content { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.2fr); gap: 1.5rem; padding: 1.5rem .3rem; }
 .sheet-tags, .catalog-count { margin: .75rem 0; }
 .sheet-ingredients { list-style: none; }
@@ -1113,6 +1119,7 @@ body.dark-mode .password-toggle { background: #30333a; color: var(--text); }
  .recipe-heading p { margin: 0; font-size: .83rem; }
  .sheet-actions { margin-top: 8px; gap: 6px; }
  .sheet-actions button { padding: 6px 9px; font-size: .85rem; }
+ .ingredient-calculator-grid { grid-template-columns: 1fr; }
  .recipe-content { padding: 12px 0; gap: 14px; overflow-wrap: anywhere; }
  .recipe-content h2 { font-size: 1.2rem; margin-bottom: 4px; }
  .sheet-ingredients { padding: 0; }

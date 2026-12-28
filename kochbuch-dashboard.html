@@ -2202,6 +2202,7 @@
     editorSections: true,
     editorBakingTimes: true,
     editorTips: true,
+    quantityScale: { recipeId: null, mode: "portions", targetPortions: null, ingredientIndex: null, targetAmount: null },
     cookStepIndex: 0,
     nutrientGroup: "alle",
     nutrientCategory: "alle",
@@ -3497,8 +3498,8 @@
     return `${(lastSpace > available * 0.6 ? shortened.slice(0, lastSpace) : shortened).trimEnd()}…`;
   }
 
-  function openCookMode() {
-    const recipe = selectedRecipe();
+  function openCookMode(recipeOverride = selectedRecipe()) {
+    const recipe = recipeOverride;
     if (!recipe) {
       showToast("Bitte zuerst ein Rezept auswählen.", "info");
       return;
@@ -3590,6 +3591,132 @@
       zehen: "zehe"
     };
     return aliases[unit] || unit;
+  }
+
+  const quantityScaleUnits = {
+    mg: { factor: 1, baseUnit: "mg", displayUnit: "mg" },
+    g: { factor: 1, baseUnit: "g", displayUnit: "g" },
+    kg: { factor: 1000, baseUnit: "g", displayUnit: "g" },
+    ml: { factor: 1, baseUnit: "ml", displayUnit: "ml" },
+    cl: { factor: 10, baseUnit: "ml", displayUnit: "ml" },
+    dl: { factor: 100, baseUnit: "ml", displayUnit: "ml" },
+    l: { factor: 1000, baseUnit: "ml", displayUnit: "ml" }
+  };
+
+  function quantityScaleDescriptor(unit) {
+    return quantityScaleUnits[normalizeIngredientUnit(unit)] || null;
+  }
+
+  function quantityScaleOptions(recipe) {
+    return (recipe.ingredients || []).map((ingredient, index) => {
+      const descriptor = quantityScaleDescriptor(ingredient.unit);
+      const amount = Number(ingredient.amount);
+      if (!descriptor || !Number.isFinite(amount) || amount <= 0 || !normalizeText(ingredient.name)) return null;
+      return {
+        index,
+        name: ingredient.name,
+        unit: descriptor.baseUnit,
+        displayUnit: descriptor.displayUnit,
+        baseAmount: amount * descriptor.factor,
+        originalAmount: amount,
+        originalUnit: ingredient.unit
+      };
+    }).filter(Boolean);
+  }
+
+  function createQuantityScaleState(recipe) {
+    const option = quantityScaleOptions(recipe)[0] || null;
+    return {
+      recipeId: recipe.id,
+      mode: "portions",
+      targetPortions: Math.max(0.1, Number(recipe.portions) || 1),
+      ingredientIndex: option?.index ?? null,
+      targetAmount: option?.baseAmount ?? null
+    };
+  }
+
+  function quantityScaleState(recipe) {
+    if (state.quantityScale?.recipeId === recipe.id) return state.quantityScale;
+    return createQuantityScaleState(recipe);
+  }
+
+  function quantityScaleFactor(recipe) {
+    const scale = quantityScaleState(recipe);
+    if (scale.mode === "ingredient") {
+      const option = quantityScaleOptions(recipe).find(item => item.index === Number(scale.ingredientIndex));
+      const target = Number(scale.targetAmount);
+      if (option && Number.isFinite(target) && target > 0) return target / option.baseAmount;
+      return 1;
+    }
+    const targetPortions = Number(scale.targetPortions);
+    const portions = Number(recipe.portions) || 1;
+    return Number.isFinite(targetPortions) && targetPortions > 0 ? targetPortions / portions : 1;
+  }
+
+  function formatIngredientAmount(value) {
+    return Number(value).toLocaleString("de-DE", { maximumFractionDigits: 2 });
+  }
+
+  function formatInputNumber(value) {
+    return Number.isFinite(Number(value)) ? String(Number(Number(value).toFixed(2))) : "";
+  }
+
+  function scaleRecipeForDisplay(recipe) {
+    const factor = quantityScaleFactor(recipe);
+    if (Math.abs(factor - 1) < 0.000001) return recipe;
+    return {
+      ...recipe,
+      portions: (Number(recipe.portions) || 1) * factor,
+      ingredients: (recipe.ingredients || []).map(ingredient => {
+        const amount = Number(ingredient.amount);
+        if (!Number.isFinite(amount) || amount <= 0) return { ...ingredient };
+        const descriptor = quantityScaleDescriptor(ingredient.unit);
+        if (!descriptor) return { ...ingredient, amount: amount * factor };
+        return {
+          ...ingredient,
+          amount: amount * descriptor.factor * factor,
+          unit: descriptor.displayUnit
+        };
+      })
+    };
+  }
+
+  function renderQuantityCalculator(recipe) {
+    const scale = quantityScaleState(recipe);
+    const options = quantityScaleOptions(recipe);
+    const selectedOption = options.find(item => item.index === Number(scale.ingredientIndex)) || options[0] || null;
+    const factor = quantityScaleFactor(recipe);
+    const mode = scale.mode === "ingredient" && selectedOption ? "ingredient" : "portions";
+    return `<section class="ingredient-calculator" id="ingredientCalculator" aria-labelledby="ingredientCalculatorTitle">
+      <div class="ingredient-calculator-heading">
+        <h3 id="ingredientCalculatorTitle">Mengenrechner</h3>
+        <button type="button" class="secondary small" id="resetQuantityScale">Originalmengen</button>
+      </div>
+      <div class="ingredient-calculator-grid">
+        <label>Umrechnen nach
+          <select id="quantityScaleMode">
+            <option value="portions" ${mode === "portions" ? "selected" : ""}>Portionen</option>
+            <option value="ingredient" ${mode === "ingredient" ? "selected" : ""} ${options.length ? "" : "disabled"}>Hauptzutat</option>
+          </select>
+        </label>
+        ${mode === "portions"
+          ? `<label>Zielportionen
+              <input id="quantityScalePortions" type="number" min="0.1" step="0.1" value="${formatInputNumber(scale.targetPortions)}">
+            </label>`
+          : `<label>Hauptzutat
+              <select id="quantityScaleIngredient">${options.map(option =>
+                `<option value="${option.index}" ${option.index === selectedOption.index ? "selected" : ""}>${escapeHtml(option.name)} (${formatIngredientAmount(option.originalAmount)} ${escapeHtml(option.originalUnit || option.displayUnit)})</option>`
+              ).join("")}</select>
+            </label>
+            <label>Zielmenge (${escapeHtml(selectedOption.displayUnit)})
+              <input id="quantityScaleAmount" type="number" min="0.01" step="0.01" value="${formatInputNumber(scale.targetAmount ?? selectedOption.baseAmount)}">
+            </label>`
+        }
+      </div>
+      <p class="muted ingredient-calculator-hint">${mode === "ingredient" && selectedOption
+        ? `Faktor ${formatIngredientAmount(factor)} · Alle Mengen werden proportional angepasst.`
+        : "Die Originalmengen bleiben gespeichert und werden nur für diese Ansicht angepasst."}</p>
+    </section>`;
   }
 
   function resolveIngredientQuantity(ingredient, values) {
@@ -3919,6 +4046,8 @@
     overviewFocus = id;
     state.selectedId = id;
     state.editRecipeId = null;
+    const recipe = state.recipes.find(item => item.id === id);
+    state.quantityScale = recipe ? createQuantityScaleState(recipe) : { recipeId: null, mode: "portions", targetPortions: null, ingredientIndex: null, targetAmount: null };
     state.cookStepIndex = 0;
     rememberLastRecipe(id);
     writeLocalState();
@@ -4083,19 +4212,20 @@
   }
 
   function renderRecipePage(recipe) {
-    const ingredients = recipe.ingredients.filter(item => normalizeText(item.name));
-    const portions = Math.max(1, Number(recipe.portions) || 1);
+    const displayRecipe = scaleRecipeForDisplay(recipe);
+    const ingredients = displayRecipe.ingredients.filter(item => normalizeText(item.name));
+    const portions = Math.max(0.1, Number(displayRecipe.portions) || 1);
     const weightsKnown = ingredients.length && ingredients.every(item => ["g", "kg"].includes(String(item.unit).trim().toLowerCase()) && Number(item.amount) > 0);
     const weight = weightsKnown ? ingredients.reduce((sum, item) => sum + Number(item.amount) * (String(item.unit).trim().toLowerCase() === "kg" ? 1000 : 1), 0) : 0;
     const values = ingredients.map(calculateIngredientNutrients);
-    const totalValues = totalNutrition(recipe);
-    const portionValues = perPortion(recipe);
-    const summaryValues = nutritionValuesForBasis(recipe, state.nutritionBasis);
+    const totalValues = totalNutrition(displayRecipe);
+    const portionValues = perPortion(displayRecipe);
+    const summaryValues = nutritionValuesForBasis(displayRecipe, state.nutritionBasis);
     const summaryLabel = nutritionBasisLabel(state.nutritionBasis);
     const nutrients = nutrientColumns.map(([key, label, unit]) => {
       const calculatedKnown = values.length && values.every(value => Number.isFinite(value[key]));
       const calculatedSum = calculatedKnown ? values.reduce((total, value) => total + value[key], 0) : null;
-      const imported = Number.isFinite(importedNutritionForServing(recipe)[key]);
+      const imported = Number.isFinite(importedNutritionForServing(displayRecipe)[key]);
       return {
         key,
         label,
@@ -4116,16 +4246,16 @@
         <span>${label} <strong>${value}</strong></span></span>`;
     }).join("");
     els.editor.innerHTML = `<article class="recipe-sheet">
-      <div class="recipe-heading ${recipe.imageUrl ? "has-photo" : ""}" data-photo-view="${escapeAttr(recipe.imageUrl ? state.recipeImageView : "banner")}">
-        ${recipe.imageUrl ? `<img class="recipe-hero-image" src="${escapeAttr(recipe.imageUrl)}" alt="Foto von ${escapeAttr(recipe.name)}">` : ""}
-        ${recipe.creatorName ? `<span class="recipe-watermark" title="Erstellt von ${escapeAttr(recipe.creatorName)}">© ${escapeHtml(recipe.creatorName)}</span>` : ""}
+      <div class="recipe-heading ${displayRecipe.imageUrl ? "has-photo" : ""}" data-photo-view="${escapeAttr(displayRecipe.imageUrl ? state.recipeImageView : "banner")}">
+        ${displayRecipe.imageUrl ? `<img class="recipe-hero-image" src="${escapeAttr(displayRecipe.imageUrl)}" alt="Foto von ${escapeAttr(displayRecipe.name)}">` : ""}
+        ${displayRecipe.creatorName ? `<span class="recipe-watermark" title="Erstellt von ${escapeAttr(displayRecipe.creatorName)}">© ${escapeHtml(displayRecipe.creatorName)}</span>` : ""}
         <div class="recipe-heading-content">
-        <p>${escapeHtml([getFolderName(recipe.folderId), recipe.category].filter(Boolean).join(" / "))}</p>
-        <h1>${escapeHtml(recipe.name)}</h1>
-        <p>${portions} Portionen · ${escapeHtml(recipe.difficulty)}${recipe.prepTime ? " · Vorbereitung " + escapeHtml(recipe.prepTime) : ""}${recipe.cookingTime ? " · Kochzeit " + escapeHtml(recipe.cookingTime) : ""}</p>
+        <p>${escapeHtml([getFolderName(displayRecipe.folderId), displayRecipe.category].filter(Boolean).join(" / "))}</p>
+        <h1>${escapeHtml(displayRecipe.name)}</h1>
+        <p>${formatIngredientAmount(portions)} Portionen · ${escapeHtml(displayRecipe.difficulty)}${displayRecipe.prepTime ? " · Vorbereitung " + escapeHtml(displayRecipe.prepTime) : ""}${displayRecipe.cookingTime ? " · Kochzeit " + escapeHtml(displayRecipe.cookingTime) : ""}</p>
         <div class="sheet-actions"><button id="sheetCook">Kochmodus starten</button><button id="sheetEdit" class="secondary">Bearbeiten</button>
-          ${isSafeExternalUrl(recipe.videoUrl) ? `<a href="${escapeAttr(recipe.videoUrl)}" target="_blank" rel="noopener noreferrer">Video ansehen</a>` : ""}
-          ${isSafeExternalUrl(recipe.sourceUrl) ? `<a href="${escapeAttr(recipe.sourceUrl)}" target="_blank" rel="noopener noreferrer">Rezeptquelle öffnen</a>` : ""}</div>
+          ${isSafeExternalUrl(displayRecipe.videoUrl) ? `<a href="${escapeAttr(displayRecipe.videoUrl)}" target="_blank" rel="noopener noreferrer">Video ansehen</a>` : ""}
+          ${isSafeExternalUrl(displayRecipe.sourceUrl) ? `<a href="${escapeAttr(displayRecipe.sourceUrl)}" target="_blank" rel="noopener noreferrer">Rezeptquelle öffnen</a>` : ""}</div>
         </div>
       </div>
       <details class="sheet-analysis"><summary>
@@ -4134,20 +4264,58 @@
         <span class="analysis-toggle">Nährwertanalyse <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
       </summary><div class="table-wrapper"><table>
         <thead><tr><th>Nährwert</th><th>Gesamt</th><th>Pro Portion</th><th>Pro 100 g/ml¹</th></tr></thead><tbody>${rows}</tbody></table></div>
-        <small>${recipe.nutrition ? `Quelle: ${escapeHtml(recipe.nutrition.source === "json-ld" ? "JSON-LD der Rezeptseite" : recipe.nutrition.source)} · Bezugsgröße: ${escapeHtml(recipe.nutrition.basis || "unbekannt")}. ` : ""}TL/EL/Tasse werden bei Volumenwerten direkt und bei festen Zutaten näherungsweise umgerechnet; Stück- und unklare Einheiten bleiben ohne Einzelgewicht unvollständig. – = unbekannt. ¹ Aus bekannten Zutatenmengen vor dem Garen berechnet.</small>
+        <small>${displayRecipe.nutrition ? `Quelle: ${escapeHtml(displayRecipe.nutrition.source === "json-ld" ? "JSON-LD der Rezeptseite" : displayRecipe.nutrition.source)} · Bezugsgröße: ${escapeHtml(displayRecipe.nutrition.basis || "unbekannt")}. ` : ""}TL/EL/Tasse werden bei Volumenwerten direkt und bei festen Zutaten näherungsweise umgerechnet; Stück- und unklare Einheiten bleiben ohne Einzelgewicht unvollständig. – = unbekannt. ¹ Aus bekannten Zutatenmengen vor dem Garen berechnet.</small>
       </details>
-      ${recipe.tags ? `<p class="sheet-tags">${escapeHtml(recipe.tags)}</p>` : ""}
-      <div class="recipe-content"><section><h2>Zutaten</h2>
-      ${ingredients.length ? `<ul class="sheet-ingredients">${ingredients.map(item => `<li><span>${escapeHtml(item.name)}</span><b>${escapeHtml(item.amount)} ${escapeHtml(item.unit)}</b></li>`).join("")}</ul>` : "<p>Keine Zutaten eingetragen.</p>"}</section>
-      <section><h2>Zubereitung</h2>${renderInstructionContent(recipe, "sheet-steps")}${renderRecipeExtras(recipe)}</section></div>
+      ${displayRecipe.tags ? `<p class="sheet-tags">${escapeHtml(displayRecipe.tags)}</p>` : ""}
+      <div class="recipe-content"><section><h2>Zutaten</h2>${renderQuantityCalculator(recipe)}
+      ${ingredients.length ? `<ul class="sheet-ingredients">${ingredients.map(item => `<li><span>${escapeHtml(item.name)}</span><b>${formatIngredientAmount(item.amount)} ${escapeHtml(item.unit)}</b></li>`).join("")}</ul>` : "<p>Keine Zutaten eingetragen.</p>"}</section>
+      <section><h2>Zubereitung</h2>${renderInstructionContent(displayRecipe, "sheet-steps")}${renderRecipeExtras(displayRecipe)}</section></div>
       </article>`;
-    document.getElementById("sheetCook").addEventListener("click", openCookMode);
+    document.getElementById("sheetCook").addEventListener("click", () => openCookMode(displayRecipe));
     document.getElementById("sheetEdit").addEventListener("click", () => {
       if (!ensureEditAccess()) return;
       state.editRecipeId = recipe.id;
       renderEditor();
     });
-    updatePrintArea(recipe);
+    const scale = quantityScaleState(recipe);
+    const rerenderQuantityScale = () => window.setTimeout(() => renderRecipePage(recipe), 0);
+    document.getElementById("quantityScaleMode")?.addEventListener("change", event => {
+      const factor = quantityScaleFactor(recipe);
+      state.quantityScale = { ...scale, mode: event.target.value };
+      if (event.target.value === "portions") {
+        state.quantityScale.targetPortions = (Number(recipe.portions) || 1) * factor;
+      } else {
+        const option = quantityScaleOptions(recipe).find(item => item.index === Number(state.quantityScale.ingredientIndex))
+          || quantityScaleOptions(recipe)[0];
+        state.quantityScale.ingredientIndex = option?.index ?? null;
+        state.quantityScale.targetAmount = option ? option.baseAmount * factor : null;
+      }
+      rerenderQuantityScale();
+    });
+    document.getElementById("quantityScalePortions")?.addEventListener("change", event => {
+      state.quantityScale = { ...scale, mode: "portions", targetPortions: Number(event.target.value) };
+      rerenderQuantityScale();
+    });
+    document.getElementById("quantityScaleIngredient")?.addEventListener("change", event => {
+      const factor = quantityScaleFactor(recipe);
+      const option = quantityScaleOptions(recipe).find(item => item.index === Number(event.target.value));
+      state.quantityScale = {
+        ...scale,
+        mode: "ingredient",
+        ingredientIndex: option?.index ?? null,
+        targetAmount: option ? option.baseAmount * factor : null
+      };
+      rerenderQuantityScale();
+    });
+    document.getElementById("quantityScaleAmount")?.addEventListener("change", event => {
+      state.quantityScale = { ...scale, mode: "ingredient", targetAmount: Number(event.target.value) };
+      rerenderQuantityScale();
+    });
+    document.getElementById("resetQuantityScale")?.addEventListener("click", () => {
+      state.quantityScale = createQuantityScaleState(recipe);
+      rerenderQuantityScale();
+    });
+    updatePrintArea(displayRecipe);
   }
 
   function renderInstructionContent(recipe, listClass = "") {
