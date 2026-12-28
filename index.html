@@ -1464,6 +1464,10 @@
       <option value="schwer">Schwer</option>
     </select>
   </div>
+  <div id="collectionControls" class="collection-controls nav-collection-controls">
+    <div id="folderList" class="folder-list"></div>
+    <label class="sort-label">Sortierung <select id="recipeSort"><option value="name">Name A–Z</option><option value="time">Kürzeste Dauer</option><option value="kcal">Wenigste kcal pro Portion</option></select></label>
+  </div>
   <span class="spacer"></span>
   <div class="user-menu">
     <button id="openLoginBtn" class="ghost profile-button" type="button" aria-expanded="false" aria-controls="navActions" aria-label="Benutzermenü">
@@ -1515,6 +1519,18 @@
 <main>
   <!-- ===== TOOLBAR ===== -->
   <section class="toolbar no-print" id="recipeToolbar">
+    <div class="collection-heading">
+      <h2>Rezeptsammlung</h2>
+      <div class="collection-actions">
+        <button id="newRecipeBtn">＋ Neu</button>
+        <button id="newFolderBtn" class="secondary">Ordner</button>
+      </div>
+      <div id="recipeViews" role="group" aria-label="Ansicht der Rezepte">
+        <button data-layout="tiles" aria-pressed="false"><span aria-hidden="true">▦</span> Große Kacheln</button>
+        <button data-layout="list" aria-pressed="true"><span aria-hidden="true">☷</span> Listen-Kacheln</button>
+        <button data-layout="table" aria-pressed="false"><span aria-hidden="true">▤</span> Tabelle</button>
+      </div>
+    </div>
     <label class="recipe-search">
       <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
       <input id="searchInput" type="search" aria-label="Rezepte durchsuchen" placeholder="Rezept oder Zutat suchen" class="medium" />
@@ -1525,22 +1541,6 @@
   <div class="workspace-scroll-card">
   <section class="grid">
     <aside class="panel no-print" id="recipeListPanel">
-      <div class="collection-heading">
-        <h2>Rezeptsammlung</h2>
-        <div class="collection-actions">
-          <button id="newRecipeBtn">＋ Neu</button>
-          <button id="newFolderBtn" class="secondary">Ordner</button>
-        </div>
-        <div id="recipeViews" role="group" aria-label="Ansicht der Rezepte">
-          <button data-layout="tiles" aria-pressed="false"><span aria-hidden="true">▦</span> Große Kacheln</button>
-          <button data-layout="list" aria-pressed="true"><span aria-hidden="true">☷</span> Listen-Kacheln</button>
-          <button data-layout="table" aria-pressed="false"><span aria-hidden="true">▤</span> Tabelle</button>
-        </div>
-      </div>
-      <div id="collectionControls" class="collection-controls">
-        <div id="folderList" class="folder-list"></div>
-        <label class="sort-label">Sortierung <select id="recipeSort"><option value="name">Name A–Z</option><option value="time">Kürzeste Dauer</option><option value="kcal">Wenigste kcal pro Portion</option></select></label>
-      </div>
       <!-- Rezeptliste -->
       <div id="recipeList" class="recipe-list" data-layout="list"></div>
     </aside>
@@ -6188,7 +6188,7 @@
     });
     if (view === "recipes") {
       els.workspaceGrid?.classList.remove("nutrients-layout");
-      els.recipeToolbar.style.display = "flex";
+      els.recipeToolbar.style.display = "";
       els.recipeListPanel.style.display = "";
       configureBottomActionBar();
       render();

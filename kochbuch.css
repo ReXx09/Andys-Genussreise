@@ -606,7 +606,41 @@ body.dark-mode .user-menu-dropdown {
  text-overflow: ellipsis;
  white-space: nowrap;
 }
-#recipeToolbar { justify-content: flex-start; }
+#recipeToolbar {
+ display: grid;
+ grid-template-columns: minmax(0, 1fr);
+ gap: 8px;
+ justify-content: stretch;
+ padding: 10px 12px;
+}
+#recipeToolbar .collection-heading {
+ display: flex;
+ align-items: center;
+ gap: 8px 12px;
+ min-width: 0;
+ margin: 0;
+}
+#recipeToolbar .collection-heading h2 {
+ margin: 0;
+ font-size: clamp(1.15rem, 2.4vw, 1.55rem);
+}
+#recipeToolbar .collection-actions {
+ margin: 0;
+ gap: 6px;
+}
+#recipeToolbar .collection-actions button,
+#recipeToolbar #recipeViews button {
+ min-height: 36px;
+ padding: 6px 10px;
+}
+#recipeToolbar #recipeViews {
+ margin-left: auto;
+}
+#recipeToolbar .recipe-search {
+ order: -1;
+ max-width: none;
+ min-width: 0;
+}
 #recipeToolbar .recipe-search {
  display: flex;
  align-items: center;
@@ -621,6 +655,37 @@ body.dark-mode .user-menu-dropdown {
 }
 #searchInput { width: 100%; padding-left: 4px; border: 0; background: transparent; box-shadow: none; }
 #searchInput:focus { box-shadow: none; }
+.nav-collection-controls {
+ display: grid;
+ gap: 8px;
+ width: 100%;
+ margin: 0 0 4px;
+ padding: 0 10px;
+}
+.nav-collection-controls .folder-list,
+.nav-collection-controls .folder-select-label,
+.nav-collection-controls .sort-label {
+ min-width: 0;
+ margin: 0;
+}
+.nav-collection-controls .folder-select-label,
+.nav-collection-controls .sort-label {
+ display: grid;
+ gap: 4px;
+ color: var(--text-muted);
+ font-size: .72rem;
+ font-weight: 700;
+}
+.nav-collection-controls select {
+ width: 100%;
+ min-width: 0;
+ padding-inline: 8px;
+ font-size: .84rem;
+}
+body:not(.recipe-overview) .nav-collection-controls,
+body.view-nutrients .nav-collection-controls {
+ display: none;
+}
 .profile-manager {
  width: min(96vw, 1080px);
  max-width: min(96vw, 1080px);
@@ -979,9 +1044,15 @@ body.dark-mode .password-toggle { background: #30333a; color: var(--text); }
  .recipe-table .recipe-title { font-size: 1.05rem; }
  .recipe-table :is(td,th):last-child { width: 48px; text-align: center; }
 }
+.nav-collection-controls { display: grid; }
 @media screen and (max-width: 880px) {
  body:not(.view-nutrients) main { display: block; overflow: auto; margin: 6px auto; width: 100%; }
  body:not(.view-nutrients) .workspace-scroll-card { height: auto; overflow: visible; display: block; padding: 0; }
+ .nav-collection-controls {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: 1 1 100%;
+  padding-inline: 0;
+ }
  #recipeToolbar { margin-bottom: 8px; }
  #recipeToolbar { flex-wrap: nowrap; flex-direction: row-reverse; gap: 6px; }
  #recipeToolbar .toolbar-left { display: contents; }
@@ -997,6 +1068,8 @@ body.dark-mode .password-toggle { background: #30333a; color: var(--text); }
  .collection-actions button { padding: 5px 8px; font-size: .82rem; }
  .collection-heading h2 { font-size: 1.35rem; }
  #recipeViews { width: 100%; }
+ #recipeToolbar .collection-heading { gap: 6px; margin-bottom: 0; }
+ #recipeToolbar #recipeViews { margin-left: 0; }
  #recipeViews button { flex-direction: column; font-size: .78rem; padding: 5px 0; gap: 3px; white-space: normal; }
  [data-layout=list] .recipe-card { grid-template-columns: minmax(0, 1fr); padding: 8px 10px; }
  [data-layout=list][data-photo-layout=beside] .recipe-card {
@@ -1033,6 +1106,20 @@ body.dark-mode .password-toggle { background: #30333a; color: var(--text); }
  .collection-controls select { padding-inline: 4px; font-size: .82rem; }
  .recipe-card .recipe-title { font-size: 1.08rem; }
  [data-layout=tiles] .recipe-title { font-size: 1.45rem; }
+}
+@media screen and (min-width: 881px) and (max-width: 1100px) {
+ #recipeToolbar .collection-heading { gap: 6px; }
+ #recipeToolbar .collection-heading h2 { font-size: 1.25rem; }
+ #recipeToolbar .collection-actions { gap: 4px; }
+ #recipeToolbar .collection-actions button { padding-inline: 8px; }
+ #recipeToolbar #recipeViews {
+  flex: 1 1 300px;
+  min-width: 300px;
+ }
+ #recipeToolbar #recipeViews button {
+  padding-inline: 5px;
+  font-size: .75rem;
+ }
 }
 
 /* Personal recipe photo layouts and profile settings */
