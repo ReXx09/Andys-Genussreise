@@ -1406,14 +1406,6 @@
     @media screen and (max-width: 1200px) {
       .nav-bar .spacer { display: none; }
     }
-    /* Niedrige Bildschirme (Handy quer): ganze Seite scrollen */
-    @media screen and (max-width: 880px) and (max-height: 500px) {
-      body { display: block; height: auto; overflow: auto; }
-      body > main { display: block; height: auto !important; overflow: visible; padding-bottom: 90px; }
-      main .workspace-scroll-card { height: auto; overflow: visible; display: block; }
-      main .toolbar { margin-bottom: 12px; }
-    }
-
     @media (max-width: 700px) {
       header { padding-block: 15px; }
       main { padding-inline: 10px; }
@@ -2182,6 +2174,7 @@
   let nutrientEntryOriginalName = "";
   let authConfigured = false;
   let favoriteSyncQueue = Promise.resolve();
+  let profilePreferenceSyncQueue = Promise.resolve();
   let familyProfiles = [];
 
   let state = {
@@ -2427,9 +2420,7 @@
       syncFilterMenus();
     }
     document.body.dataset.cookingFontSize = state.cookingFontSize;
-    if (els.recipeList && els.recipeList.dataset.layout !== state.recipeLayout) {
-      applyRecipeLayout(state.recipeLayout);
-    }
+    loadRecipeLayout();
   }
 
   function configureBottomActionBar(options = {}) {
@@ -2717,6 +2708,7 @@
       return;
     }
     try {
+      await profilePreferenceSyncQueue;
       const preferences = await apiRequest("/me/preferences");
       applyProfilePreferences(preferences);
     } catch (error) {
@@ -2726,7 +2718,7 @@
   }
 
   async function logout() {
-    await favoriteSyncQueue;
+    await Promise.all([favoriteSyncQueue, profilePreferenceSyncQueue]);
     try {
       if (hasAuthToken()) {
         await apiRequest('/auth/logout', { method: 'POST' });
@@ -2848,7 +2840,7 @@
     await loadProfilePreferences();
     if (!state.currentUser) return;
     els.profileRecipeImageView.value = state.recipeImageView;
-    els.profileRecipeLayout.value = state.recipeLayout;
+    els.profileRecipeLayout.value = els.recipeList.dataset.layout;
     els.profileRecipeSort.value = state.recipeSort;
     els.profileDefaultFilter.value = state.activeFilter;
     els.profileStartView.value = state.startView;
@@ -2886,10 +2878,12 @@
     };
     els.profileSettingsFeedback.textContent = "Einstellung wird gespeichert ...";
     try {
+      await profilePreferenceSyncQueue;
       const saved = await apiRequest("/me/preferences", {
         method: "PUT",
         body: JSON.stringify(preferences)
       });
+      localStorage.setItem(layoutKey(), preferences.recipeLayout);
       applyProfilePreferences(saved);
       els.profileSettingsModal.classList.remove("open");
       applyStartView();
@@ -2899,17 +2893,21 @@
     }
   }
 
-  async function saveProfilePreferencePatch(patch) {
-    if (!state.currentUser || !backendMode) return;
-    try {
-      const saved = await apiRequest("/me/preferences", {
+  function saveProfilePreferencePatch(patch) {
+    if (!state.currentUser || !backendMode) return Promise.resolve();
+    const profileId = state.currentUser.id;
+    profilePreferenceSyncQueue = profilePreferenceSyncQueue.then(async () => {
+      if (state.currentUser?.id !== profileId || !backendMode) return;
+      await apiRequest("/me/preferences", {
         method: "PUT",
         body: JSON.stringify(patch)
       });
-      applyProfilePreferences(saved);
-    } catch (error) {
-      showToast(error.message || "Die Einstellung konnte nicht gespeichert werden.", "error");
-    }
+    }).catch(error => {
+      if (state.currentUser?.id === profileId) {
+        showToast(error.message || "Die Einstellung konnte nicht gespeichert werden.", "error");
+      }
+    });
+    return profilePreferenceSyncQueue;
   }
 
   async function openProfileManager() {
@@ -3921,7 +3919,7 @@
 
   function layoutKey() {
     const size = phoneWidth.matches ? "phone" : tabletWidth.matches ? "tablet" : "desktop";
-    return "kochbuch-layout-v1-" + size;
+    return "kochbuch-layout-v1-" + size + (state.currentUser ? ":" + state.currentUser.id : "");
   }
 
   function applyRecipeLayout(layout) {
@@ -3932,9 +3930,7 @@
   }
 
   function loadRecipeLayout() {
-    const layout = state.currentUser
-      ? state.recipeLayout
-      : localStorage.getItem(layoutKey()) || "list";
+    const layout = localStorage.getItem(layoutKey()) || state.recipeLayout;
     if (layout !== els.recipeList.dataset.layout) applyRecipeLayout(layout);
   }
 
@@ -4227,7 +4223,7 @@
     const folders = loadFolders();
     let folderOptions = `<option value="">Ohne Zuordnung</option>`;
     folders.forEach(f => {
-      folderOptions += `<option value="${f.id}" ${recipe.folderId === f.id ? 'selected' : ''}>${escapeHtml(f.name)}</option>`;
+      folderOptions += `<option value="${escapeAttr(f.id)}" ${recipe.folderId === f.id ? 'selected' : ''}>${escapeHtml(f.name)}</option>`;
     });
 
     els.editor.innerHTML = `
@@ -5309,8 +5305,8 @@
               <td><strong>${escapeHtml(f.name)}</strong></td>
               <td>${count}</td>
               <td>
-                <button class="small" data-rename-folder-modal="${f.id}">✏️</button>
-                <button class="small danger" data-delete-folder-modal="${f.id}">🗑️</button>
+                <button class="small" data-rename-folder-modal="${escapeAttr(f.id)}" aria-label="Ordner ${escapeAttr(f.name)} umbenennen">✏️</button>
+                <button class="small danger" data-delete-folder-modal="${escapeAttr(f.id)}" aria-label="Ordner ${escapeAttr(f.name)} löschen">🗑️</button>
               </td>
             </tr>`;
           }).join("")}
@@ -6130,7 +6126,7 @@
       clearTimeout(nutrientSyncTimer);
       nutrientSyncTimer = null;
       writeLocalState();
-      await Promise.all([queueSync(), folderSyncQueue, nutrientSyncQueue, favoriteSyncQueue]);
+      await Promise.all([queueSync(), folderSyncQueue, nutrientSyncQueue, favoriteSyncQueue, profilePreferenceSyncQueue]);
       await syncUserNutrientsToApi();
       window.location.reload();
     } catch (error) {
@@ -6184,12 +6180,18 @@
     root.style.setProperty("--dashboard-viewport-height", Math.round(layoutHeight) + "px");
     document.body.classList.toggle("keyboard-open", Boolean(keyboardOpen));
     if (keyboardOpen && field.closest("#editor") && !document.body.classList.contains("view-nutrients")) {
-      const area = recipeMain.getBoundingClientRect();
+      let scroller = field.parentElement;
+      while (scroller !== recipeMain) {
+        const overflow = getComputedStyle(scroller).overflowY;
+        if (["auto", "scroll"].includes(overflow) && scroller.scrollHeight > scroller.clientHeight) break;
+        scroller = scroller.parentElement;
+      }
+      const area = scroller.getBoundingClientRect();
       const bounds = field.getBoundingClientRect();
       const top = Math.max(visibleTop, area.top) + 10;
       const bottom = Math.min(visibleBottom, area.bottom) - 10;
-      if (bounds.top < top || bounds.height > bottom - top) recipeMain.scrollTop += bounds.top - top;
-      else if (bounds.bottom > bottom) recipeMain.scrollTop += bounds.bottom - bottom;
+      if (bounds.top < top || bounds.height > bottom - top) scroller.scrollTop += bounds.top - top;
+      else if (bounds.bottom > bottom) scroller.scrollTop += bounds.bottom - bottom;
     }
   }
 
@@ -6401,7 +6403,7 @@
 
     els.loginFeedback.textContent = "Anmeldung läuft...";
     try {
-      await favoriteSyncQueue;
+      await Promise.all([favoriteSyncQueue, profilePreferenceSyncQueue]);
       const rememberMe = els.rememberLogin?.checked === true;
       localStorage.setItem(AUTH_REMEMBER_KEY, String(rememberMe));
       const payload = await apiRequest('/auth/login', {

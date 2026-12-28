@@ -5,6 +5,7 @@ ARG VCS_REF=unknown
 ARG BUILD_DATE=unknown
 
 ENV NODE_ENV=production \
+	DB_PATH=/data/database.sqlite \
 	APP_VERSION=$APP_VERSION \
 	VCS_REF=$VCS_REF \
 	BUILD_DATE=$BUILD_DATE
