@@ -70,6 +70,18 @@ it('speichert Rezepte einzeln, erkennt Konflikte und schützt Dateien und Login'
   assert.match(await preview.text(), /<title>Druckvorschau/);
   assert.ok(leaked.startsWith('<!'), 'Quellcode darf nicht ausgeliefert werden');
 
+  for (const path of ['/', '/index.html', '/kochbuch-dashboard.html', '/print-preview.html',
+    '/kochbuch.css', '/naehrwerte.js', '/kochbuch-icon.png', '/kochbuch-icon.svg', '/rezeptansicht']) {
+    const response = await fetch(url + path, {
+      headers: { 'If-None-Match': 'W/"vorheriger-build"', 'If-Modified-Since': 'Fri, 01 Jan 2100 00:00:00 GMT' }
+    });
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store', path);
+    assert.equal(response.headers.get('ETag'), null, path);
+    assert.equal(response.headers.get('Last-Modified'), null, path);
+    await response.arrayBuffer();
+  }
+
   let status;
   for (let i = 0; i < 11; i++) status = (await call('POST', '/api/auth/login', { password: 'falsch' })).status;
   assert.equal(status, 429);

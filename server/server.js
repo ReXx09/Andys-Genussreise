@@ -26,8 +26,16 @@ app.use(cors({ origin: allowedOrigin }));
 app.use(express.json({ limit: '5mb' }));
 // Nur die Dateien ausliefern, die der Browser braucht (kein Quellcode, keine Datenbank)
 const publicFiles = ['index.html', 'kochbuch-dashboard.html', 'print-preview.html', 'kochbuch.css', 'naehrwerte.js', 'kochbuch-icon.png', 'kochbuch-icon.svg'];
+// Frontend-Dateien können nach einem Containerwechsel dieselben Dateizeiten haben.
+// Deshalb bei jedem Seitenaufruf den Inhalt ohne stat-basierte Validatoren senden.
+const frontendFileOptions = {
+  cacheControl: false,
+  etag: false,
+  lastModified: false,
+  headers: { 'Cache-Control': 'no-store' }
+};
 for (const file of publicFiles) {
-  app.get('/' + file, (req, res) => res.sendFile(join(rootDir, file)));
+  app.get('/' + file, (req, res) => res.sendFile(join(rootDir, file), frontendFileOptions));
 }
 
 if (!fs.existsSync(dbPath)) {
@@ -1091,7 +1099,7 @@ app.use('/api', (req, res) => {
 });
 
 app.get('*', (req, res) => {
-  res.sendFile(join(rootDir, 'index.html'));
+  res.sendFile(join(rootDir, 'index.html'), frontendFileOptions);
 });
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

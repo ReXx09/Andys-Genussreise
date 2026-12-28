@@ -1454,9 +1454,9 @@
     <summary class="nav-section-label nav-filter-label">Filter</summary>
     <div class="nav-filter-content">
       <div class="nav-filter-menu" data-nav-filter-menu="recipes" data-filter-select="recipeQuickFilter">
-        <button id="recipeQuickFilterButton" class="ghost nav-filter-menu-button" data-filter-toggle="recipes" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="recipeQuickFilterMenu" aria-label="Rezepte: Alle Rezepte">
+        <button id="recipeQuickFilterButton" class="ghost nav-filter-menu-button" data-filter-toggle="recipes" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="recipeQuickFilterMenu" aria-label="Rezepte: Alle Rezepte" title="Rezepte nach Favoriten oder Schwierigkeit filtern">
           <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16l-6.5 7.5v5L10.5 20v-7.5z"/></svg>
-          <span class="nav-filter-menu-label">Rezepte</span>
+          <span class="nav-filter-menu-label">Alle Rezepte</span>
           <svg class="header-filter-chevron" aria-hidden="true" viewBox="0 0 20 20"><path d="m5 7 5 5 5-5"/></svg>
         </button>
         <div id="recipeQuickFilterMenu" class="nav-filter-panel" role="listbox" aria-label="Rezepte" hidden>
@@ -1476,9 +1476,9 @@
       </div>
       <div id="collectionControls" class="collection-controls nav-collection-controls">
         <div class="nav-filter-menu" data-nav-filter-menu="folders" data-filter-select="folderSelect">
-          <button class="ghost nav-filter-menu-button" data-filter-toggle="folders" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="folderFilterPanel">
+          <button class="ghost nav-filter-menu-button" data-filter-toggle="folders" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="folderFilterPanel" title="Rezepte aus einem bestimmten Ordner anzeigen">
             <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7V4h7l2 3h9v13H3z"/></svg>
-            <span class="nav-filter-menu-label">Ordner</span>
+            <span class="nav-filter-menu-label">Alle Rezepte</span>
             <svg class="header-filter-chevron" aria-hidden="true" viewBox="0 0 20 20"><path d="m5 7 5 5 5-5"/></svg>
           </button>
           <div id="folderFilterPanel" class="nav-filter-panel" role="listbox" aria-label="Ordner" hidden>
@@ -1486,9 +1486,9 @@
           </div>
         </div>
         <div class="nav-filter-menu" data-nav-filter-menu="sorting" data-filter-select="recipeSort">
-          <button class="ghost nav-filter-menu-button" data-filter-toggle="sorting" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="sortFilterPanel">
+          <button class="ghost nav-filter-menu-button" data-filter-toggle="sorting" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="sortFilterPanel" title="Reihenfolge der Rezepte ändern">
             <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16M4 12h8M4 19h6m7-3 3 3 3-3m-3 3V9"/></svg>
-            <span class="nav-filter-menu-label">Sortierung</span>
+            <span class="nav-filter-menu-label">Name A–Z</span>
             <svg class="header-filter-chevron" aria-hidden="true" viewBox="0 0 20 20"><path d="m5 7 5 5 5-5"/></svg>
           </button>
           <div id="sortFilterPanel" class="nav-filter-panel" role="listbox" aria-label="Sortierung" hidden>
@@ -1532,7 +1532,7 @@
           <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path class="theme-moon" d="M20 14A8 8 0 0 1 10 4a8.5 8.5 0 1 0 10 10Z"/><g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g></svg>
           <span id="themeActionLabel">Dunkelmodus</span>
         </button>
-        <button id="refreshBtn" class="user-menu-item" type="button">
+        <button id="refreshBtn" class="user-menu-item" type="button" title="Anwendung vollständig neu laden und Updates übernehmen">
           <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 4v6h-6M4 20v-6h6M5 9a7.5 7.5 0 0 1 13-4l2 3M4 16l2 3a7.5 7.5 0 0 0 13-4"/></svg>
           <span>Aktualisieren</span> <span class="refresh-feedback" id="refreshFeedback">Geladen</span>
         </button>
@@ -6119,20 +6119,26 @@
   // ============================================================
   //  12. AKTUALISIEREN (Refresh)
   // ============================================================
-  async function refreshData() {
-    refreshLibrary();
-    await loadRecipes({ keepSelection: true });
-    els.refreshFeedback.textContent = backendMode ? "✅ Geladen" : "⚠️ Offline-Modus";
-    showToast(backendMode ? "Daten aktualisiert." : "Server nicht erreichbar (Offline-Modus).", backendMode ? "success" : "error");
-    if (state.view === "nutrients") {
-      switchView("nutrients");
-    } else {
-      render();
+  async function reloadApplication() {
+    if (els.refreshBtn.disabled) return;
+    els.refreshBtn.disabled = true;
+    els.refreshFeedback.textContent = "Wird neu geladen …";
+    els.refreshFeedback.classList.add("show");
+    try {
+      clearTimeout(syncTimer);
+      syncTimer = null;
+      clearTimeout(nutrientSyncTimer);
+      nutrientSyncTimer = null;
+      writeLocalState();
+      await Promise.all([queueSync(), folderSyncQueue, nutrientSyncQueue, favoriteSyncQueue]);
+      await syncUserNutrientsToApi();
+      window.location.reload();
+    } catch (error) {
+      els.refreshBtn.disabled = false;
+      els.refreshFeedback.classList.remove("show");
+      showToast("Neuladen fehlgeschlagen. Bitte erneut versuchen.", "error");
+      console.warn("Neuladen fehlgeschlagen:", error);
     }
-    els.refreshFeedback.classList.add('show');
-    setTimeout(() => {
-      els.refreshFeedback.classList.remove('show');
-    }, 2500);
   }
 
   // ============================================================
@@ -6358,9 +6364,7 @@
 
   // Refresh-Button
   els.refreshBtn.addEventListener("click", () => {
-    refreshData().catch((err) => {
-      console.warn("Refresh fehlgeschlagen:", err);
-    });
+    void reloadApplication();
   });
 
   els.openLoginBtn?.addEventListener("click", () => {
@@ -6470,10 +6474,10 @@
       const select = document.getElementById(menu.dataset.filterSelect);
       if (!select) return;
       const trigger = menu.querySelector("[data-filter-toggle]");
-      const label = trigger.querySelector(".nav-filter-menu-label").textContent;
+      const label = menu.querySelector("[role=listbox]").getAttribute("aria-label");
       const selectedText = select.selectedOptions[0]?.textContent.trim() || "";
+      trigger.querySelector(".nav-filter-menu-label").textContent = selectedText;
       trigger.setAttribute("aria-label", `${label}: ${selectedText}`);
-      trigger.title = selectedText;
       menu.querySelectorAll("[role=option]").forEach(option => {
         option.setAttribute("aria-selected", String(option.dataset.value === select.value));
       });

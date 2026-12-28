@@ -1601,7 +1601,7 @@ body.dark-mode #recipeList .recipe-card:focus-within {
 .nav-bar [data-view="recipes"][aria-expanded="true"] > .header-filter-chevron { transform: rotate(180deg); }
 .nav-recipe-actions {
  display: grid;
- flex: 1 1 100%;
+ flex: none;
  width: 100%;
  min-width: 0;
  gap: 4px;
