@@ -6100,6 +6100,7 @@
     const root = document.documentElement;
     if (!mobileViewport.matches) {
       root.style.removeProperty("--dashboard-viewport-height");
+      root.style.removeProperty("--dashboard-viewport-top");
       document.body.classList.remove("keyboard-open");
       restingHeight = 0;
       return;
@@ -6128,6 +6129,7 @@
     // scroller ends at the lower edge of the visible, possibly panned area.
     const layoutHeight = keyboardOpen ? visibleBottom : unzoomedHeight;
     root.style.setProperty("--dashboard-viewport-height", Math.round(layoutHeight) + "px");
+    root.style.setProperty("--dashboard-viewport-top", Math.round(visibleTop) + "px");
     document.body.classList.toggle("keyboard-open", Boolean(keyboardOpen));
     if (keyboardOpen && field.closest("#editor") && !document.body.classList.contains("view-nutrients")) {
       let scroller = field.parentElement;
@@ -6152,9 +6154,7 @@
   document.addEventListener("focusout", scheduleViewportUpdate);
   window.addEventListener("resize", scheduleViewportUpdate);
   window.visualViewport?.addEventListener("resize", scheduleViewportUpdate);
-  window.visualViewport?.addEventListener("scroll", () => {
-    if (document.body.classList.contains("keyboard-open")) scheduleViewportUpdate();
-  });
+  window.visualViewport?.addEventListener("scroll", scheduleViewportUpdate);
   navigator.virtualKeyboard?.addEventListener("geometrychange", scheduleViewportUpdate);
   syncDashboardViewportHeight();
 
