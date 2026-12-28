@@ -1586,3 +1586,87 @@ body.dark-mode #recipeList .recipe-card:focus-within {
   display: none !important;
  }
 }
+
+.nav-search {
+ display: flex;
+ align-items: center;
+ gap: 8px;
+ width: 100%;
+ min-width: 0;
+ padding: 2px 10px;
+ border: 1px solid var(--border);
+ border-radius: 12px;
+ background: var(--card-bg);
+ color: var(--text-muted);
+}
+.nav-search #searchInput {
+ width: 100%;
+ min-width: 0;
+ padding: 2px 0 2px 2px;
+ border: 0;
+ background: transparent;
+ box-shadow: none;
+}
+.nav-search #searchInput:focus { box-shadow: none; }
+.nav-filter-section {
+ width: 100%;
+ min-width: 0;
+ flex: none;
+}
+.nav-filter-section > summary {
+ display: flex;
+ align-items: center;
+ gap: 8px;
+ width: 100%;
+ min-height: 34px;
+ margin: 0;
+ padding: 7px 10px;
+ border-radius: 9px;
+ color: var(--text-muted);
+ cursor: pointer;
+ list-style: none;
+}
+.nav-filter-section > summary::-webkit-details-marker { display: none; }
+.nav-filter-section > summary::after {
+ content: "⌄";
+ margin-left: auto;
+ color: currentColor;
+ font-size: 1rem;
+ transition: transform .16s ease;
+}
+.nav-filter-section[open] > summary::after { transform: rotate(180deg); }
+.nav-filter-section > summary:hover,
+.nav-filter-section > summary:focus-visible {
+ background: var(--bg);
+ color: var(--text);
+}
+.nav-filter-section > summary:focus-visible {
+ outline: 2px solid var(--primary);
+ outline-offset: 2px;
+}
+.nav-filter-content {
+ display: grid;
+ gap: 8px;
+ min-width: 0;
+ padding-top: 2px;
+}
+.nav-filter-content .header-filter,
+.nav-filter-content .header-filter-trigger {
+ width: 100%;
+}
+
+@media screen and (max-width: 880px) {
+ .nav-search {
+  flex: 1 1 100%;
+  order: 0;
+ }
+ .nav-filter-section {
+  flex: 1 1 100%;
+ }
+ .nav-filter-section > summary {
+  padding-inline: 9px;
+ }
+ .nav-filter-content {
+  grid-template-columns: minmax(0, 1fr);
+ }
+}

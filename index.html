@@ -1439,11 +1439,17 @@
 <!-- ===== NAVIGATIONSLEISTE ===== -->
 <nav class="nav-bar no-print">
   <span class="brand"><span class="brand-mark" aria-hidden="true">🍲</span><span class="brand-copy"><strong>Andys Genussreise</strong><small>Dein persönliches Kochbuch</small></span></span>
+  <label class="recipe-search nav-search">
+    <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+    <input id="searchInput" type="search" aria-label="Rezepte durchsuchen" placeholder="Rezept oder Zutat suchen" class="medium" />
+  </label>
   <span class="nav-section-label">Bereiche</span>
   <a href="#" class="active" data-view="recipes"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 6h12M4 18h12M8 3v17"/></svg> Rezepte</a>
   <a href="#" data-view="nutrients"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></svg> Nährwerte</a>
-  <span class="nav-section-label nav-filter-label">Filter</span>
-  <div class="header-filter">
+  <details class="nav-filter-section" open>
+    <summary class="nav-section-label nav-filter-label">Filter</summary>
+    <div class="nav-filter-content">
+    <div class="header-filter">
     <button id="recipeQuickFilterButton" class="ghost header-filter-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="recipeQuickFilterMenu" aria-label="Rezeptfilter: Alle Rezepte">
       <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16l-6.5 7.5v5L10.5 20v-7.5z"/></svg>
       <span id="recipeQuickFilterLabel">Alle Rezepte</span>
@@ -1463,11 +1469,13 @@
       <option value="mittel">Mittel</option>
       <option value="schwer">Schwer</option>
     </select>
-  </div>
-  <div id="collectionControls" class="collection-controls nav-collection-controls">
-    <div id="folderList" class="folder-list"></div>
-    <label class="sort-label">Sortierung <select id="recipeSort"><option value="name">Name A–Z</option><option value="time">Kürzeste Dauer</option><option value="kcal">Wenigste kcal pro Portion</option></select></label>
-  </div>
+    </div>
+    <div id="collectionControls" class="collection-controls nav-collection-controls">
+      <div id="folderList" class="folder-list"></div>
+      <label class="sort-label">Sortierung <select id="recipeSort"><option value="name">Name A–Z</option><option value="time">Kürzeste Dauer</option><option value="kcal">Wenigste kcal pro Portion</option></select></label>
+    </div>
+    </div>
+  </details>
   <span class="spacer"></span>
   <div class="user-menu">
     <button id="openLoginBtn" class="ghost profile-button" type="button" aria-expanded="false" aria-controls="navActions" aria-label="Benutzermenü">
@@ -1531,10 +1539,6 @@
         <button data-layout="table" aria-pressed="false"><span aria-hidden="true">▤</span> Tabelle</button>
       </div>
     </div>
-    <label class="recipe-search">
-      <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
-      <input id="searchInput" type="search" aria-label="Rezepte durchsuchen" placeholder="Rezept oder Zutat suchen" class="medium" />
-    </label>
   </section>
 
   <!-- ===== HAUPTGRID ===== -->
