@@ -1474,7 +1474,7 @@
           <option value="schwer">Schwer</option>
         </select>
       </div>
-      <div id="collectionControls" class="collection-controls nav-collection-controls">
+      <div id="collectionControls" class="nav-collection-controls">
         <div class="nav-filter-menu" data-nav-filter-menu="folders" data-filter-select="folderSelect">
           <button class="ghost nav-filter-menu-button" data-filter-toggle="folders" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="folderFilterPanel" title="Rezepte aus einem bestimmten Ordner anzeigen">
             <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7V4h7l2 3h9v13H3z"/></svg>
@@ -6219,6 +6219,7 @@
 
   function switchView(view) {
     closeUserMenu();
+    closeOtherFilterMenus();
     if (view !== "recipes") setRecipeActionsOpen(false);
     state.view = view;
     document.body.classList.remove("recipe-overview");
@@ -6550,6 +6551,9 @@
   });
   document.addEventListener("click", event => {
     if (!event.target.closest(".nav-filter-menu")) closeOtherFilterMenus();
+  });
+  document.querySelector(".nav-filter-section").addEventListener("toggle", event => {
+    if (!event.currentTarget.open) closeOtherFilterMenus();
   });
 
   els.quickFilter?.addEventListener("change", () => {
