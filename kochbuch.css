@@ -1821,12 +1821,46 @@ body {
 .nav-filter-content .nav-filter-panel {
  position: static;
  width: 100%;
+ max-height: min(42dvh, 360px);
+ overflow-y: auto;
+ overscroll-behavior: contain;
  margin-top: 5px;
  padding: 5px;
  border: 1px solid var(--border);
  border-radius: 10px;
  background: var(--card-bg);
  box-shadow: 0 8px 20px rgba(0, 0, 0, .12);
+}
+.nav-content,
+.nav-filter-content .nav-filter-panel {
+ scrollbar-width: thin;
+ scrollbar-color: transparent transparent;
+}
+.nav-content:hover,
+.nav-filter-content .nav-filter-panel:hover {
+ scrollbar-color: rgba(184, 92, 42, .55) transparent;
+}
+.nav-content::-webkit-scrollbar,
+.nav-filter-content .nav-filter-panel::-webkit-scrollbar {
+ width: 6px;
+ height: 6px;
+}
+.nav-content::-webkit-scrollbar-track,
+.nav-filter-content .nav-filter-panel::-webkit-scrollbar-track {
+ background: transparent;
+}
+.nav-content::-webkit-scrollbar-thumb,
+.nav-filter-content .nav-filter-panel::-webkit-scrollbar-thumb {
+ background: transparent;
+ border-radius: 999px;
+}
+.nav-content:hover::-webkit-scrollbar-thumb,
+.nav-filter-content .nav-filter-panel:hover::-webkit-scrollbar-thumb {
+ background: rgba(184, 92, 42, .55);
+}
+.nav-content:hover::-webkit-scrollbar-thumb:hover,
+.nav-filter-content .nav-filter-panel:hover::-webkit-scrollbar-thumb:hover {
+ background: rgba(184, 92, 42, .75);
 }
 .nav-filter-content .nav-filter-panel[hidden] {
  display: none;
