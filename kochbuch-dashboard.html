@@ -1449,31 +1449,48 @@
   <details class="nav-filter-section" open>
     <summary class="nav-section-label nav-filter-label">Filter</summary>
     <div class="nav-filter-content">
-    <div class="header-filter">
-    <button id="recipeQuickFilterButton" class="ghost header-filter-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="recipeQuickFilterMenu" aria-label="Rezeptfilter: Alle Rezepte">
-      <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16l-6.5 7.5v5L10.5 20v-7.5z"/></svg>
-      <span id="recipeQuickFilterLabel">Alle Rezepte</span>
-      <svg class="header-filter-chevron" aria-hidden="true" viewBox="0 0 20 20"><path d="m5 7 5 5 5-5"/></svg>
-    </button>
-    <div id="recipeQuickFilterMenu" class="header-filter-menu" role="listbox" aria-label="Rezeptfilter" hidden>
-      <button type="button" class="header-filter-option" role="option" tabindex="-1" aria-selected="true" data-value="all">Alle Rezepte</button>
-      <button type="button" class="header-filter-option" role="option" tabindex="-1" aria-selected="false" data-value="favorites">Favoriten</button>
-      <button type="button" class="header-filter-option" role="option" tabindex="-1" aria-selected="false" data-value="leicht">Leicht</button>
-      <button type="button" class="header-filter-option" role="option" tabindex="-1" aria-selected="false" data-value="mittel">Mittel</button>
-      <button type="button" class="header-filter-option" role="option" tabindex="-1" aria-selected="false" data-value="schwer">Schwer</button>
-    </div>
-    <select id="recipeQuickFilter" class="header-filter-value" aria-hidden="true" tabindex="-1" inert>
-      <option value="all">Alle Rezepte</option>
-      <option value="favorites">Favoriten</option>
-      <option value="leicht">Leicht</option>
-      <option value="mittel">Mittel</option>
-      <option value="schwer">Schwer</option>
-    </select>
-    </div>
-    <div id="collectionControls" class="collection-controls nav-collection-controls">
-      <div id="folderList" class="folder-list"></div>
-      <label class="sort-label">Sortierung <select id="recipeSort"><option value="name">Name A–Z</option><option value="time">Kürzeste Dauer</option><option value="kcal">Wenigste kcal pro Portion</option></select></label>
-    </div>
+      <div class="nav-filter-menu" data-nav-filter-menu="recipes">
+        <button id="recipeQuickFilterButton" class="ghost header-filter-trigger nav-filter-menu-button" data-filter-toggle="recipes" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="recipeQuickFilterMenu" aria-label="Rezeptfilter: Alle Rezepte">
+          <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16l-6.5 7.5v5L10.5 20v-7.5z"/></svg>
+          <span class="nav-filter-menu-label">Rezepte</span>
+          <span id="recipeQuickFilterLabel" class="sr-only">Alle Rezepte</span>
+          <svg class="header-filter-chevron" aria-hidden="true" viewBox="0 0 20 20"><path d="m5 7 5 5 5-5"/></svg>
+        </button>
+        <div id="recipeQuickFilterMenu" class="header-filter-menu nav-filter-panel" role="listbox" aria-label="Rezeptfilter" hidden>
+          <button type="button" class="header-filter-option" role="option" tabindex="-1" aria-selected="true" data-value="all">Alle Rezepte</button>
+          <button type="button" class="header-filter-option" role="option" tabindex="-1" aria-selected="false" data-value="favorites">Favoriten</button>
+          <button type="button" class="header-filter-option" role="option" tabindex="-1" aria-selected="false" data-value="leicht">Leicht</button>
+          <button type="button" class="header-filter-option" role="option" tabindex="-1" aria-selected="false" data-value="mittel">Mittel</button>
+          <button type="button" class="header-filter-option" role="option" tabindex="-1" aria-selected="false" data-value="schwer">Schwer</button>
+        </div>
+        <select id="recipeQuickFilter" class="header-filter-value" aria-hidden="true" tabindex="-1" inert>
+          <option value="all">Alle Rezepte</option>
+          <option value="favorites">Favoriten</option>
+          <option value="leicht">Leicht</option>
+          <option value="mittel">Mittel</option>
+          <option value="schwer">Schwer</option>
+        </select>
+      </div>
+      <div id="collectionControls" class="collection-controls nav-collection-controls">
+        <div class="nav-filter-menu" data-nav-filter-menu="folders">
+          <button class="ghost nav-filter-menu-button" data-filter-toggle="folders" type="button" aria-expanded="false" aria-controls="folderFilterPanel">
+            <span class="nav-filter-menu-label">Ordner</span>
+            <svg class="header-filter-chevron" aria-hidden="true" viewBox="0 0 20 20"><path d="m5 7 5 5 5-5"/></svg>
+          </button>
+          <div id="folderFilterPanel" class="nav-filter-panel" hidden>
+            <div id="folderList" class="folder-list"></div>
+          </div>
+        </div>
+        <div class="nav-filter-menu" data-nav-filter-menu="sorting">
+          <button class="ghost nav-filter-menu-button" data-filter-toggle="sorting" type="button" aria-expanded="false" aria-controls="sortFilterPanel">
+            <span class="nav-filter-menu-label">Sortierung</span>
+            <svg class="header-filter-chevron" aria-hidden="true" viewBox="0 0 20 20"><path d="m5 7 5 5 5-5"/></svg>
+          </button>
+          <div id="sortFilterPanel" class="nav-filter-panel" hidden>
+            <label class="sort-label"><span class="sr-only">Sortierung</span><select id="recipeSort"><option value="name">Name A–Z</option><option value="time">Kürzeste Dauer</option><option value="kcal">Wenigste kcal pro Portion</option></select></label>
+          </div>
+        </div>
+      </div>
     </div>
   </details>
   <span class="spacer"></span>
@@ -3864,7 +3881,8 @@
         <select id="folderSelect" aria-label="Ordner auswählen">${options}</select>
       </label>
     `;
-    els.folderList.querySelector("#folderSelect")?.addEventListener("change", (event) => {
+    const folderSelect = els.folderList.querySelector("#folderSelect");
+    folderSelect?.addEventListener("change", (event) => {
       state.selectedFolderId = event.target.value || null;
       writeLocalState();
       renderRecipeList();
@@ -6430,10 +6448,20 @@
     if (returnFocus) trigger.focus();
   }
 
+  function closeOtherFilterMenus(exceptPanel = null) {
+    document.querySelectorAll(".nav-filter-panel").forEach(panel => {
+      if (panel === exceptPanel) return;
+      panel.hidden = true;
+      const trigger = document.querySelector(`[aria-controls="${panel.id}"]`);
+      trigger?.setAttribute("aria-expanded", "false");
+    });
+  }
+
   function openQuickFilterMenu(focusSelected = false) {
     const trigger = document.getElementById("recipeQuickFilterButton");
     const menu = document.getElementById("recipeQuickFilterMenu");
     if (!trigger || !menu) return;
+    closeOtherFilterMenus(menu);
     menu.hidden = false;
     trigger.setAttribute("aria-expanded", "true");
     if (focusSelected) {
@@ -6481,8 +6509,18 @@
     event.preventDefault();
     options[nextIndex]?.focus();
   });
+  document.querySelectorAll("[data-filter-toggle]:not(#recipeQuickFilterButton)").forEach(trigger => {
+    trigger.addEventListener("click", () => {
+      const panel = document.getElementById(trigger.getAttribute("aria-controls"));
+      if (!panel) return;
+      const shouldOpen = panel.hidden;
+      if (shouldOpen) closeOtherFilterMenus(panel);
+      panel.hidden = !shouldOpen;
+      trigger.setAttribute("aria-expanded", String(shouldOpen));
+    });
+  });
   document.addEventListener("click", event => {
-    if (!event.target.closest(".header-filter")) closeQuickFilterMenu();
+    if (!event.target.closest(".nav-filter-menu")) closeOtherFilterMenus();
   });
 
   els.quickFilter?.addEventListener("change", () => {
