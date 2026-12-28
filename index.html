@@ -1441,6 +1441,10 @@
   <div id="recipeActionsMenu" class="nav-recipe-actions" role="group" aria-label="Rezeptaktionen" hidden>
     <button id="newRecipeBtn" class="user-menu-item" type="button"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Neu</span></button>
     <button id="newFolderBtn" class="user-menu-item" type="button"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7V4h7l2 3h9v13H3z"/></svg><span>Ordner</span></button>
+    <button id="openUrlImportBtn" class="user-menu-item" type="button">
+      <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-5-1 2-2a4 4 0 0 1 6 6l-2 2m-2 2-2 2a4 4 0 0 1-6-6l2-2"/></svg>
+      <span>URL-Import</span>
+    </button>
   </div>
   <a href="#" data-view="nutrients"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></svg> Nährwerte</a>
   <details class="nav-filter-section" open>
@@ -1533,10 +1537,6 @@
         <button id="printPreviewBtn" class="user-menu-item" type="button">
           <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7zM16 11h1"/></svg>
           <span>Drucken</span>
-        </button>
-        <button id="openUrlImportBtn" class="user-menu-item" type="button">
-          <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-5-1 2-2a4 4 0 0 1 6 6l-2 2m-2 2-2 2a4 4 0 0 1-6-6l2-2"/></svg>
-          <span>URL-Import</span>
         </button>
       </div>
     </div>
@@ -6443,7 +6443,7 @@
     if (state.view !== "recipes") showOverview();
     setRecipeActionsOpen(true);
     if (event.key === "ArrowDown") els.newRecipeBtn.focus();
-    else els.newFolderBtn.focus();
+    else els.openUrlImportBtn.focus();
   });
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && !els.recipeActionsMenu.hidden) {
