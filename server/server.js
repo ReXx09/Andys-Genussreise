@@ -9,6 +9,7 @@ import { clampString, normalizeIngredient, parseIngredientText, parseRecipePage 
 import { validateImportUrl } from './import-security.js';
 import { fetchImportResponse, isRedirectStatus, readLimitedResponse } from './import-http.js';
 import { normalizeOnlineNutrientProducts, simplifyNutrientSearchQuery } from './online-nutrient-search.js';
+import instructionModel from '../recipe-instructions.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -25,7 +26,7 @@ const allowedOrigin = process.env.ALLOWED_ORIGIN || 'http://localhost:3000';
 app.use(cors({ origin: allowedOrigin }));
 app.use(express.json({ limit: '5mb' }));
 // Nur die Dateien ausliefern, die der Browser braucht (kein Quellcode, keine Datenbank)
-const publicFiles = ['index.html', 'kochbuch-dashboard.html', 'print-preview.html', 'kochbuch.css', 'naehrwerte.js', 'kochbuch-icon.png', 'kochbuch-icon.svg'];
+const publicFiles = ['index.html', 'kochbuch-dashboard.html', 'print-preview.html', 'kochbuch.css', 'naehrwerte.js', 'recipe-instructions.js', 'kochbuch-icon.png', 'kochbuch-icon.svg'];
 // Frontend-Dateien können nach einem Containerwechsel dieselben Dateizeiten haben.
 // Deshalb bei jedem Seitenaufruf den Inhalt ohne stat-basierte Validatoren senden.
 const frontendFileOptions = {
@@ -68,6 +69,7 @@ db.exec(`
     sections_json TEXT NOT NULL DEFAULT '[]',
     baking_times_json TEXT NOT NULL DEFAULT '[]',
     tips_json TEXT NOT NULL DEFAULT '[]',
+    instruction_order_json TEXT NOT NULL DEFAULT '[]',
     nutrition_json TEXT NOT NULL DEFAULT '{}',
     creator_id TEXT DEFAULT NULL,
     creator_name TEXT NOT NULL DEFAULT '',
@@ -91,6 +93,9 @@ if (!recipeTableColumns.some(column => column.name === 'baking_times_json')) {
 }
 if (!recipeTableColumns.some(column => column.name === 'tips_json')) {
   db.exec("ALTER TABLE recipes ADD COLUMN tips_json TEXT NOT NULL DEFAULT '[]'");
+}
+if (!recipeTableColumns.some(column => column.name === 'instruction_order_json')) {
+  db.exec("ALTER TABLE recipes ADD COLUMN instruction_order_json TEXT NOT NULL DEFAULT '[]'");
 }
 
 db.exec(`
@@ -333,6 +338,10 @@ function validatePayload(input) {
   if (Array.isArray(input.tips) && input.tips.length > 100) {
     return { ok: false, error: 'Zu viele Tipps (max. 100)' };
   }
+  if (input.instructionOrder !== undefined &&
+      (!Array.isArray(input.instructionOrder) || input.instructionOrder.length > 500)) {
+    return { ok: false, error: 'instructionOrder muss ein Array mit maximal 500 Einträgen sein' };
+  }
   return { ok: true };
 }
 
@@ -350,10 +359,10 @@ function recipeInsertStatement() {
     INSERT INTO recipes (
       id, name, category, portions, prepTime, cookingTime, difficulty, tags,
       favorite, source_url, video_url, source_imported_at, folder_id, ingredients_json, steps_json,
-      sections_json, baking_times_json, tips_json, nutrition_json, creator_id, creator_name, created_at, updated_at
+      sections_json, baking_times_json, tips_json, instruction_order_json, nutrition_json, creator_id, creator_name, created_at, updated_at
     ) VALUES (
       @id, @name, @category, @portions, @prepTime, @cookingTime, @difficulty, @tags,
-      @favorite, @source_url, @video_url, @source_imported_at, @folder_id, @ingredients, @steps, @sections, @bakingTimes, @tips, @nutrition, @creator_id, @creator_name, @created_at, @updated_at
+      @favorite, @source_url, @video_url, @source_imported_at, @folder_id, @ingredients, @steps, @sections, @bakingTimes, @tips, @instructionOrder, @nutrition, @creator_id, @creator_name, @created_at, @updated_at
     )
   `);
 }
@@ -378,6 +387,7 @@ function recipeDbParams(recipe, now) {
     sections: JSON.stringify(recipe.sections || []),
     bakingTimes: JSON.stringify(recipe.bakingTimes || []),
     tips: JSON.stringify(recipe.tips || []),
+    instructionOrder: JSON.stringify(recipe.instructionOrder || []),
     nutrition: JSON.stringify(recipe.nutrition || {}),
     creator_id: recipe.creatorId || null,
     creator_name: recipe.creatorName || '',
@@ -438,10 +448,13 @@ function serializeRecipe(row) {
     sourceImportedAt: row.source_imported_at || '',
     folderId: row.folder_id,
     ingredients: parseArray(row.ingredients_json),
-    steps: parseArray(row.steps_json),
-    sections: parseArray(row.sections_json),
+    ...instructionModel.toRecipe(instructionModel.getItems({
+      steps: parseArray(row.steps_json),
+      sections: parseArray(row.sections_json),
+      tips: parseArray(row.tips_json),
+      instructionOrder: parseArray(row.instruction_order_json)
+    })),
     bakingTimes: parseArray(row.baking_times_json),
-    tips: parseArray(row.tips_json),
     nutrition: normalizeRecipeNutrition(JSON.parse(row.nutrition_json || '{}')),
     creatorId: row.creator_id || '',
     creatorName: row.creator_name || '',
@@ -458,7 +471,7 @@ function normalizeRecipe(input) {
       title: clampString(section?.title || '', 120).trim(),
       stepIndex: Math.max(0, Math.min(steps.length, Math.floor(Number(section?.stepIndex) || 0)))
     }))
-    .filter(section => section.title);
+    .filter(section => Array.isArray(input.instructionOrder) || section.title);
   const bakingTimes = (Array.isArray(input.bakingTimes) ? input.bakingTimes : [])
     .map(time => ({
       label: clampString(time?.label || 'Backzeit', 100).trim(),
@@ -468,7 +481,7 @@ function normalizeRecipe(input) {
     .filter(time => time.duration || time.temperature);
   const tips = (Array.isArray(input.tips) ? input.tips : [])
     .map(tip => clampString(tip, 1000).trim())
-    .filter(Boolean);
+    .filter(tip => Array.isArray(input.instructionOrder) || tip);
   return {
     id: String(input.id || ''),
     name: clampString(input.name || 'Neues Rezept', 256),
@@ -484,10 +497,13 @@ function normalizeRecipe(input) {
     sourceImportedAt: clampString(input.sourceImportedAt || '', 40),
     folderId: input.folderId ? clampString(input.folderId, 80) : null,
     ingredients: ingredients.map(normalizeIngredient),
-    steps: steps.map((step) => clampString(step, 2000)),
-    sections,
+    ...instructionModel.toRecipe(instructionModel.getItems({
+      steps: steps.map(step => clampString(step, 2000)),
+      sections,
+      tips,
+      instructionOrder: input.instructionOrder
+    })),
     bakingTimes,
-    tips,
     nutrition: normalizeRecipeNutrition(input.nutrition),
     creatorId: clampString(input.creatorId || '', 80),
     creatorName: clampString(input.creatorName || '', 80)
@@ -902,7 +918,14 @@ app.put('/api/recipes/:id', requireAuth, (req, res) => {
     return res.status(409).json({ error: 'Das Rezept wurde inzwischen an anderer Stelle geändert.' });
   }
 
-  const recipe = normalizeRecipe({ ...serializeRecipe(existing), ...req.body, id });
+  const previous = serializeRecipe(existing);
+  const input = { ...previous, ...req.body, id };
+  if (!Object.hasOwn(req.body, 'instructionOrder') &&
+      ['steps', 'sections', 'tips'].some(key => Object.hasOwn(req.body, key) &&
+        JSON.stringify(req.body[key]) !== JSON.stringify(previous[key]))) {
+    delete input.instructionOrder;
+  }
+  const recipe = normalizeRecipe(input);
   recipe.creatorId = existing.creator_id || '';
   recipe.creatorName = existing.creator_name || '';
   const now = new Date().toISOString();
@@ -928,6 +951,7 @@ app.put('/api/recipes/:id', requireAuth, (req, res) => {
       sections_json = @sections,
       baking_times_json = @bakingTimes,
       tips_json = @tips,
+      instruction_order_json = @instructionOrder,
       updated_at = @updated_at
     WHERE id = @id
   `);
@@ -952,6 +976,7 @@ app.put('/api/recipes/:id', requireAuth, (req, res) => {
     sections: JSON.stringify(recipe.sections || []),
     bakingTimes: JSON.stringify(recipe.bakingTimes || []),
     tips: JSON.stringify(recipe.tips || []),
+    instructionOrder: JSON.stringify(recipe.instructionOrder || []),
     updated_at: now
   });
 

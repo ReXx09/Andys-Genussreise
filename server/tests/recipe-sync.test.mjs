@@ -71,7 +71,7 @@ it('speichert Rezepte einzeln, erkennt Konflikte und schützt Dateien und Login'
   assert.ok(leaked.startsWith('<!'), 'Quellcode darf nicht ausgeliefert werden');
 
   for (const path of ['/', '/index.html', '/kochbuch-dashboard.html', '/print-preview.html',
-    '/kochbuch.css', '/naehrwerte.js', '/kochbuch-icon.png', '/kochbuch-icon.svg', '/rezeptansicht']) {
+    '/kochbuch.css', '/naehrwerte.js', '/recipe-instructions.js', '/kochbuch-icon.png', '/kochbuch-icon.svg', '/rezeptansicht']) {
     const response = await fetch(url + path, {
       headers: { 'If-None-Match': 'W/"vorheriger-build"', 'If-Modified-Since': 'Fri, 01 Jan 2100 00:00:00 GMT' }
     });

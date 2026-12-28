@@ -1196,6 +1196,49 @@ body.dark-mode .password-toggle { background: #30333a; color: var(--text); }
  border-radius: 10px;
  background: var(--card-bg);
 }
+.instruction-editor { display: grid; min-width: 0; gap: 6px; }
+.instruction-block {
+ min-width: 0;
+ padding: 12px;
+ border: 1px solid var(--border);
+ border-radius: 10px;
+ background: var(--card-bg);
+}
+.instruction-block-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.instruction-block-actions { display: flex; gap: 4px; }
+.instruction-block-actions button {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ min-width: 44px;
+ min-height: 44px;
+ padding: 6px;
+ border-radius: 9px;
+}
+.instruction-block :is(input, textarea) { width: 100%; min-width: 0; }
+.instruction-block textarea { min-height: 88px; resize: vertical; }
+.instruction-section { border-inline-start: 4px solid var(--primary); }
+.instruction-tip { border-inline-start: 4px solid var(--green); }
+.instruction-insert { position: relative; justify-self: stretch; min-width: 0; }
+.instruction-insert summary {
+ padding: 7px 10px;
+ min-height: 44px;
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ border: 1px dashed var(--border);
+ border-radius: 8px;
+ color: var(--text-muted);
+ cursor: pointer;
+ list-style: none;
+}
+.instruction-insert summary::-webkit-details-marker { display: none; }
+.instruction-insert summary:hover { color: var(--primary); border-color: var(--primary); }
+.instruction-insert summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.instruction-insert-menu { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0; }
+.instruction-insert-menu button { flex: 1; min-height: 44px; }
+.instruction-section-heading { margin-block: 16px 8px; color: var(--text); }
+.recipe-tips p { white-space: pre-line; margin-top: 4px; }
 .instruction-editor-extras h3,
 .instruction-editor-extras h4 { margin: 0; }
 .instruction-extra-group {

@@ -121,6 +121,7 @@
       border-left: 4px solid var(--accent);
       background: #faf6ef;
     }
+    .recipe-extra p, ol li { white-space: pre-line; }
     table {
       width: 100%;
       border-collapse: collapse;
@@ -183,6 +184,7 @@
     <p class="status">Druckvorschau wird geladen ...</p>
   </main>
 
+  <script src="recipe-instructions.js"></script>
   <script>
     "use strict";
 
@@ -240,49 +242,20 @@
     }
 
     function renderInstructions(recipe) {
-      const steps = Array.isArray(recipe.steps) ? recipe.steps : [];
-      const sections = (Array.isArray(recipe.sections) ? recipe.sections : [])
-        .map(section => ({
-          title: String(section?.title || "").trim(),
-          stepIndex: Math.max(0, Math.min(steps.length, Math.floor(Number(section?.stepIndex) || 0)))
-        }))
-        .filter(section => section.title)
-        .sort((a, b) => a.stepIndex - b.stepIndex);
-      const markers = new Map();
-      sections.forEach(section => {
-        const titles = markers.get(section.stepIndex) || [];
-        titles.push(section.title);
-        markers.set(section.stepIndex, titles);
-      });
-      const groups = [];
-      let current = { title: "", items: [] };
-      const flush = () => {
-        if (current.title || current.items.length) groups.push(current);
-        current = { title: "", items: [] };
-      };
-      for (let index = 0; index <= steps.length; index += 1) {
-        if (markers.has(index)) {
-          flush();
-          current.title = markers.get(index).join(" · ");
-        }
-        if (index < steps.length && String(steps[index] || "").trim()) current.items.push(steps[index]);
-      }
-      flush();
-      const instructionHtml = groups.length
-        ? groups.map(group => `${group.title ? `<h3>${escapeHtml(group.title)}</h3>` : ""}
-            ${group.items.length ? `<ol>${group.items.map(step => `<li>${escapeHtml(step)}</li>`).join("")}</ol>` : ""}`).join("")
-        : "<p>Noch keine Zubereitungsschritte eingetragen.</p>";
+      let number = 0;
+      const instructionHtml = RecipeInstructions.getItems(recipe).filter(item => item.text.trim()).map(item => {
+        if (item.type === "section") return `<h3>${escapeHtml(item.text)}</h3>`;
+        if (item.type === "tip") return `<aside class="recipe-extra recipe-tips"><strong>Tipp</strong><p>${escapeHtml(item.text)}</p></aside>`;
+        number += 1;
+        return `<ol start="${number}"><li>${escapeHtml(item.text)}</li></ol>`;
+      }).join("") || "<p>Noch keine Zubereitungsschritte eingetragen.</p>";
       const bakingTimes = Array.isArray(recipe.bakingTimes) ? recipe.bakingTimes.filter(time => time?.duration || time?.temperature) : [];
-      const tips = Array.isArray(recipe.tips) ? recipe.tips.filter(tip => String(tip || "").trim()) : [];
       const bakingHtml = bakingTimes.length
         ? `<section class="recipe-extra"><h3>Backzeiten</h3><ul>${bakingTimes.map(time =>
           `<li><strong>${escapeHtml(time.label || "Backzeit")}</strong>: ${escapeHtml(time.duration || "")}${time.temperature ? ` · ${escapeHtml(time.temperature)}` : ""}</li>`
         ).join("")}</ul></section>`
         : "";
-      const tipsHtml = tips.length
-        ? `<section class="recipe-extra recipe-tips"><h3>Tipps</h3><ul>${tips.map(tip => `<li>${escapeHtml(tip)}</li>`).join("")}</ul></section>`
-        : "";
-      return `${instructionHtml}${bakingHtml}${tipsHtml}`;
+      return `${instructionHtml}${bakingHtml}`;
     }
 
     function render(payload) {
