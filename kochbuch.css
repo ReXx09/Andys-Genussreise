@@ -35,12 +35,13 @@
  gap: 6px 10px;
  box-shadow: 0 5px 18px rgba(41, 28, 18, .08);
 }
-.nav-bar > a[data-view] {
+.nav-content { display: contents; }
+.nav-bar a[data-view] {
  border: 1px solid transparent;
  border-radius: 10px;
  padding: 9px 12px 8px;
 }
-.nav-bar > a[data-view].active {
+.nav-bar a[data-view].active {
  background: rgba(184, 92, 42, .1);
  border-color: rgba(184, 92, 42, .2);
 }
@@ -66,7 +67,7 @@ body.dark-mode .nav-bar {
  background: #1f2126;
  box-shadow: 0 5px 18px rgba(0, 0, 0, .24);
 }
-body.dark-mode .nav-bar > a[data-view].active {
+body.dark-mode .nav-bar a[data-view].active {
  background: rgba(231, 165, 105, .12);
  border-color: rgba(231, 165, 105, .28);
 }
@@ -412,7 +413,7 @@ body.dark-mode .nutrient-actions-nav button:disabled {
  border-bottom: 1px solid var(--border);
  backdrop-filter: blur(14px);
 }
-.nav-bar > a[data-view] {
+.nav-bar a[data-view] {
  display: inline-flex;
  align-items: center;
  gap: 7px;
@@ -1577,6 +1578,7 @@ body.dark-mode #recipeList .recipe-card:focus-within {
   grid-template-columns: 248px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   height: var(--dashboard-viewport-height, 100dvh);
+  min-height: 0;
   overflow: hidden;
  }
  body > .nav-bar {
@@ -1585,16 +1587,28 @@ body.dark-mode #recipeList .recipe-card:focus-within {
   min-width: 0;
   min-height: 0;
   height: 100%;
-  padding: 22px 14px 18px;
+  padding: calc(22px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom));
   flex-direction: column;
   flex-wrap: nowrap;
   align-items: stretch;
   gap: 7px;
-  overflow-y: auto;
+  overflow: hidden;
   border-right: 1px solid var(--border);
   border-bottom: 0;
   box-shadow: 5px 0 18px rgba(41, 28, 18, .08);
  }
+ body > .nav-bar > .nav-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  gap: 7px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-padding-block: 4px;
+ }
+ .nav-content > .nav-search { flex: none; }
  body > .nav-bar .brand {
   flex: none;
   margin: 0 8px 20px;
@@ -1609,7 +1623,7 @@ body.dark-mode #recipeList .recipe-card:focus-within {
   letter-spacing: .1em;
   text-transform: uppercase;
  }
- .nav-bar > a[data-view] {
+ .nav-bar a[data-view] {
   width: 100%;
   justify-content: flex-start;
   flex: none;
@@ -1617,7 +1631,7 @@ body.dark-mode #recipeList .recipe-card:focus-within {
   border-bottom: 0;
   border-left: 3px solid transparent;
  }
- .nav-bar > a[data-view].active {
+ .nav-bar a[data-view].active {
   border-left-color: var(--primary);
  }
  .nav-bar .header-filter {
@@ -1650,11 +1664,13 @@ body.dark-mode #recipeList .recipe-card:focus-within {
   justify-content: flex-start;
  }
  #navActions {
-  position: static;
+  position: absolute;
+  top: auto;
+  bottom: calc(100% + 8px);
+  right: 0;
   width: 100%;
-  max-height: none;
-  margin-top: 7px;
-  box-shadow: none;
+  max-height: min(65dvh, calc(var(--dashboard-viewport-height, 100dvh) - 116px));
+  margin-top: 0;
  }
  body > main {
   grid-column: 2;
