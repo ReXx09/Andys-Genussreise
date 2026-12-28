@@ -1815,7 +1815,7 @@
       <form id="unitConversionForm" class="unit-conversion-form">
         <label for="unitConversionValue">1 <span id="unitConversionSourceUnit"></span> entspricht</label>
         <div class="unit-conversion-value">
-          <input id="unitConversionValue" type="number" min="0.01" step="0.1" required />
+          <input id="unitConversionValue" type="number" min="0.01" step="any" inputmode="decimal" required />
           <span id="unitConversionTargetUnit"></span>
         </div>
         <div class="unit-conversion-actions">
@@ -4587,7 +4587,6 @@
     els.unitConversionTargetUnit.textContent = targetUnit;
     els.unitConversionHint.textContent = conversionHints[unit] || "Die vorgeschlagene Umrechnung kann je nach Zutat abweichen.";
     els.unitConversionValue.value = String(suggestedValue);
-    els.unitConversionValue.step = targetUnit === "g" ? "0.1" : "1";
     els.unitConversionModal.classList.add("open");
     firstFocusable(els.unitConversionModal)?.focus();
 
@@ -4765,6 +4764,9 @@
           const previousConversion = ingredient.unitConversion ? { ...ingredient.unitConversion } : null;
           const nextUnit = input.value;
           ingredient.unit = nextUnit;
+          if (normalizeIngredientUnit(previousUnit) !== normalizeIngredientUnit(nextUnit)) {
+            delete ingredient.unitConversion;
+          }
           if (isConvertibleIngredientUnit(nextUnit) && state.unitConversionPrompts === "ask") {
             const conversion = await openUnitConversionDialog(ingredient);
             if (!conversion) {
@@ -4775,8 +4777,6 @@
               return;
             }
             ingredient.unitConversion = conversion;
-          } else if (normalizeIngredientUnit(previousUnit) !== normalizeIngredientUnit(nextUnit)) {
-            delete ingredient.unitConversion;
           }
           save();
           renderEditor();
