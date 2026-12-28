@@ -4153,7 +4153,7 @@
     const items = RecipeInstructions.getItems(recipe).filter(item => normalizeText(item.text));
     if (!items.length) return "<p>Keine Schritte eingetragen.</p>";
     return items.map(item => {
-      if (item.type === "section") return `<h3 class="instruction-section-heading">${escapeHtml(item.text)}</h3>`;
+      if (item.type === "section") return `<h3 class="instruction-section-heading"><span>${escapeHtml(item.text)}</span></h3>`;
       if (item.type === "tip") return `<aside class="recipe-extra recipe-tips"><strong>Tipp</strong><p>${escapeHtml(item.text)}</p></aside>`;
       number += 1;
       return `<ol start="${number}"${listClass ? ` class="${escapeAttr(listClass)}"` : ""}><li>${escapeHtml(item.text)}</li></ol>`;
@@ -4493,20 +4493,20 @@
       const label = item.type === "step" ? `Schritt ${stepNumber}` : item.type === "section" ? "Abschnitt" : "Tipp";
       let field;
       if (item.type === "section") {
-        field = `<input data-section="${item.index}" data-section-field="title" maxlength="120" value="${escapeAttr(item.text)}" aria-label="Abschnittstitel" placeholder="z.B. Vorbereitung">`;
+        field = `<input class="instruction-divider-title" data-section="${item.index}" data-section-field="title" maxlength="120" size="${Math.max(8, Math.min(item.text.length + 1, 36))}" value="${escapeAttr(item.text)}" aria-label="Abschnittstitel" placeholder="Abschnitt benennen">`;
       } else if (item.type === "tip") {
         field = `<textarea data-tip="${item.index}" maxlength="1000" aria-label="Tipp" placeholder="Tipp eingeben …">${escapeHtml(item.text)}</textarea>`;
       } else {
         field = `<textarea data-step="${item.index}" maxlength="2000" aria-label="${label}" placeholder="Zubereitungsschritt eingeben …">${escapeHtml(item.text)}</textarea>`;
       }
       return `${insertAt(position)}<article class="instruction-block instruction-${item.type}" data-instruction-position="${position}">
-        <div class="instruction-block-heading"><strong>${label}</strong>
+        <div class="instruction-block-heading">${item.type === "section" ? `${field}<span class="instruction-divider-rule" aria-hidden="true"></span>` : `<strong>${label}</strong>`}
           <div class="instruction-block-actions">
             <button type="button" class="secondary small" data-move-instruction="-1" aria-label="${label} nach oben verschieben" title="Nach oben verschieben" ${position === 0 ? "disabled" : ""}>↑</button>
             <button type="button" class="secondary small" data-move-instruction="1" aria-label="${label} nach unten verschieben" title="Nach unten verschieben" ${position === items.length - 1 ? "disabled" : ""}>↓</button>
             <button type="button" class="danger small" data-remove-instruction aria-label="${label} löschen" title="Löschen">✕</button>
           </div>
-        </div>${field}</article>`;
+        </div>${item.type === "section" ? "" : field}</article>`;
     }).join("");
     return `<div id="instructionEditor" class="instruction-editor" role="group" aria-label="Zubereitung bearbeiten">${blocks}${insertAt(items.length)}</div>`;
   }
@@ -4851,6 +4851,7 @@
         const section = recipe.sections[index];
         if (!section) return;
         section.title = field.value;
+        field.size = Math.max(8, Math.min(field.value.length + 1, 36));
         save();
         updatePrintArea(recipe);
       });
