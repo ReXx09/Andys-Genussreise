@@ -2519,6 +2519,7 @@
     }
     const recipe = selectedRecipe();
     if (!recipe) return;
+    if (action === "ingredient" || action === "step") showEditorTab(action === "step" ? "steps" : "ingredients");
     if (action === "ingredient") {
       recipe.ingredients.push(createIngredient());
       save();
@@ -2543,6 +2544,8 @@
     }
   }
   els.mobileActions.addEventListener("click", runEditAction);
+  els.editor.addEventListener("input", updateEditorTabs);
+  els.editor.addEventListener("change", updateEditorTabs);
   els.navEditActions.addEventListener("click", runEditAction);
 
   function uid() { return "r_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8); }
@@ -3600,18 +3603,69 @@
     const ingredients = (recipe.ingredients || []).filter(item => normalizeText(item.name));
     const unknownWeights = ingredients.filter(item => calculateIngredientNutrients(item).weightUnknown).length;
     const checks = [
-      [!["", "neues rezept"].includes(String(recipe.name || "").trim().toLowerCase()), "Name"],
-      [ingredients.length > 0, "Zutaten"],
+      [!["", "neues rezept"].includes(String(recipe.name || "").trim().toLowerCase()), "Name", "basics"],
+      [ingredients.length > 0, "Zutaten", "ingredients"],
       [ingredients.length > 0 && !unknownWeights,
-        unknownWeights ? `${unknownWeights} ${unknownWeights === 1 ? "Gewicht" : "Gewichte"}` : ""],
-      [(recipe.steps || []).some(step => String(step).trim()), "Zubereitung"],
-      [parseMinutes(recipe.prepTime) + parseMinutes(recipe.cookingTime) > 0 || !!recipe.bakingTimes?.length, "Zeit"],
-      [!!recipe.imageUrl, "Foto"]
+        unknownWeights ? `${unknownWeights} ${unknownWeights === 1 ? "Gewicht" : "Gewichte"}` : "", "ingredients"],
+      [(recipe.steps || []).some(step => String(step).trim()), "Zubereitung", "steps"],
+      [parseMinutes(recipe.prepTime) + parseMinutes(recipe.cookingTime) > 0 || !!recipe.bakingTimes?.length, "Zeit", "basics"],
+      [!!recipe.imageUrl, "Foto", "photo"]
     ];
     return {
+      checks,
       percent: Math.round(checks.filter(([done]) => done).length / checks.length * 100),
       missing: checks.filter(([done, label]) => !done && label).map(([, label]) => label)
     };
+  }
+
+  const editorTabs = [["basics", "Grunddaten"], ["photo", "Foto"], ["ingredients", "Zutaten"], ["steps", "Zubereitung"]];
+  const editorTabStates = { done: ["✓", "fertig"], partial: ["◐", "teilweise ausgefüllt"], empty: ["○", "noch leer"] };
+
+  function updateEditorTabs() {
+    const recipe = selectedRecipe();
+    if (!recipe || !els.editor.querySelector(".editor-tabs")) return;
+    const { checks } = recipeCompleteness(recipe);
+    els.editor.querySelectorAll("[data-editor-tab]").forEach(tab => {
+      const id = tab.dataset.editorTab;
+      const own = checks.filter(check => check[2] === id);
+      const done = own.filter(check => check[0]).length;
+      const status = done === own.length ? "done" : done ? "partial" : "empty";
+      const [symbol, text] = editorTabStates[status];
+      const missing = own.filter(([ok, label]) => !ok && label).map(check => check[1]);
+      tab.dataset.status = status;
+      tab.querySelector(".editor-tab-state").textContent = symbol;
+      tab.querySelector(".sr-only").textContent = `, ${text}`;
+      tab.title = missing.length ? `Es fehlt: ${missing.join(", ")}` : "Fertig";
+    });
+  }
+
+  function showEditorTab(id) {
+    state.editorTab = id;
+    els.editor.querySelectorAll("[data-editor-tab]").forEach(tab => {
+      const active = tab.dataset.editorTab === id;
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+    });
+    els.editor.querySelectorAll("[data-editor-panel]").forEach(panel => {
+      panel.hidden = panel.dataset.editorPanel !== id;
+    });
+  }
+
+  function bindEditorTabs() {
+    const tabs = [...els.editor.querySelectorAll("[data-editor-tab]")];
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => showEditorTab(tab.dataset.editorTab));
+      tab.addEventListener("keydown", event => {
+        const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+        if (!step) return;
+        event.preventDefault();
+        const next = tabs[(index + step + tabs.length) % tabs.length];
+        showEditorTab(next.dataset.editorTab);
+        next.focus();
+      });
+    });
+    showEditorTab(state.editorTab);
+    updateEditorTabs();
   }
 
   function recipeTodoHtml(recipe, compact = false) {
@@ -4579,12 +4633,13 @@
     els.editor.innerHTML = `
       <div class="form-grid">
         <div class="sheet-actions"><h2>Rezept bearbeiten</h2></div>
-        <div class="hint no-print">
-          💡 Nährwerte werden automatisch berechnet, sobald ein bekannter Zutatennamen eingegeben wird.
-          Fehlende Werte kannst du manuell pro 100 g/ml ergänzen.
-        </div>
         ${readOnly ? `<div class="hint no-print">🔒 Nur Leseansicht: Zum Bearbeiten bitte oben auf "Login" klicken.</div>` : ""}
 
+        <div class="editor-tabs no-print" role="tablist" aria-label="Abschnitte des Rezepts">
+          ${editorTabs.map(([id, label]) => `<button type="button" class="editor-tab" role="tab" id="editorTab-${id}" data-editor-tab="${id}" aria-controls="editorPanel-${id}"><span class="editor-tab-state" aria-hidden="true"></span><span>${label}</span><span class="sr-only"></span></button>`).join("")}
+        </div>
+
+        <div class="editor-panel" role="tabpanel" id="editorPanel-basics" data-editor-panel="basics" aria-labelledby="editorTab-basics">
         <div class="inline-grid">
           <label>Rezeptname
             <input data-field="name" value="${escapeAttr(recipe.name)}" placeholder="z.B. Linsen-Bolognese" />
@@ -4611,18 +4666,6 @@
           </label>
         </div>
 
-        <section class="recipe-image-editor">
-          <h3>Rezeptfoto</h3>
-          <p class="muted">Ein Foto erscheint auf den Rezeptkacheln. Es wird automatisch verkleinert.</p>
-          ${recipe.imageUrl ? `<img class="recipe-image-preview" src="${escapeAttr(recipe.imageUrl)}" alt="Aktuelles Foto für ${escapeAttr(recipe.name)}">` : ""}
-          <div class="recipe-image-actions">
-            <label class="image-upload-label" for="recipeImageInput">📷 Foto auswählen</label>
-            <input id="recipeImageInput" type="file" accept="image/*" class="hidden">
-            ${recipe.imageUrl ? '<button type="button" class="secondary" data-remove-recipe-image>Foto entfernen</button>' : ""}
-          </div>
-          <p id="recipeImageFeedback" class="muted" role="status"></p>
-        </section>
-
         <label>Tags
           <input data-field="tags" value="${escapeAttr(recipe.tags)}" placeholder="vegetarisch, schnell, meal prep" />
         </label>
@@ -4643,7 +4686,27 @@
             ${folderOptions}
           </select>
         </label>
+        </div>
 
+        <div class="editor-panel" role="tabpanel" id="editorPanel-photo" data-editor-panel="photo" aria-labelledby="editorTab-photo">
+        <section class="recipe-image-editor">
+          <h3>Rezeptfoto</h3>
+          <p class="muted">Ein Foto erscheint auf den Rezeptkacheln. Es wird automatisch verkleinert.</p>
+          ${recipe.imageUrl ? `<img class="recipe-image-preview" src="${escapeAttr(recipe.imageUrl)}" alt="Aktuelles Foto für ${escapeAttr(recipe.name)}">` : ""}
+          <div class="recipe-image-actions">
+            <label class="image-upload-label" for="recipeImageInput">📷 Foto auswählen</label>
+            <input id="recipeImageInput" type="file" accept="image/*" class="hidden">
+            ${recipe.imageUrl ? '<button type="button" class="secondary" data-remove-recipe-image>Foto entfernen</button>' : ""}
+          </div>
+          <p id="recipeImageFeedback" class="muted" role="status"></p>
+        </section>
+        </div>
+
+        <div class="editor-panel" role="tabpanel" id="editorPanel-ingredients" data-editor-panel="ingredients" aria-labelledby="editorTab-ingredients">
+        <div class="hint no-print">
+          💡 Nährwerte werden automatisch berechnet, sobald ein bekannter Zutatennamen eingegeben wird.
+          Fehlende Werte kannst du manuell pro 100 g/ml ergänzen.
+        </div>
         <div class="summary">
           <div class="metric"><span>Kalorien gesamt</span><strong>${formatNumber(totals.kcal)} <span class="unit">kcal</span></strong></div>
           <div class="metric"><span>pro Portion</span><strong>${formatNumber(portion.kcal)} <span class="unit">kcal</span></strong></div>
@@ -4669,7 +4732,9 @@
           </table>
         </div>
         <button class="no-print" id="addIngredientBtn">➕ Zutat hinzufügen</button>
+        </div>
 
+        <div class="editor-panel" role="tabpanel" id="editorPanel-steps" data-editor-panel="steps" aria-labelledby="editorTab-steps">
         <h2>📋 Zubereitung</h2>
         ${renderInstructionEditor(recipe)}
 
@@ -4682,10 +4747,16 @@
             </div>
           </section>
         ` : ""}
+        </div>
       </div>
     `;
 
+    if (state.editorTabRecipe !== recipe.id) {
+      state.editorTabRecipe = recipe.id;
+      state.editorTab = "basics";
+    }
     bindEditorEvents(recipe);
+    bindEditorTabs();
     updatePrintArea(recipe);
   }
 

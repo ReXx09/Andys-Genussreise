@@ -410,6 +410,28 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
       }
     });
 
+    await t.test('Rezepteditor zeigt Abschnitte mit Fortschritt', async () => {
+      const { context, page } = await openPage(browser, { width: 1100, height: 768 }, true, true);
+      try {
+        await page.locator('#recipeList .recipe-title').first().click();
+        await page.locator('#sheetEdit').click();
+        const tab = id => page.locator(`#editorTab-${id}`);
+        assert.equal(await tab('basics').getAttribute('aria-selected'), 'true');
+        assert.equal(await page.locator('#editorPanel-steps').isHidden(), true);
+        assert.equal(await tab('basics').getAttribute('data-status'), 'partial');
+        assert.equal(await tab('photo').getAttribute('data-status'), 'empty');
+        await page.locator('#editor [data-field="prepTime"]').fill('10 Min');
+        assert.equal(await tab('basics').getAttribute('data-status'), 'done');
+        await page.locator('#navEditActions [data-edit-action="step"]').click();
+        assert.equal(await tab('steps').getAttribute('aria-selected'), 'true');
+        assert.equal(await page.locator('#editorPanel-steps').isVisible(), true);
+        await tab('steps').press('ArrowRight');
+        assert.equal(await tab('basics').getAttribute('aria-selected'), 'true');
+      } finally {
+        await context.close();
+      }
+    });
+
     await t.test('Einstellungskacheln zeigen Bereiche und speichern die Auswahl', async () => {
       const { context, page } = await openPage(browser, { width: 1100, height: 768 }, false, true);
       try {

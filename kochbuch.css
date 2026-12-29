@@ -2473,3 +2473,48 @@ body[data-nav-background="herbs"] > :is(.app-header, .nav-bar),
 [data-preview="navBackground-herbs"] {
  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='none' stroke='%23b85c2a' stroke-opacity='.22' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M10 32Q16 20 28 10M14 25Q7 22 8 15Q15 17 14 25ZM20 18Q14 14 16 8Q22 11 20 18ZM18 22Q25 21 28 26Q21 29 18 22ZM48 66Q50 54 60 44M50 58Q43 55 43 49Q50 50 50 58ZM54 51Q61 50 64 55Q57 58 54 51Z'/%3E%3C/svg%3E");
 }
+
+/* Abschnitte im Rezepteditor: Die Farbe der Reiter zeigt den Fortschritt. */
+.editor-tabs {
+ position: sticky;
+ z-index: 5;
+ top: 0;
+ display: grid;
+ grid-template-columns: repeat(4, minmax(0, 1fr));
+ gap: 4px;
+ padding-block: 4px;
+ border-bottom: 1px solid var(--border);
+ background: var(--card-bg);
+}
+#editor .editor-tab {
+ --tab-color: #8a8f98;
+ display: flex;
+ flex-wrap: wrap;
+ align-items: center;
+ justify-content: center;
+ gap: 2px 7px;
+ min-width: 0;
+ min-height: 46px;
+ margin: 0;
+ padding: 6px 4px;
+ border: 1px solid var(--border);
+ border-top: 5px solid var(--tab-color);
+ border-radius: 10px 10px 4px 4px;
+ background: transparent;
+ box-shadow: none;
+ color: var(--text);
+ font-size: .9rem;
+}
+#editor .editor-tab[data-status="partial"] { --tab-color: #e0902f; }
+#editor .editor-tab[data-status="done"] { --tab-color: #3f9a63; }
+#editor .editor-tab[aria-selected="true"] {
+ border-color: var(--tab-color);
+ background: color-mix(in srgb, var(--tab-color) 18%, transparent);
+ font-weight: 700;
+}
+.editor-tab-state { color: var(--tab-color); font-weight: 700; }
+.editor-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; min-width: 0; }
+.editor-panel[hidden] { display: none; }
+@media screen and (max-width: 420px) {
+ #editor .editor-tab { font-size: .75rem; }
+}
