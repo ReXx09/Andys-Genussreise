@@ -2060,6 +2060,9 @@ body {
  }
 }
 
+/* UnifrakturMaguntia, SIL Open Font License (fraktur-LICENSE.txt) */
+@font-face { font-family: Fraktur; src: url("fraktur.woff2") format("woff2"); font-display: swap; }
+
  .app-header, #navSearchToggle, .nav-edit-actions { display: none; }
 
 /* Ohne linke Leiste stehen die Bearbeitungsaktionen unten. */
@@ -2119,17 +2122,31 @@ body.dark-mode .nav-edit-actions [data-edit-action="delete"]:not(:disabled) { co
    height: 40px;
    padding: 8px;
   }
+  .app-header .brand-copy strong, #appHeaderTitle { font-family: Fraktur, Georgia, serif; font-weight: 400; }
+  .app-header .brand-copy strong { font-size: 1.3rem; line-height: 1; }
   #appHeaderTitle {
-   flex: 1 1 auto;
+   flex: 0 1 auto;
    min-width: 0;
    margin: 0;
    color: var(--text);
    overflow: hidden;
-   font-size: 1.35rem;
+   font-size: 1.85rem;
+   line-height: 1.4;
    text-overflow: ellipsis;
    white-space: nowrap;
   }
-  #appHeaderActions { flex: none; }
+  #appHeaderMode {
+   flex: none;
+   padding: 3px 10px;
+   border: 1px solid var(--primary);
+   border-radius: 999px;
+   color: var(--primary);
+   font-size: .75rem;
+   font-weight: 700;
+  }
+  #appHeaderMode[hidden] { display: none; }
+  #editor .form-grid > .sheet-actions { display: none; }
+  #appHeaderActions { flex: none; margin-inline-start: auto; }
   #appHeaderActions[hidden] { display: none; }
   #appHeaderActions #recipeViews button { min-height: 36px; padding: 6px 10px; }
   body > .nav-bar { grid-row: 2; box-shadow: none; }

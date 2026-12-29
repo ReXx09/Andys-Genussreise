@@ -1434,6 +1434,7 @@
     <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
   </button>
   <h2 id="appHeaderTitle">Rezeptsammlung</h2>
+  <span id="appHeaderMode" hidden>Bearbeiten</span>
   <div id="appHeaderActions"></div>
 </header>
 
@@ -4046,9 +4047,12 @@
 
   function updateAppHeader() {
     const recipe = state.view === "recipes" ? selectedRecipe() : null;
-    document.getElementById("appHeaderTitle").textContent = state.view === "nutrients"
+    const title = document.getElementById("appHeaderTitle");
+    title.textContent = state.view === "nutrients"
       ? "Zutaten & Nährwerte"
-      : recipe ? (state.editRecipeId === recipe.id ? "Rezept bearbeiten" : recipe.name) : "Rezeptsammlung";
+      : recipe ? recipe.name || "Unbenanntes Rezept" : "Rezeptsammlung";
+    title.title = title.textContent;
+    document.getElementById("appHeaderMode").hidden = !recipe || state.editRecipeId !== recipe.id || !canEditData();
     document.getElementById("appHeaderActions").hidden = state.view !== "recipes" || !!recipe;
     updateEditActions();
   }
@@ -4888,6 +4892,7 @@
           renderRecipeList();
           renderFolderList();
         }
+        if (field === "name") updateAppHeader();
         if (field === "portions") updateSummary(recipe);
         updatePrintArea(recipe);
       });

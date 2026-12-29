@@ -10,6 +10,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const files = new Map([
   ['/', ['index.html', 'text/html']],
   ['/kochbuch.css', ['kochbuch.css', 'text/css']],
+  ['/fraktur.woff2', ['fraktur.woff2', 'font/woff2']],
   ['/naehrwerte.js', ['naehrwerte.js', 'text/javascript']],
   ['/recipe-instructions.js', ['recipe-instructions.js', 'text/javascript']],
   ['/kochbuch-icon.svg', ['kochbuch-icon.svg', 'image/svg+xml']],
@@ -397,6 +398,12 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
           await page.locator('#sheetEdit').click();
           assert.equal(await bar.locator('button').count(), 5);
           await fullyVisible();
+          await page.locator('#editor [data-field="name"]:not([data-ingredient])').fill('Brühwürfel');
+          assert.equal(await page.locator('#appHeaderTitle').textContent(), 'Brühwürfel');
+          if (active === '#navEditActions') {
+            assert.equal(await page.locator('#appHeaderMode').isVisible(), true);
+            assert.equal(await page.evaluate(async () => (await document.fonts.load('20px Fraktur')).length), 1);
+          }
           if (active === '#navEditActions') {
             await page.locator('#navCollapseToggle').click();
             await bar.locator('[data-edit-action="delete"]').scrollIntoViewIfNeeded();

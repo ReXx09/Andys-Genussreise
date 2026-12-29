@@ -26,7 +26,7 @@ const allowedOrigin = process.env.ALLOWED_ORIGIN || 'http://localhost:3000';
 app.use(cors({ origin: allowedOrigin }));
 app.use(express.json({ limit: '5mb' }));
 // Nur die Dateien ausliefern, die der Browser braucht (kein Quellcode, keine Datenbank)
-const publicFiles = ['index.html', 'kochbuch-dashboard.html', 'print-preview.html', 'kochbuch.css', 'naehrwerte.js', 'recipe-instructions.js', 'kochbuch-icon.png', 'kochbuch-icon.svg'];
+const publicFiles = ['index.html', 'kochbuch-dashboard.html', 'print-preview.html', 'kochbuch.css', 'naehrwerte.js', 'recipe-instructions.js', 'kochbuch-icon.png', 'kochbuch-icon.svg', 'fraktur.woff2'];
 // Frontend-Dateien können nach einem Containerwechsel dieselben Dateizeiten haben.
 // Deshalb bei jedem Seitenaufruf den Inhalt ohne stat-basierte Validatoren senden.
 const frontendFileOptions = {
