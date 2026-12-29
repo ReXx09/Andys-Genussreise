@@ -1457,6 +1457,7 @@
     </button>
   </div>
   <a href="#" data-view="nutrients" aria-label="Nährwerte" title="Nährwerte"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></svg><span>Nährwerte</span></a>
+  <div id="navEditActions" class="nav-edit-actions" role="group" aria-label="Bearbeiten" hidden></div>
   <details class="nav-filter-section" open>
     <summary class="nav-section-label nav-filter-label">Filter <span class="nav-filter-count" hidden></span></summary>
     <div class="nav-filter-content">
@@ -1582,12 +1583,7 @@
   </section>
   </div>
 
-  <div class="mobile-actions no-print" id="mobileActions">
-    <button id="mobileNewRecipeBtn">➕ Neu</button>
-    <button id="mobileAddIngredientBtn">🥕 Zutat</button>
-    <button id="mobileAddStepBtn">📋 Schritt</button>
-    <button id="mobileCookModeBtn">🍽️ Kochen</button>
-  </div>
+  <div class="mobile-actions no-print" id="mobileActions" role="group" aria-label="Bearbeiten" hidden></div>
 
   <!-- ===== MODAL FÜR NÄHRWERTVERWALTUNG ===== -->
   <div class="modal-overlay" id="nutrientModal">
@@ -2377,13 +2373,7 @@
     entryNutrientSalt: document.getElementById("entryNutrientSalt"),
     saveNutrientEntryBtn: document.getElementById("saveNutrientEntryBtn"),
     mobileActions: document.getElementById("mobileActions"),
-    mobileNewRecipeBtn: document.getElementById("mobileNewRecipeBtn"),
-    mobileAddIngredientBtn: document.getElementById("mobileAddIngredientBtn"),
-    mobileAddStepBtn: document.getElementById("mobileAddStepBtn"),
-    mobileCookModeBtn: document.getElementById("mobileCookModeBtn"),
-    nutrientCreateBottomBtn: null,
-    nutrientEditBottomBtn: null,
-    nutrientDeleteBottomBtn: null,
+    navEditActions: document.getElementById("navEditActions"),
     ingredientSuggestions: document.getElementById("ingredientSuggestions")
   };
 
@@ -2437,84 +2427,85 @@
     loadRecipeLayout();
   }
 
-  function configureBottomActionBar(options = {}) {
-    if (!els.mobileActions) return;
+  const editActionIcons = {
+    ingredient: "M12 5v14M5 12h14",
+    step: "M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1",
+    read: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+    duplicate: "M8 8h12v12H8zM16 8V4H4v12h4",
+    create: "M12 5v14M5 12h14",
+    edit: "M4 20h4L20 8l-4-4L4 16zM13 7l4 4",
+    delete: "M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13"
+  };
+  let nutrientSelection = {};
 
+  function editActions() {
+    if (!canEditData()) return [];
     if (state.view === "nutrients") {
-      els.mobileActions.classList.add("nutrient-actions-mode");
-      const hasSelection = !!options.hasSelection;
-      const canDeleteSelection = !!options.canDeleteSelection;
-      els.mobileActions.innerHTML = `
-        <button id="nutrientCreateBottomBtn">➕ Zutat</button>
-        <button id="nutrientEditBottomBtn" ${hasSelection ? "" : "disabled"}>✏️ Bearbeiten</button>
-        <button id="nutrientDeleteBottomBtn" ${canDeleteSelection ? "" : "disabled"}>🗑️ Löschen</button>
-      `;
+      return [
+        { id: "create", label: "Zutat" },
+        { id: "edit", label: "Bearbeiten", disabled: !nutrientSelection.hasSelection },
+        { id: "delete", label: "Löschen", disabled: !nutrientSelection.canDeleteSelection }
+      ];
+    }
+    const recipe = selectedRecipe();
+    if (!recipe || state.editRecipeId !== recipe.id) return [];
+    return [
+      { id: "ingredient", label: "Zutat" },
+      { id: "step", label: "Schritt" },
+      { id: "read", label: "Ansicht", title: "Zur Rezeptansicht" },
+      { id: "duplicate", label: "Duplizieren" },
+      { id: "delete", label: "Löschen" }
+    ];
+  }
 
-      els.nutrientCreateBottomBtn = document.getElementById("nutrientCreateBottomBtn");
-      els.nutrientEditBottomBtn = document.getElementById("nutrientEditBottomBtn");
-      els.nutrientDeleteBottomBtn = document.getElementById("nutrientDeleteBottomBtn");
+  function updateEditActions(selection) {
+    if (selection) nutrientSelection = selection;
+    const actions = editActions();
+    const buttons = actions.map(({ id, label, title, disabled }) => `
+      <button type="button" class="user-menu-item" data-edit-action="${id}" title="${title || label}" aria-label="${title || label}" ${disabled ? "disabled" : ""}>
+        <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${editActionIcons[id]}"/></svg><span>${label}</span>
+      </button>`).join("");
+    els.mobileActions.classList.toggle("nutrient-actions-mode", state.view === "nutrients");
+    els.mobileActions.innerHTML = buttons;
+    els.navEditActions.innerHTML = `<span class="nav-section-label">Bearbeiten</span>${buttons}`;
+    els.mobileActions.hidden = els.navEditActions.hidden = !actions.length;
+  }
 
-      els.nutrientCreateBottomBtn?.addEventListener("click", () => {
-        if (!ensureEditAccess()) return;
-        openNutrientEntryModal("create");
-      });
-      els.nutrientEditBottomBtn?.addEventListener("click", () => {
-        if (!ensureEditAccess()) return;
-        openNutrientEntryModal("edit");
-      });
-      els.nutrientDeleteBottomBtn?.addEventListener("click", () => {
-        if (!ensureEditAccess()) return;
-        deleteSelectedCustomNutrient();
-      });
+  async function runEditAction(event) {
+    const action = event.target.closest("[data-edit-action]")?.dataset.editAction;
+    if (!action || !ensureEditAccess()) return;
+    if (state.view === "nutrients") {
+      if (action === "delete") deleteSelectedCustomNutrient();
+      else openNutrientEntryModal(action);
       return;
     }
-
-    els.mobileActions.classList.remove("nutrient-actions-mode");
-
-    els.mobileActions.innerHTML = `
-      <button id="mobileNewRecipeBtn">➕ Neu</button>
-      <button id="mobileAddIngredientBtn">🥕 Zutat</button>
-      <button id="mobileAddStepBtn">📋 Schritt</button>
-      <button id="mobileCookModeBtn">🍽️ Kochen</button>
-    `;
-
-    els.mobileNewRecipeBtn = document.getElementById("mobileNewRecipeBtn");
-    els.mobileAddIngredientBtn = document.getElementById("mobileAddIngredientBtn");
-    els.mobileAddStepBtn = document.getElementById("mobileAddStepBtn");
-    els.mobileCookModeBtn = document.getElementById("mobileCookModeBtn");
-
-    els.mobileNewRecipeBtn?.addEventListener("click", () => {
-      if (!ensureEditAccess()) return;
-      createRecipe(state.selectedFolderId);
-      showToast("Neues Rezept angelegt.");
-    });
-    els.mobileAddIngredientBtn?.addEventListener("click", () => {
-      if (!ensureEditAccess()) return;
-      const recipe = selectedRecipe();
-      if (!recipe) {
-        showToast("Bitte zuerst ein Rezept auswählen.", "info");
-        return;
-      }
-      state.editRecipeId = recipe.id;
+    const recipe = selectedRecipe();
+    if (!recipe) return;
+    if (action === "ingredient") {
       recipe.ingredients.push(createIngredient());
       save();
       renderEditor();
+      els.editor.querySelector(`[data-ingredient="${recipe.ingredients.length - 1}"]`)?.scrollIntoView({ block: "center" });
       showToast("Zutat hinzugefügt.");
-    });
-    els.mobileAddStepBtn?.addEventListener("click", () => {
-      if (!ensureEditAccess()) return;
-      const recipe = selectedRecipe();
-      if (!recipe) {
-        showToast("Bitte zuerst ein Rezept auswählen.", "info");
-        return;
-      }
-      state.editRecipeId = recipe.id;
+    } else if (action === "step") {
       if (insertInstruction(recipe, RecipeInstructions.getItems(recipe).length, "step")) {
         showToast("Schritt hinzugefügt.");
       }
-    });
-    els.mobileCookModeBtn?.addEventListener("click", openCookMode);
+    } else if (action === "read") {
+      state.editRecipeId = null;
+      renderEditor();
+    } else if (action === "duplicate") {
+      duplicateRecipe(recipe);
+      showToast("Rezept dupliziert.");
+    } else if (action === "delete") {
+      const ok = await confirmAction(`Rezept "${recipe.name}" wirklich löschen?`);
+      if (!ok) return;
+      deleteRecipe(recipe);
+      showToast("Rezept gelöscht.", "info");
+    }
   }
+  els.mobileActions.addEventListener("click", runEditAction);
+  els.navEditActions.addEventListener("click", runEditAction);
 
   function uid() { return "r_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8); }
   function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
@@ -2577,6 +2568,7 @@
 
   function updateAuthUi() {
     if (!els.authState || !els.openLoginBtn || !els.logoutBtn) return;
+    updateEditActions();
 
     if (!backendMode) {
       setAuthState("Anmelden");
@@ -4058,6 +4050,7 @@
       ? "Zutaten & Nährwerte"
       : recipe ? (state.editRecipeId === recipe.id ? "Rezept bearbeiten" : recipe.name) : "Rezeptsammlung";
     document.getElementById("appHeaderActions").hidden = state.view !== "recipes" || !!recipe;
+    updateEditActions();
   }
 
   function overviewScroller() {
@@ -4402,7 +4395,7 @@
 
     els.editor.innerHTML = `
       <div class="form-grid">
-        <div class="sheet-actions"><h2>Rezept bearbeiten</h2><button id="sheetRead" class="secondary">Zur Rezeptansicht</button></div>
+        <div class="sheet-actions"><h2>Rezept bearbeiten</h2></div>
         <div class="hint no-print">
           💡 Nährwerte werden automatisch berechnet, sobald ein bekannter Zutatennamen eingegeben wird.
           Fehlende Werte kannst du manuell pro 100 g/ml ergänzen.
@@ -4506,18 +4499,9 @@
             </div>
           </section>
         ` : ""}
-
-        <div class="toolbar no-print" style="margin-top:8px; padding:12px 0; background:transparent; border:0; box-shadow:none;">
-          <div class="toolbar-left">
-            <button id="cookModeBtn">🍽️ Kochmodus</button>
-            <button id="duplicateBtn" class="secondary">📋 Duplizieren</button>
-            <button id="deleteBtn" class="danger">🗑️ Löschen</button>
-          </div>
-        </div>
       </div>
     `;
 
-    document.getElementById("sheetRead").addEventListener("click", () => { state.editRecipeId = null; renderEditor(); });
     bindEditorEvents(recipe);
     updatePrintArea(recipe);
   }
@@ -5138,20 +5122,6 @@
       save();
       renderEditor();
     });
-
-    document.getElementById("cookModeBtn")?.addEventListener("click", openCookMode);
-    document.getElementById("duplicateBtn")?.addEventListener("click", () => {
-      if (!ensureEditAccess()) return;
-      duplicateRecipe(recipe);
-      showToast("Rezept dupliziert.");
-    });
-    document.getElementById("deleteBtn")?.addEventListener("click", async () => {
-      if (!ensureEditAccess()) return;
-      const ok = await confirmAction(`Rezept "${recipe.name}" wirklich löschen?`);
-      if (!ok) return;
-      deleteRecipe(recipe);
-      showToast("Rezept gelöscht.", "info");
-    });
   }
 
   function createIngredient() {
@@ -5759,9 +5729,9 @@
       els.editor.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
       button.closest("tr").classList.add("chosen");
       button.setAttribute("aria-pressed", "true");
-      configureBottomActionBar({ hasSelection: true, canDeleteSelection: row.source === "custom" });
+      updateEditActions({ hasSelection: true, canDeleteSelection: row.source === "custom" });
     });
-    configureBottomActionBar({ hasSelection, canDeleteSelection });
+    updateEditActions({ hasSelection, canDeleteSelection });
   }
 
   els.addFolderForm.addEventListener("submit", (e) => {
@@ -6381,7 +6351,6 @@
       els.workspaceGrid?.classList.remove("nutrients-layout");
       els.recipeToolbar.style.display = "";
       els.recipeListPanel.style.display = "";
-      configureBottomActionBar();
       render();
     } else if (view === "nutrients") {
       els.workspaceGrid?.classList.add("nutrients-layout");

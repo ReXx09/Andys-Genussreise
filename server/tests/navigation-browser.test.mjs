@@ -56,12 +56,24 @@ after(async () => {
   if (server) await new Promise(resolve => server.close(resolve));
 });
 
-async function openPage(browser, viewport, withRecipe = false) {
+async function openPage(browser, viewport, withRecipe = false, loggedIn = false) {
   const context = await browser.newContext({ viewport, hasTouch: true });
   await context.addInitScript(({ folderData, recipeData }) => {
     localStorage.setItem('folders_v1', JSON.stringify(folderData));
     if (recipeData) localStorage.setItem('digitales-kochbuch-v1', JSON.stringify({ recipes: [recipeData] }));
   }, { folderData: folders, recipeData: withRecipe ? recipe : null });
+  if (loggedIn) {
+    await context.addInitScript(() => localStorage.setItem('digitales-kochbuch-auth-token', 'test'));
+    await context.route('**/api/**', route => {
+      const path = new URL(route.request().url()).pathname;
+      const body = path === '/api/recipes' ? [recipe]
+        : path === '/api/folders' ? folders
+          : path === '/api/auth/status'
+            ? { authConfigured: true, authenticated: true, user: { id: 'test', name: 'Test', role: 'admin' } }
+            : [];
+      return route.fulfill({ json: body });
+    });
+  }
   const page = await context.newPage();
   await page.goto(baseUrl);
   await page.waitForFunction(() => document.querySelectorAll('#folderList [role=option]').length === 19);
@@ -352,6 +364,54 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
           await lastStep.scrollIntoViewIfNeeded();
           const stepBox = await lastStep.boundingBox();
           assert.ok(stepBox.y >= 0 && stepBox.y + stepBox.height <= viewport.height, 'Letzter Rezeptschritt muss erreichbar sein');
+        } finally {
+          await context.close();
+        }
+      });
+    }
+
+    for (const [viewport, active, inactive] of [
+      [{ width: 1100, height: 600 }, '#navEditActions', '#mobileActions'],
+      [{ width: 390, height: 844 }, '#mobileActions', '#navEditActions'],
+      [{ width: 1024, height: 1366 }, '#mobileActions', '#navEditActions']
+    ]) {
+      await t.test(`Bearbeitungsaktionen nur beim Bearbeiten bei ${viewport.width}x${viewport.height}`, async () => {
+        const { context, page } = await openPage(browser, viewport, true, true);
+        try {
+          const bar = page.locator(active);
+          const fullyVisible = async () => {
+            assert.equal(await page.locator(inactive).isHidden(), true);
+            for (const button of await bar.locator('button').all()) {
+              const box = await button.boundingBox();
+              assert.ok(box && box.y >= 0 && box.y + box.height <= viewport.height, 'Aktion muss sichtbar sein');
+            }
+            // Die breite Zutatentabelle scrollt in ihrem eigenen Bereich; geprüft werden Seite und Aktionen.
+            assert.ok(await bar.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+              document.documentElement.scrollWidth <= innerWidth), 'Kein horizontaler Überlauf');
+          };
+          await page.locator('#recipeList .recipe-title').first().click();
+          assert.equal(await bar.isHidden(), true);
+          await page.locator('#sheetEdit').click();
+          assert.equal(await bar.locator('button').count(), 5);
+          await fullyVisible();
+          if (active === '#navEditActions') {
+            await page.locator('#navCollapseToggle').click();
+            await bar.locator('[data-edit-action="delete"]').scrollIntoViewIfNeeded();
+            await fullyVisible();
+          }
+          const rows = await page.locator('#editor input[data-ingredient][data-field="name"]').count();
+          await bar.locator('[data-edit-action="ingredient"]').click();
+          assert.equal(await page.locator('#editor input[data-ingredient][data-field="name"]').count(), rows + 1);
+          await bar.locator('[data-edit-action="read"]').click();
+          assert.equal(await page.locator('.recipe-sheet').isVisible(), true);
+          assert.equal(await bar.isHidden(), true);
+
+          await page.locator('[data-view="nutrients"]').click();
+          assert.equal(await bar.locator('button').count(), 3);
+          assert.equal(await bar.locator('[data-edit-action="edit"]').isDisabled(), true);
+          await fullyVisible();
+          await bar.locator('[data-edit-action="create"]').click();
+          assert.equal(await page.locator('.modal-overlay.open').count(), 1);
         } finally {
           await context.close();
         }
