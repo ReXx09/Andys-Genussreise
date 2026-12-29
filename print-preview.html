@@ -136,6 +136,7 @@
     ul, ol { margin: 0; padding-left: 24px; }
     li { margin: 6px 0; }
     .ingredient-kcal { color: var(--muted); font-size: .86rem; }
+    .ingredient-heading { list-style: none; margin: 12px 0 4px -24px; font-weight: 700; }
     .status {
       padding: 18px;
       border: 1px solid var(--border);
@@ -251,8 +252,8 @@
       }).join("") || "<p>Noch keine Zubereitungsschritte eingetragen.</p>";
       const bakingTimes = Array.isArray(recipe.bakingTimes) ? recipe.bakingTimes.filter(time => time?.duration || time?.temperature) : [];
       const bakingHtml = bakingTimes.length
-        ? `<section class="recipe-extra"><h3>Backzeiten</h3><ul>${bakingTimes.map(time =>
-          `<li><strong>${escapeHtml(time.label || "Backzeit")}</strong>: ${escapeHtml(time.duration || "")}${time.temperature ? ` · ${escapeHtml(time.temperature)}` : ""}</li>`
+        ? `<section class="recipe-extra"><h3>Zeiten</h3><ul>${bakingTimes.map(time =>
+          `<li><strong>${escapeHtml(time.label || "Zeit")}</strong>: ${escapeHtml(time.duration || "")}${time.temperature ? ` · ${escapeHtml(time.temperature)}` : ""}</li>`
         ).join("")}</ul></section>`
         : "";
       return `${instructionHtml}${bakingHtml}`;
@@ -276,7 +277,9 @@
           const kcal = Number.isFinite(item.printKcal)
             ? ` <span class="ingredient-kcal">(${formatNumber(item.printKcal)} kcal)</span>`
             : "";
-          return `<li>${escapeHtml(`${amount} ${item.name}`.trim())}${kcal}</li>`;
+          const heading = String(item.heading || "").trim();
+          const tip = String(item.tip || "").trim();
+          return `${heading ? `<li class="ingredient-heading">${escapeHtml(heading)}</li>` : ""}<li>${escapeHtml(`${amount} ${item.name}`.trim())}${kcal}${tip ? `<br><small>Tipp: ${escapeHtml(tip)}</small>` : ""}</li>`;
         }).join("");
       const tags = String(recipe.tags || "").trim()
         ? `<p class="recipe-tags">${escapeHtml(recipe.tags)}</p>`

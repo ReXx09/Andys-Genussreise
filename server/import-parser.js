@@ -99,6 +99,9 @@ function normalizeIngredient(input) {
       ? { unitConversion: { value: conversionValue, unit: conversionUnit } }
       : {}),
     ...(input?.manualNutrients === true ? { manualNutrients: true } : {}),
+    ...Object.fromEntries([['heading', 120], ['tip', 1000]]
+      .map(([field, limit]) => [field, clampString(input?.[field], limit).trim()])
+      .filter(([, value]) => value)),
     ...Object.fromEntries(['fiber', 'sugar', 'salt', 'saturatedFat']
       .filter(field => Number.isFinite(input?.[field]) && input[field] >= 0)
       .map(field => [field, input[field]])),

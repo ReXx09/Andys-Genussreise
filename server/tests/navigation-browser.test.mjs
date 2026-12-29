@@ -446,6 +446,32 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         await page.locator('#editorPanel-steps > #addStepBtn:last-child').click();
         assert.equal(await steps.count(), before + 1);
         assert.equal(await tab('steps').getAttribute('aria-selected'), 'true');
+
+        await tab('basics').click();
+        await page.locator('#editor [data-field="prepTime"]').fill('');
+        await page.locator('#editor [data-add-time="Gärzeit"]').click();
+        assert.equal(await tab('basics').getAttribute('data-status'), 'partial', 'leere Kachel zählt nicht als Zeit');
+        await page.keyboard.type('60 Min');
+        assert.equal(await tab('basics').getAttribute('data-status'), 'done');
+
+        await tab('ingredients').click();
+        const panel = page.locator('#editorPanel-ingredients');
+        const sections = panel.locator('[data-editor-tool="editorSections"]');
+        await sections.click();
+        assert.equal(await sections.getAttribute('aria-pressed'), 'false');
+        assert.equal(await panel.locator('[data-add-ingredient-heading], #addIngredientSectionBtn').count(), 0);
+        await sections.click();
+        await panel.locator('[data-add-ingredient-heading="0"]').click();
+        await page.keyboard.type('Für den Teig');
+        await panel.locator('[data-add-ingredient-tip="0"]').click();
+        await page.keyboard.type('Zimmerwarm');
+        await page.locator('#addIngredientBtn').click();
+        const rows = panel.locator('.ingredient-row');
+        const count = await rows.count();
+        await panel.locator('[data-remove-ingredient="0"]').click();
+        assert.equal(await rows.count(), count - 1);
+        assert.equal(await panel.locator('[data-ingredient-heading="0"]').inputValue(), 'Für den Teig');
+        assert.equal(await panel.locator('[data-ingredient-tip]').count(), 0);
       } finally {
         await context.close();
       }

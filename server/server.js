@@ -474,7 +474,7 @@ function normalizeRecipe(input) {
     .filter(section => Array.isArray(input.instructionOrder) || section.title);
   const bakingTimes = (Array.isArray(input.bakingTimes) ? input.bakingTimes : [])
     .map(time => ({
-      label: clampString(time?.label || 'Backzeit', 100).trim(),
+      label: clampString(time?.label || 'Zeit', 100).trim(),
       duration: clampString(time?.duration || '', 100).trim(),
       temperature: clampString(time?.temperature || '', 60).trim()
     }))

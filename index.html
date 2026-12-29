@@ -1794,7 +1794,7 @@
         <span class="profile-settings-subtitle">Abschnitts-Trenner und Werkzeuge</span>
         <div class="setting-tiles">
           <label class="setting-tile"><input type="checkbox" id="profileEditorSections" /><span class="setting-preview" data-preview="editor-sections"></span><span>Abschnitts-Trenner anzeigen</span></label>
-          <label class="setting-tile"><input type="checkbox" id="profileEditorBakingTimes" /><span class="setting-preview" data-preview="editor-baking"></span><span>Backzeiten anzeigen</span></label>
+          <label class="setting-tile"><input type="checkbox" id="profileEditorBakingTimes" /><span class="setting-preview" data-preview="editor-baking"></span><span>Zusätzliche Zeiten</span></label>
           <label class="setting-tile"><input type="checkbox" id="profileEditorTips" /><span class="setting-preview" data-preview="editor-tips"></span><span>Tipps anzeigen</span></label>
         </div>
         </div>
@@ -3206,7 +3206,7 @@
   function normalizeBakingTimes(times) {
     return (Array.isArray(times) ? times : [])
       .map(time => ({
-        label: String(time?.label || "Backzeit").trim().slice(0, 100),
+        label: String(time?.label || "Zeit").trim().slice(0, 100),
         duration: String(time?.duration || "").trim().slice(0, 100),
         temperature: String(time?.temperature || "").trim().slice(0, 60)
       }))
@@ -3270,7 +3270,7 @@
     return JSON.stringify([r.name, r.category, Number(r.portions), r.prepTime, r.cookingTime, r.difficulty, r.tags,
       r.folderId || null, r.sourceUrl || "", r.videoUrl || "",
       r.nutrition || null,
-      (r.ingredients || []).map(i => [i.name, Number(i.amount) || 0, i.unit, i.nutrientKey || "", !!i.manualNutrients,
+      (r.ingredients || []).map(i => [i.name, Number(i.amount) || 0, i.unit, i.nutrientKey || "", !!i.manualNutrients, i.heading || "", i.tip || "",
         ...["kcal", "protein", "carbs", "fat", "fiber", "sugar", "salt", "saturatedFat"].map(k => i[k] ?? null)]),
       r.steps, r.sections || [], r.bakingTimes || [], r.tips || [], r.instructionOrder || []]);
   }
@@ -3608,7 +3608,7 @@
       [ingredients.length > 0 && !unknownWeights,
         unknownWeights ? `${unknownWeights} ${unknownWeights === 1 ? "Gewicht" : "Gewichte"}` : "", "ingredients"],
       [(recipe.steps || []).some(step => String(step).trim()), "Zubereitung", "steps"],
-      [parseMinutes(recipe.prepTime) + parseMinutes(recipe.cookingTime) > 0 || !!recipe.bakingTimes?.length, "Zeit", "basics"],
+      [parseMinutes(recipe.prepTime) + parseMinutes(recipe.cookingTime) > 0 || !!recipe.bakingTimes?.some(time => String(time.duration || "").trim()), "Zeit", "basics"],
       [!!recipe.imageUrl, "Foto", "photo"]
     ];
     return {
@@ -4600,7 +4600,7 @@
       </details>
       ${displayRecipe.tags ? `<p class="sheet-tags">${escapeHtml(displayRecipe.tags)}</p>` : ""}
       <div class="recipe-content"><section><h2>Zutaten</h2>${renderQuantityCalculator(recipe)}
-      ${ingredients.length ? `<ul class="sheet-ingredients">${ingredients.map(item => `<li><span>${escapeHtml(item.name)}</span><b>${formatIngredientAmount(item.amount)} ${escapeHtml(item.unit)}</b></li>`).join("")}</ul>` : "<p>Keine Zutaten eingetragen.</p>"}</section>
+      ${ingredients.length ? `<ul class="sheet-ingredients">${renderIngredientItems(displayRecipe.ingredients, item => `<li><span>${escapeHtml(item.name)}</span><b>${formatIngredientAmount(item.amount)} ${escapeHtml(item.unit)}</b></li>`)}</ul>` : "<p>Keine Zutaten eingetragen.</p>"}</section>
       <section><h2>Zubereitung</h2>${renderInstructionContent(displayRecipe, "sheet-steps")}${renderRecipeExtras(displayRecipe)}</section></div>
       </article>`;
     document.getElementById("sheetCook").addEventListener("click", () => openCookMode(displayRecipe));
@@ -4664,11 +4664,26 @@
     }).join("");
   }
 
+  function renderIngredientItems(ingredients, itemHtml) {
+    let heading = "";
+    return ingredients.map(item => {
+      if (state.editorSections && item.heading?.trim()) heading = item.heading.trim();
+      const tip = String(item.tip || "").trim();
+      let html = "";
+      if (normalizeText(item.name)) {
+        if (heading) html += `<li class="ingredient-heading">${escapeHtml(heading)}</li>`;
+        heading = "";
+        html += itemHtml(item);
+      }
+      return tip ? `${html}<li class="ingredient-tip"><span><strong>Tipp:</strong> ${escapeHtml(tip)}</span></li>` : html;
+    }).join("");
+  }
+
   function renderRecipeExtras(recipe) {
     const bakingTimes = normalizeBakingTimes(recipe.bakingTimes);
     const timeHtml = bakingTimes.length
-      ? `<section class="recipe-extra recipe-baking-times"><h3>Backzeiten</h3><ul>${bakingTimes.map(time =>
-        `<li><strong>${escapeHtml(time.label || "Backzeit")}</strong>: ${escapeHtml(time.duration)}${time.temperature ? ` · ${escapeHtml(time.temperature)}` : ""}</li>`
+      ? `<section class="recipe-extra recipe-baking-times"><h3>Zeiten</h3><ul>${bakingTimes.map(time =>
+        `<li><strong>${escapeHtml(time.label || "Zeit")}</strong>: ${escapeHtml(time.duration)}${time.temperature ? ` · ${escapeHtml(time.temperature)}` : ""}</li>`
       ).join("")}</ul></section>`
       : "";
     return timeHtml;
@@ -4699,7 +4714,6 @@
     const totals = calculateTotals(recipe);
     const portion = perPortion(recipe);
     const ingredientRows = recipe.ingredients.map((ingredient, index) => renderIngredientRow(recipe, ingredient, index)).join("");
-    const bakingTimeRows = state.editorBakingTimes ? renderBakingTimeRows(recipe) : "";
 
     const folders = loadFolders();
     let folderOptions = `<option value="">Ohne Zuordnung</option>`;
@@ -4735,23 +4749,17 @@
           <label>Portionen
             <input data-field="portions" type="number" min="1" step="1" value="${Number(recipe.portions)||1}" class="short" />
           </label>
-          <label><span>Zubereitungszeit ${editorDot("time")}</span>
-            <input data-field="prepTime" value="${escapeAttr(recipe.prepTime)}" placeholder="z.B. 15 Min." />
+          <label>Tags
+            <input data-field="tags" value="${escapeAttr(recipe.tags)}" placeholder="vegetarisch, schnell, meal prep" />
           </label>
-          <label><span>Kochzeit ${editorDot("time")}</span>
-            <input data-field="cookingTime" value="${escapeAttr(recipe.cookingTime)}" placeholder="z.B. 30 Min." />
+          <label>Ordner
+            <select data-field="folderId">
+              ${folderOptions}
+            </select>
           </label>
         </div>
 
-        <label>Tags
-          <input data-field="tags" value="${escapeAttr(recipe.tags)}" placeholder="vegetarisch, schnell, meal prep" />
-        </label>
-
-        <label>Ordner
-          <select data-field="folderId">
-            ${folderOptions}
-          </select>
-        </label>
+        ${renderTimeTiles(recipe)}
         </div>
 
         <div class="editor-panel" role="tabpanel" id="editorPanel-photo" data-editor-panel="photo" aria-labelledby="editorTab-photo">
@@ -4793,6 +4801,7 @@
         </div>
 
         <h2>🥕 Zutaten &amp; Nährwerte ${editorDot("ingredients")}</h2>
+        ${renderEditorTools()}
         <div class="table-wrapper">
           <table>
             <thead>
@@ -4808,22 +4817,16 @@
             <tbody>${ingredientRows}</tbody>
           </table>
         </div>
-        <button class="no-print" id="addIngredientBtn">➕ Zutat hinzufügen</button>
+        <div class="editor-add-row no-print">
+          <button id="addIngredientBtn">➕ Zutat hinzufügen</button>
+          ${state.editorSections ? '<button type="button" class="secondary" id="addIngredientSectionBtn">➕ Abschnitt</button>' : ""}
+        </div>
         </div>
 
         <div class="editor-panel" role="tabpanel" id="editorPanel-steps" data-editor-panel="steps" aria-labelledby="editorTab-steps">
         <h2>📋 Zubereitung ${editorDot("steps")}</h2>
+        ${renderEditorTools()}
         ${renderInstructionEditor(recipe)}
-
-        ${state.editorBakingTimes ? `
-          <section class="instruction-editor-extras no-print">
-            <h3>Backzeiten</h3>
-            <div class="instruction-extra-group">
-              <div class="instruction-extra-list baking-time-list">${bakingTimeRows || '<p class="muted">Noch keine Backzeit angelegt.</p>'}</div>
-              <button type="button" class="secondary small" id="addBakingTimeBtn">➕ Backzeit hinzufügen</button>
-            </div>
-          </section>
-        ` : ""}
         <button type="button" class="no-print" id="addStepBtn">➕ Schritt hinzufügen</button>
         </div>
 
@@ -4969,7 +4972,16 @@
       ? `✅ ${escapeHtml(autoKey)} · pro 100 ${nutrientUnit}`
       : (normalizeText(ingredient.name) ? "⚠️ manuell" : "⏳ Zutat");
 
+    const hasHeading = typeof ingredient.heading === "string";
+    const hasTip = typeof ingredient.tip === "string";
+    const name = escapeAttr(ingredient.name || "Zutat");
+
     return `
+      ${hasHeading ? `<tr class="ingredient-heading-row"><td colspan="6"><div>
+        <input class="instruction-divider-title" data-ingredient-heading="${index}" maxlength="120" value="${escapeAttr(ingredient.heading)}" aria-label="Abschnittstitel" placeholder="Abschnitt, z.B. Für den Teig" />
+        <span class="instruction-divider-rule" aria-hidden="true"></span>
+        <button type="button" class="small danger no-print" data-remove-ingredient-heading="${index}" aria-label="Abschnitt entfernen" title="Abschnitt entfernen">✕</button>
+      </div></td></tr>` : ""}
       <tr class="ingredient-row">
         <td>
           <input data-ingredient="${index}" data-field="name" value="${escapeAttr(ingredient.name)}" title="${escapeAttr(ingredient.name)}" placeholder="z.B. Reis" list="ingredientSuggestions" autocomplete="off" />
@@ -4987,10 +4999,19 @@
         </td>
         <td><strong>${nutrients.weightUnknown ? "Gewicht?" : `${nutrients.approximate ? "≈ " : ""}${formatNumber(nutrients.kcal)}`}</strong></td>
         <td class="no-print">
-          <button class="small ghost" data-online-nutrient="${index}" title="Online-Nährwerte suchen">🌐</button>
-          <button class="small danger" data-remove-ingredient="${index}">✕</button>
+          <div class="ingredient-actions">
+            ${state.editorSections && !hasHeading ? `<button type="button" class="small ghost" data-add-ingredient-heading="${index}" aria-label="Abschnitt vor ${name} einfügen" title="Abschnitt darüber einfügen">▤</button>` : ""}
+            ${state.editorTips && !hasTip ? `<button type="button" class="small ghost" data-add-ingredient-tip="${index}" aria-label="Tipp zu ${name} hinzufügen" title="Tipp darunter einfügen">💡</button>` : ""}
+            <button class="small ghost" data-online-nutrient="${index}" title="Online-Nährwerte suchen">🌐</button>
+            <button class="small danger" data-remove-ingredient="${index}">✕</button>
+          </div>
         </td>
       </tr>
+      ${hasTip ? `<tr class="ingredient-tip-row"><td colspan="6"><div>
+        <strong>Tipp</strong>
+        <input data-ingredient-tip="${index}" maxlength="1000" value="${escapeAttr(ingredient.tip)}" aria-label="Tipp zu ${name}" placeholder="Tipp eingeben …" />
+        <button type="button" class="small danger no-print" data-remove-ingredient-tip="${index}" aria-label="Tipp entfernen" title="Tipp entfernen">✕</button>
+      </div></td></tr>` : ""}
     `;
   }
 
@@ -5053,13 +5074,40 @@
     return true;
   }
 
-  function renderBakingTimeRows(recipe) {
-    return (Array.isArray(recipe.bakingTimes) ? recipe.bakingTimes : []).map((time, index) => `<div class="instruction-extra-row baking-time-row">
-      <input data-baking-time="${index}" data-baking-field="label" value="${escapeAttr(time.label || "")}" placeholder="z.B. Backen" />
-      <input data-baking-time="${index}" data-baking-field="duration" value="${escapeAttr(time.duration || "")}" placeholder="z.B. 25 Min." />
-      <input data-baking-time="${index}" data-baking-field="temperature" value="${escapeAttr(time.temperature || "")}" placeholder="z.B. 180 °C Umluft" />
-      <button type="button" class="small danger" data-remove-baking-time="${index}">✕</button>
-    </div>`).join("");
+  const timePresets = ["Vorbereitung", "Ruhezeit", "Gärzeit", "Backen", "Kühlzeit"];
+
+  function renderTimeTiles(recipe) {
+    const times = state.editorBakingTimes && Array.isArray(recipe.bakingTimes) ? recipe.bakingTimes : [];
+    const full = times.length >= 50 ? "disabled" : "";
+    return `<section class="editor-times">
+      <h3>⏱ Zeiten</h3>
+      <div class="time-tiles">
+        <label class="time-tile"><span>Zubereitungszeit ${editorDot("time")}</span>
+          <input data-field="prepTime" value="${escapeAttr(recipe.prepTime)}" placeholder="z.B. 15 Min." />
+        </label>
+        <label class="time-tile"><span>Kochzeit ${editorDot("time")}</span>
+          <input data-field="cookingTime" value="${escapeAttr(recipe.cookingTime)}" placeholder="z.B. 30 Min." />
+        </label>
+        ${times.map((time, index) => `<div class="time-tile extra-time-tile">
+          <div class="time-tile-head">
+            <input data-baking-time="${index}" data-baking-field="label" value="${escapeAttr(time.label || "")}" aria-label="Bezeichnung der Zeit" placeholder="Bezeichnung" />
+            <button type="button" class="small danger" data-remove-baking-time="${index}" aria-label="${escapeAttr(time.label || "Zeit")} entfernen" title="Entfernen">✕</button>
+          </div>
+          <input data-baking-time="${index}" data-baking-field="duration" value="${escapeAttr(time.duration || "")}" aria-label="Dauer" placeholder="Dauer, z.B. 25 Min." />
+          <input data-baking-time="${index}" data-baking-field="temperature" value="${escapeAttr(time.temperature || "")}" aria-label="Temperatur (optional)" placeholder="Temperatur (optional)" />
+        </div>`).join("")}
+      </div>
+      ${state.editorBakingTimes ? `<div class="time-presets no-print" role="group" aria-label="Weitere Zeit hinzufügen">
+        ${[...timePresets, ""].map(label => `<button type="button" class="secondary small" data-add-time="${label}" ${full}>＋ ${label || "Eigene"}</button>`).join("")}
+      </div>` : ""}
+    </section>`;
+  }
+
+  function renderEditorTools() {
+    const tools = [["editorSections", "▤ Abschnitte"], ["editorTips", "💡 Tipps"]];
+    return `<div class="editor-tools no-print" role="group" aria-label="Werkzeuge ein- oder ausschalten">${tools.map(([key, label]) =>
+      `<button type="button" class="small ghost" data-editor-tool="${key}" aria-pressed="${state[key]}">${label}</button>`
+    ).join("")}</div>`;
   }
 
   let unitConversionResolver = null;
@@ -5405,7 +5453,11 @@
     els.editor.querySelectorAll('[data-remove-ingredient]').forEach(button => {
       button.addEventListener("click", () => {
         if (!ensureEditAccess()) return;
-        recipe.ingredients.splice(Number(button.dataset.removeIngredient), 1);
+        const index = Number(button.dataset.removeIngredient);
+        const [removed] = recipe.ingredients.splice(index, 1);
+        // Die Überschrift gehört zur Gruppe und wandert zur nächsten Zutat.
+        const following = recipe.ingredients[index];
+        if (typeof removed.heading === "string" && following && typeof following.heading !== "string") following.heading = removed.heading;
         if (recipe.ingredients.length === 0) recipe.ingredients.push(createIngredient());
         save();
         renderEditor();
@@ -5459,11 +5511,64 @@
       insertInstruction(recipe, RecipeInstructions.getItems(recipe).length, "step");
     });
 
-    document.getElementById("addBakingTimeBtn")?.addEventListener("click", () => {
+    els.editor.querySelectorAll("[data-add-time]").forEach(button => {
+      button.addEventListener("click", () => {
+        if (!ensureEditAccess()) return;
+        const label = button.dataset.addTime;
+        const index = recipe.bakingTimes.push({ label, duration: "", temperature: "" }) - 1;
+        save();
+        renderEditor();
+        els.editor.querySelector(`[data-baking-time="${index}"][data-baking-field="${label ? "duration" : "label"}"]`)?.focus();
+      });
+    });
+
+    els.editor.querySelectorAll("[data-editor-tool]").forEach(button => {
+      button.addEventListener("click", () => {
+        if (!ensureEditAccess()) return;
+        const key = button.dataset.editorTool;
+        state[key] = !state[key];
+        saveProfilePreferencePatch({ [key]: state[key] });
+        renderEditor();
+        els.editor.querySelector(`[data-editor-panel="${state.editorTab}"] [data-editor-tool="${key}"]`)?.focus({ preventScroll: true });
+      });
+    });
+
+    const changeIngredient = (index, change, focusSelector) => {
       if (!ensureEditAccess()) return;
-      recipe.bakingTimes.push({ label: "Backen", duration: "", temperature: "" });
+      change(recipe.ingredients[index]);
       save();
       renderEditor();
+      updatePrintArea(recipe);
+      if (focusSelector) els.editor.querySelector(focusSelector)?.focus();
+    };
+    const bindIngredientExtra = (name, key, fallback) => {
+      els.editor.querySelectorAll(`[data-add-ingredient-${name}]`).forEach(button => {
+        const index = Number(button.getAttribute(`data-add-ingredient-${name}`));
+        button.addEventListener("click", () =>
+          changeIngredient(index, item => { item[key] = fallback; }, `[data-ingredient-${name}="${index}"]`));
+      });
+      els.editor.querySelectorAll(`[data-remove-ingredient-${name}]`).forEach(button => {
+        const index = Number(button.getAttribute(`data-remove-ingredient-${name}`));
+        button.addEventListener("click", () => changeIngredient(index, item => { delete item[key]; }));
+      });
+      els.editor.querySelectorAll(`[data-ingredient-${name}]`).forEach(field => {
+        field.addEventListener("input", () => {
+          if (!ensureEditAccess()) return;
+          recipe.ingredients[Number(field.getAttribute(`data-ingredient-${name}`))][key] = field.value;
+          save();
+          updatePrintArea(recipe);
+        });
+      });
+    };
+    bindIngredientExtra("heading", "heading", "");
+    bindIngredientExtra("tip", "tip", "");
+
+    document.getElementById("addIngredientSectionBtn")?.addEventListener("click", () => {
+      if (!ensureEditAccess()) return;
+      const last = recipe.ingredients[recipe.ingredients.length - 1];
+      if (!last || normalizeText(last.name) || typeof last.heading === "string") recipe.ingredients.push(createIngredient());
+      const index = recipe.ingredients.length - 1;
+      changeIngredient(index, item => { item.heading = ""; }, `[data-ingredient-heading="${index}"]`);
     });
   }
 
@@ -5547,12 +5652,10 @@
 
   function updatePrintArea(recipe) {
     const portion = perPortion(recipe);
-    const ingredientsHtml = recipe.ingredients
-      .filter(i => normalizeText(i.name))
-      .map(i => {
-        const n = calculateIngredientNutrients(i);
-        return `<li>${escapeHtml(i.amount)} ${escapeHtml(i.unit)} ${escapeHtml(i.name)}${n.weightUnknown ? "" : ` (${formatNumber(n.kcal)} kcal)`}</li>`;
-      }).join("");
+    const ingredientsHtml = renderIngredientItems(recipe.ingredients, i => {
+      const n = calculateIngredientNutrients(i);
+      return `<li>${escapeHtml(i.amount)} ${escapeHtml(i.unit)} ${escapeHtml(i.name)}${n.weightUnknown ? "" : ` (${formatNumber(n.kcal)} kcal)`}</li>`;
+    });
     els.printArea.innerHTML = `
       <article>
         <h1>${escapeHtml(recipe.name)}</h1>
@@ -6414,7 +6517,10 @@
       if (!urlComparisonSelection.imported.has(importedIndex)) return;
       const cookbookIndex = ingredientComparison.matches.get(importedIndex);
       if (cookbookIndex === undefined) updatedRecipe.ingredients.push(clone(ingredient));
-      else updatedRecipe.ingredients[cookbookIndex] = clone(ingredient);
+      else {
+        const { heading, tip } = updatedRecipe.ingredients[cookbookIndex];
+        updatedRecipe.ingredients[cookbookIndex] = { ...clone(ingredient), heading, tip };
+      }
     });
     (urlImportRecipe.steps || []).forEach((step, importedIndex) => {
       if (!urlComparisonSelection.importedSteps.has(importedIndex)) return;

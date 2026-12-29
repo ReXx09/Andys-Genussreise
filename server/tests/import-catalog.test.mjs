@@ -34,6 +34,12 @@ describe('Rezeptimport-Katalog', () => {
     }).unitConversion, undefined);
   });
 
+  it('behält Abschnitt und Tipp einer Zutat und entfernt leere Angaben', () => {
+    const result = normalizeIngredient({ name: 'Mehl', heading: ' Für den Teig ', tip: '   ' });
+    assert.equal(result.heading, 'Für den Teig');
+    assert.equal('tip' in result, false);
+  });
+
   it('übernimmt Zutaten und Schritte aus dem HTML bei unvollständigem JSON-LD', () => {
     const html = `<script type="application/ld+json">${JSON.stringify({
       '@type': 'Recipe', name: 'Kekse &#8211; &amp; mehr'

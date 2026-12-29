@@ -21,6 +21,7 @@
 - Bei der Auswahl von TL, EL, Tasse, Stück, Zehe und Prise kann eine bestätigbare Umrechnung pro Zutat hinterlegt werden. Die vorgeschlagenen Werte sind als Näherung gekennzeichnet; beim Abbrechen bleibt die vorherige Einheit erhalten und es wird kein neuer Wert gespeichert.
 - Die Umrechnungsdialoge lassen sich pro Benutzerprofil deaktivieren. In diesem Fall bleibt die bisherige automatische Näherungslogik aktiv.
 - Der Erstellermodus unterstützt jetzt frei platzierbare Zubereitungsabschnitte, mehrere Backzeiten mit Temperatur, Dauer und Bezeichnung sowie zusätzliche Tipps. Alle drei Werkzeuggruppen können je Benutzerprofil ein- oder ausgeblendet werden.
+- Zeiten werden in den Grunddaten als Kacheln gepflegt; zusätzliche Zeiten (z. B. Vorbereitung, Gärzeit, Backen) lassen sich per Schnellauswahl ergänzen. Auch Zutaten können nun Abschnittsüberschriften und Tipps erhalten; „Abschnitte“ und „Tipps“ sind direkt in den Tabs Zutaten und Zubereitung umschaltbar.
 
 ---
 
