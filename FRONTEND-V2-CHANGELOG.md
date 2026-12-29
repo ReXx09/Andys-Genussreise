@@ -2,7 +2,7 @@
 
 - Rezepte und Ordner werden einzeln gespeichert. Die Endpunkte `/api/recipes/sync` und `/api/folders/sync` entfallen.
 - Wurde ein Rezept woanders geändert, bleibt die eigene Fassung als Kopie "(Konflikt)" erhalten.
-- Navigation bleibt einzeilig; bis 1200 px mit Menü. Layout am Handy (hoch und quer) korrigiert.
+- Auf Smartphones und Tablets bis 1200 CSS-Pixel Breite liegt die Navigation im Hochformat als kompakte Kopfzeile über dem Rezeptbereich.
 - Zutatenzuordnung nur noch über ganze Wörter. Unbekannte Gewichte (Dose, Packung, Bund, ohne Einheit) zählen nicht mehr als Gramm.
 - URL-Import-Dialog, Escape, "Neu" bei aktivem Filter, Drucken der Nährwertseite und Offline-Anzeige korrigiert.
 - Login-Sperre nach 10 Fehlversuchen für 15 Minuten; nur noch Frontend-Dateien sind abrufbar.
@@ -14,7 +14,7 @@
 - Der Rezeptheader übernimmt jetzt auch ältere direkte Nährwertformate. Importierte Werte werden in den Kennzahlen angezeigt; die gewählte Nährwertbasis steuert die Headerdarstellung.
 - Die Admin-Profilverwaltung ist auf breiten Bildschirmen jetzt größer und in getrennte Bereiche für Profile und Rezeptersteller-Zuordnung gegliedert. Auf kleinen Fenstern bleibt sie einspaltig und scrollbar.
 - Die Breitenbegrenzung des allgemeinen Modalfensters wurde für die Profilverwaltung korrigiert, damit das Desktop-Layout tatsächlich zweispaltig und ohne Überlappungen angezeigt wird.
-- Die Desktop-Navigation ist jetzt als feste Seitenleiste mit separatem Arbeitsbereich aufgebaut. Rezepte, Nährwerte, Filter und Benutzerkonto sind klar getrennt; unter 880 px bleibt die bisherige mobile Top-Navigation erhalten.
+- Auf breiten Bildschirmen im Querformat ist die Navigation als feste Seitenleiste mit separatem Arbeitsbereich aufgebaut. Rezepte, Nährwerte, Filter und Benutzerkonto sind klar getrennt.
 - Als persönliche Startansicht steht jetzt zusätzlich „Letztes geöffnetes Rezept“ zur Verfügung. Das zuletzt geöffnete Rezept wird pro Benutzerprofil gemerkt und bei einem nicht mehr vorhandenen Rezept durch die Rezeptübersicht ersetzt.
 - Abgelaufene oder nach einem Serverneustart ungültige Authentifizierungs-Token werden beim ersten geschützten 401-Fehler sofort aus dem sichtbaren Loginstatus entfernt und führen wieder zum Login.
 - Im Login-Dialog kann die Anmeldung jetzt optional für dieses Gerät gespeichert werden. Gemerkte Sitzungen werden serverseitig als SHA-256-Token-Hash in SQLite verwaltet und überstehen Container-Neustarts.

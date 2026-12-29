@@ -6695,7 +6695,7 @@
     if (!event.target.closest(".nav-filter-menu")) closeOtherFilterMenus();
   });
   const filterSection = document.querySelector(".nav-filter-section");
-  const compactNavigation = matchMedia("(max-width: 600px), (max-height: 500px)");
+  const compactNavigation = matchMedia("(max-width: 600px), (max-height: 500px), (orientation: portrait) and (max-width: 1200px)");
   function updateNavigationLayout() {
     filterSection.open = !compactNavigation.matches;
   }
