@@ -1502,6 +1502,16 @@ body.dark-mode #recipeList .recipe-card:focus-within {
 [data-layout="list"] .recipe-card[data-photo-view="background"] .favorite-btn {
  color: #fff;
 }
+/* Das Hintergrundfoto liegt absolut; ein Platzhalter hält die Kachel so hoch wie Kacheln mit Bild oben. */
+[data-layout="tiles"] .recipe-card[data-photo-view="background"]::after {
+ content: "";
+ order: -1;
+ flex: none;
+ height: 196px;
+}
+@media screen and (max-width: 600px) {
+ [data-layout="tiles"] .recipe-card[data-photo-view="background"]::after { height: 152px; }
+}
 [data-layout="tiles"] .recipe-card[data-photo-view="beside"] {
  display: grid;
  grid-template-columns: minmax(76px, 96px) minmax(0, 1fr);
@@ -2158,7 +2168,8 @@ body.dark-mode .nav-edit-actions [data-edit-action="delete"]:not(:disabled) { co
   @media screen { .catalog h1 { display: none; } }
   #appHeaderActions { grid-column: 3; justify-self: end; }
   #appHeaderActions[hidden] { display: none; }
-  #appHeaderActions #recipeViews button { min-height: 36px; padding: 6px 10px; }
+  #appHeaderActions #recipeViews { gap: 2px; padding: 3px; border-radius: 11px; }
+  #appHeaderActions #recipeViews button { min-height: 32px; padding: 3px 12px; border-radius: 8px; font-size: .85rem; }
   body > .nav-bar { grid-row: 2; box-shadow: none; }
   body > .nav-bar .brand { display: none; }
   body > main {
@@ -2279,3 +2290,24 @@ body.dark-mode .nav-edit-actions [data-edit-action="delete"]:not(:disabled) { co
   }
 }
 @keyframes nav-fade-in { from { opacity: 0; } }
+
+/* Wählbare Hintergründe für Kopfzeile und Navigation (Profileinstellung). */
+body[data-nav-background="warm"] > .app-header {
+ background-image: linear-gradient(90deg, rgba(184, 92, 42, .24), transparent 60%);
+}
+body[data-nav-background="warm"] > .nav-bar {
+ background-image: linear-gradient(180deg, rgba(184, 92, 42, .2), transparent 45%, rgba(184, 92, 42, .1));
+}
+body[data-nav-background="checks"] > :is(.app-header, .nav-bar) {
+ background-image:
+  repeating-linear-gradient(0deg, rgba(184, 92, 42, .09) 0 14px, transparent 14px 28px),
+  repeating-linear-gradient(90deg, rgba(184, 92, 42, .09) 0 14px, transparent 14px 28px);
+}
+body[data-nav-background="linen"] > :is(.app-header, .nav-bar) {
+ background-image:
+  repeating-linear-gradient(0deg, rgba(150, 125, 100, .13) 0 1px, transparent 1px 4px),
+  repeating-linear-gradient(90deg, rgba(150, 125, 100, .1) 0 1px, transparent 1px 3px);
+}
+body[data-nav-background="herbs"] > :is(.app-header, .nav-bar) {
+ background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='none' stroke='%23b85c2a' stroke-opacity='.22' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M10 32Q16 20 28 10M14 25Q7 22 8 15Q15 17 14 25ZM20 18Q14 14 16 8Q22 11 20 18ZM18 22Q25 21 28 26Q21 29 18 22ZM48 66Q50 54 60 44M50 58Q43 55 43 49Q50 50 50 58ZM54 51Q61 50 64 55Q57 58 54 51Z'/%3E%3C/svg%3E");
+}

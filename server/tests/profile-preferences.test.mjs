@@ -45,6 +45,7 @@ it('speichert Fotoansichten getrennt pro Familienprofil', async t => {
     defaultFilter: 'all',
     startView: 'recipes',
     theme: 'system',
+    navBackground: 'warm',
     nutritionBasis: 'per-serving',
     cookingFontSize: 'large',
     unitConversionPrompts: 'ask',
@@ -70,6 +71,7 @@ it('speichert Fotoansichten getrennt pro Familienprofil', async t => {
     defaultFilter: 'favorites',
     startView: 'last-recipe',
     theme: 'dark',
+    navBackground: 'herbs',
     nutritionBasis: 'per-100g',
     cookingFontSize: 'small',
     unitConversionPrompts: 'silent',
@@ -87,6 +89,7 @@ it('speichert Fotoansichten getrennt pro Familienprofil', async t => {
   assert.deepEqual(memberSaved, memberPreferences);
   assert.equal((await call(memberToken, 'PUT', '/me/preferences', { recipeImageView: 'unknown' })).status, 400);
   assert.equal((await call(memberToken, 'PUT', '/me/preferences', { theme: 'unknown' })).status, 400);
+  assert.equal((await call(memberToken, 'PUT', '/me/preferences', { navBackground: 'unknown' })).status, 400);
   assert.equal((await call(memberToken, 'POST', '/auth/profiles', { name: 'No Admin', password: 'test-fixture' })).status, 403);
 
   const recipe = { id: 'family-recipe', name: 'Familienrezept', ingredients: [], steps: [] };

@@ -1565,8 +1565,8 @@
     <div class="collection-heading">
       <h2>Rezeptsammlung</h2>
       <div id="recipeViews" role="group" aria-label="Ansicht der Rezepte">
-        <button data-layout="tiles" aria-pressed="false"><span aria-hidden="true">▦</span> Große Kacheln</button>
-        <button data-layout="list" aria-pressed="true"><span aria-hidden="true">☷</span> Listen-Kacheln</button>
+        <button data-layout="tiles" aria-pressed="false"><span aria-hidden="true">▦</span> Kacheln</button>
+        <button data-layout="list" aria-pressed="true"><span aria-hidden="true">☷</span> Liste</button>
         <button data-layout="table" aria-pressed="false"><span aria-hidden="true">▤</span> Tabelle</button>
       </div>
     </div>
@@ -1710,8 +1710,8 @@
         </select>
         <label for="profileRecipeLayout">Standardansicht der Rezeptsammlung</label>
         <select id="profileRecipeLayout" name="recipeLayout">
-          <option value="list">Listen-Kacheln</option>
-          <option value="tiles">Große Kacheln</option>
+          <option value="list">Liste</option>
+          <option value="tiles">Kacheln</option>
           <option value="table">Tabelle</option>
         </select>
         <label for="profileRecipeSort">Standardsortierung</label>
@@ -1739,6 +1739,14 @@
           <option value="system">Systemeinstellung</option>
           <option value="light">Hell</option>
           <option value="dark">Dunkel</option>
+        </select>
+        <label for="profileNavBackground">Hintergrund von Kopfzeile und Navigation</label>
+        <select id="profileNavBackground" name="navBackground">
+          <option value="warm">Warmer Verlauf</option>
+          <option value="checks">Küchenkaro</option>
+          <option value="linen">Leinen</option>
+          <option value="herbs">Kräuter</option>
+          <option value="none">Ohne Hintergrund</option>
         </select>
         <label for="profileNutritionBasis">Nährwertbasis im Rezeptheader</label>
         <select id="profileNutritionBasis" name="nutritionBasis">
@@ -2302,6 +2310,7 @@
     profileDefaultFilter: document.getElementById("profileDefaultFilter"),
     profileStartView: document.getElementById("profileStartView"),
     profileTheme: document.getElementById("profileTheme"),
+    profileNavBackground: document.getElementById("profileNavBackground"),
     profileNutritionBasis: document.getElementById("profileNutritionBasis"),
     profileCookingFontSize: document.getElementById("profileCookingFontSize"),
     profileUnitConversionPrompts: document.getElementById("profileUnitConversionPrompts"),
@@ -2413,6 +2422,8 @@
       ? preferences.startView : "recipes";
     state.theme = ["system", "light", "dark"].includes(preferences.theme)
       ? preferences.theme : "system";
+    document.body.dataset.navBackground = ["none", "warm", "checks", "linen", "herbs"].includes(preferences.navBackground)
+      ? preferences.navBackground : "warm";
     state.nutritionBasis = ["per-serving", "per-100g", "per-100ml"].includes(preferences.nutritionBasis)
       ? preferences.nutritionBasis : "per-serving";
     state.cookingFontSize = ["small", "normal", "large"].includes(preferences.cookingFontSize)
@@ -2862,6 +2873,7 @@
     els.profileDefaultFilter.value = state.activeFilter;
     els.profileStartView.value = state.startView;
     els.profileTheme.value = state.theme;
+    els.profileNavBackground.value = document.body.dataset.navBackground;
     els.profileNutritionBasis.value = state.nutritionBasis;
     els.profileCookingFontSize.value = state.cookingFontSize;
     els.profileUnitConversionPrompts.value = state.unitConversionPrompts;
@@ -2886,6 +2898,7 @@
       defaultFilter: els.profileDefaultFilter.value,
       startView: els.profileStartView.value,
       theme: els.profileTheme.value,
+      navBackground: els.profileNavBackground.value,
       nutritionBasis: els.profileNutritionBasis.value,
       cookingFontSize: els.profileCookingFontSize.value,
       unitConversionPrompts: els.profileUnitConversionPrompts.value,

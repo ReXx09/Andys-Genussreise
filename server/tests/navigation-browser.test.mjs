@@ -354,6 +354,34 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
       }
     });
 
+    await t.test('Hintergrund von Kopfzeile und Navigation ist wählbar und abschaltbar', async () => {
+      const { context, page } = await openPage(browser, { width: 1100, height: 768 }, false, true);
+      try {
+        const backgrounds = () => page.evaluate(() => ['.app-header', '.nav-bar']
+          .map(selector => getComputedStyle(document.querySelector(selector)).backgroundImage));
+        for (const value of ['warm', 'checks', 'linen', 'herbs', 'none']) {
+          await page.evaluate(background => { document.body.dataset.navBackground = background; }, value);
+          for (const image of await backgrounds()) assert.equal(image === 'none', value === 'none', `${value}: ${image}`);
+        }
+      } finally {
+        await context.close();
+      }
+    });
+
+    await t.test('Kacheln mit Hintergrundfoto sind so hoch wie Kacheln mit Bild oben', async () => {
+      const { context, page } = await openPage(browser, { width: 1100, height: 768 }, true);
+      try {
+        await page.locator('#appHeaderActions [data-layout="tiles"]').click();
+        const cards = page.locator('#recipeList .recipe-card');
+        const height = () => cards.first().evaluate(el => el.getBoundingClientRect().height);
+        const banner = await height();
+        await cards.evaluateAll(all => all.forEach(card => { card.dataset.photoView = 'background'; }));
+        assert.ok(Math.abs(await height() - banner) <= 2, `${await height()} statt ${banner}`);
+      } finally {
+        await context.close();
+      }
+    });
+
     for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 820, height: 1180 }, { width: 1024, height: 1366 }]) {
       await t.test(`Kopfzeile und Rezept ohne horizontalen Überlauf bei ${viewport.width}x${viewport.height}`, async () => {
         const { context, page } = await openPage(browser, viewport, true);
