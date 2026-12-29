@@ -1152,22 +1152,129 @@ body.dark-mode .password-toggle { background: #30333a; color: var(--text); }
 }
 
 /* Personal recipe photo layouts and profile settings */
-.profile-settings {
- width: min(94vw, 520px);
+.modal.profile-settings {
+ display: flex;
+ flex-direction: column;
+ width: min(96vw, 900px);
+ max-width: none;
+ height: min(680px, calc(var(--dashboard-viewport-height, 100dvh) - 24px));
+ max-height: none;
+ overflow: hidden;
 }
+.profile-settings > .close-btn { float: none; align-self: flex-end; margin-bottom: -40px; }
+.profile-settings > p { margin-top: 0; }
 .profile-settings-form {
  display: grid;
+ grid-template-columns: 190px minmax(0, 1fr);
+ grid-template-rows: minmax(0, 1fr) auto;
+ flex: 1;
+ min-height: 0;
+ gap: 12px 18px;
+}
+.settings-tabs {
+ display: flex;
+ flex-direction: column;
+ gap: 6px;
+ padding-right: 12px;
+ border-right: 1px solid var(--border);
+}
+.settings-tabs button {
+ display: flex;
+ align-items: center;
  gap: 9px;
- margin-top: 16px;
+ min-height: 44px;
+ padding: 8px 10px;
+ border: 1px solid var(--border);
+ border-left-width: 4px;
+ border-radius: 10px;
+ background: transparent;
+ color: var(--text);
+ text-align: left;
 }
-.profile-settings-form label { font-weight: 700; }
-.profile-settings-form select { width: 100%; }
-.profile-settings-subtitle {
+.settings-tabs button[aria-selected="true"] {
+ border-color: var(--primary);
+ background: linear-gradient(90deg, rgba(184, 92, 42, .38), rgba(184, 92, 42, .05));
+}
+.settings-panels { min-width: 0; min-height: 0; overflow-y: auto; padding: 2px 6px 2px 2px; }
+.profile-settings-form label,
+.profile-settings-subtitle { font-weight: 700; }
+.settings-panel > label { display: block; margin: 0 0 7px; }
+.setting-tiles {
+ display: grid;
+ grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+ gap: 10px;
+ margin-bottom: 20px;
+}
+.profile-settings-form .setting-tile {
+ position: relative;
+ display: flex;
+ flex-direction: column;
+ align-items: center;
+ gap: 6px;
+ margin: 0;
+ padding: 8px;
+ border: 2px solid var(--border);
+ border-radius: 12px;
+ color: var(--text);
+ font-size: .8rem;
+ font-weight: 600;
+ line-height: 1.25;
+ text-align: center;
+ cursor: pointer;
+}
+.setting-tile input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.setting-tile:has(input:checked) { border-color: var(--primary); background: rgba(184, 92, 42, .14); }
+.setting-tile:has(input:checked)::after {
+ content: "✓";
+ position: absolute;
+ top: -8px;
+ right: -8px;
+ width: 22px;
+ height: 22px;
+ border-radius: 50%;
+ background: var(--primary);
+ color: #fff;
+ font-size: .8rem;
+ line-height: 22px;
+}
+.setting-tile:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.setting-preview {
  display: block;
- margin-top: 6px;
- font-weight: 700;
+ width: 100%;
+ max-width: 130px;
+ overflow: hidden;
+ border-radius: 8px;
+ background-color: rgba(128, 128, 128, .14);
+ aspect-ratio: 8 / 5;
 }
-.profile-setting-help { margin: 0; font-size: .85rem; }
+.setting-preview svg { display: block; width: 100%; height: 100%; fill: var(--text); }
+.setting-preview .a { fill: var(--primary); }
+.setting-preview .soft { opacity: .4; }
+.setting-preview .l { fill: rgba(128, 128, 128, .65); }
+.setting-preview .f { fill: rgba(128, 128, 128, .22); }
+.setting-preview .s { fill: none; stroke: var(--primary); stroke-width: 3; }
+.setting-preview .dashed { stroke-dasharray: 7 5; }
+.setting-preview text { dominant-baseline: central; font-weight: 700; text-anchor: middle; }
+[data-preview="theme-light"] { background: linear-gradient(#e9ddd0 0 28%, #fffdf9 28%); }
+[data-preview="theme-dark"] { background: linear-gradient(#3a3d44 0 28%, #1f2126 28%); }
+[data-preview="theme-system"] { background: linear-gradient(115deg, #fffdf9 0 50%, #1f2126 50%); }
+.settings-footer {
+ display: flex;
+ grid-column: 1 / -1;
+ justify-content: flex-end;
+ align-items: center;
+ gap: 12px;
+ padding-top: 12px;
+ border-top: 1px solid var(--border);
+}
+.settings-footer p { margin: 0; }
+@media (max-width: 600px) {
+ .modal.profile-settings { padding: 18px 14px; }
+ .profile-settings-form { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+ .settings-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; border: 0; }
+ .settings-tabs button { min-height: 40px; font-size: .82rem; }
+ .setting-tiles { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+}
 .unit-conversion-modal {
  width: min(94vw, 520px);
 }
@@ -2300,9 +2407,9 @@ body.dark-mode .nav-edit-actions [data-edit-action="delete"]:not(:disabled) { co
 
 /* Anzeige für unfertige Rezepte. */
 #unfinishedFilterButton[hidden] { display: none; }
+#unfinishedFilterButton { border-top: 1px solid var(--border); }
+#unfinishedFilterButton.is-filter-active { color: var(--primary); font-weight: 700; }
 #unfinishedFilterButton .nav-filter-count { margin-left: auto; }
-body.nav-collapsed #unfinishedFilterButton { position: relative; }
-body.nav-collapsed #unfinishedFilterButton .nav-filter-count { position: absolute; top: 1px; right: 1px; }
 .recipe-todo { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 6px; }
 .recipe-ring {
  display: grid;
@@ -2336,22 +2443,26 @@ body.nav-collapsed #unfinishedFilterButton .nav-filter-count { position: absolut
 }
 
 /* Wählbare Hintergründe für Kopfzeile und Navigation (Profileinstellung). */
-body[data-nav-background="warm"] > .app-header {
+body[data-nav-background="warm"] > .app-header,
+[data-preview="navBackground-warm"] {
  background-image: linear-gradient(90deg, rgba(184, 92, 42, .24), transparent 60%);
 }
 body[data-nav-background="warm"] > .nav-bar {
  background-image: linear-gradient(180deg, rgba(184, 92, 42, .2), transparent 45%, rgba(184, 92, 42, .1));
 }
-body[data-nav-background="checks"] > :is(.app-header, .nav-bar) {
+body[data-nav-background="checks"] > :is(.app-header, .nav-bar),
+[data-preview="navBackground-checks"] {
  background-image:
   repeating-linear-gradient(0deg, rgba(184, 92, 42, .09) 0 14px, transparent 14px 28px),
   repeating-linear-gradient(90deg, rgba(184, 92, 42, .09) 0 14px, transparent 14px 28px);
 }
-body[data-nav-background="linen"] > :is(.app-header, .nav-bar) {
+body[data-nav-background="linen"] > :is(.app-header, .nav-bar),
+[data-preview="navBackground-linen"] {
  background-image:
   repeating-linear-gradient(0deg, rgba(150, 125, 100, .13) 0 1px, transparent 1px 4px),
   repeating-linear-gradient(90deg, rgba(150, 125, 100, .1) 0 1px, transparent 1px 3px);
 }
-body[data-nav-background="herbs"] > :is(.app-header, .nav-bar) {
+body[data-nav-background="herbs"] > :is(.app-header, .nav-bar),
+[data-preview="navBackground-herbs"] {
  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='none' stroke='%23b85c2a' stroke-opacity='.22' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M10 32Q16 20 28 10M14 25Q7 22 8 15Q15 17 14 25ZM20 18Q14 14 16 8Q22 11 20 18ZM18 22Q25 21 28 26Q21 29 18 22ZM48 66Q50 54 60 44M50 58Q43 55 43 49Q50 50 50 58ZM54 51Q61 50 64 55Q57 58 54 51Z'/%3E%3C/svg%3E");
 }

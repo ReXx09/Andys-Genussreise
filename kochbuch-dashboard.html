@@ -1460,6 +1460,11 @@
       <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-5-1 2-2a4 4 0 0 1 6 6l-2 2m-2 2-2 2a4 4 0 0 1-6-6l2-2"/></svg>
       <span>URL-Import</span>
     </button>
+    <button id="unfinishedFilterButton" class="user-menu-item" type="button" aria-pressed="false" title="Unfertige Rezepte anzeigen" hidden>
+      <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-dasharray="4 3"/><path d="M12 8v8M8 12h8"/></svg>
+      <span>Unfertig</span>
+      <span class="nav-filter-count"></span>
+    </button>
   </div>
   <a href="#" data-view="nutrients" aria-label="Nährwerte" title="Nährwerte"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></svg><span>Nährwerte</span></a>
   <div id="navEditActions" class="nav-edit-actions" role="group" aria-label="Bearbeiten" hidden></div>
@@ -1489,11 +1494,6 @@
           <option value="unfinished">Unfertig</option>
         </select>
       </div>
-      <button id="unfinishedFilterButton" class="ghost nav-filter-menu-button" type="button" aria-pressed="false" title="Unfertige Rezepte anzeigen" hidden>
-        <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-dasharray="4 3"/><path d="M12 8v8M8 12h8"/></svg>
-        <span class="nav-filter-menu-label">Unfertig</span>
-        <span class="nav-filter-count"></span>
-      </button>
       <div id="collectionControls" class="nav-collection-controls">
         <div class="nav-filter-menu" data-nav-filter-menu="folders" data-filter-select="folderSelect">
           <button class="ghost nav-filter-menu-button" data-filter-toggle="folders" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="folderFilterPanel" title="Rezepte aus einem bestimmten Ordner anzeigen">
@@ -1707,8 +1707,20 @@
     <div class="modal profile-settings" role="dialog" aria-modal="true" aria-labelledby="profileSettingsTitle">
       <button class="close-btn" id="closeProfileSettings" aria-label="Profileinstellungen schlie&szlig;en">&times;</button>
       <h2 id="profileSettingsTitle">Meine Einstellungen</h2>
-      <p class="muted">Diese Fotoansicht gilt nur f&uuml;r dein Profil. Rezepte und Fotos bleiben f&uuml;r alle sichtbar.</p>
+      <p class="muted">Die Einstellungen gelten nur f&uuml;r dein Profil und werden auf weiteren Ger&auml;ten &uuml;bernommen.</p>
       <form id="profileSettingsForm" class="profile-settings-form">
+        <div class="settings-tabs" role="tablist" aria-label="Bereiche der Einstellungen">
+          <button type="button" role="tab" id="settingsTabCollection" aria-controls="settingsCollection" aria-selected="true">
+            <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Rezeptsammlung</button>
+          <button type="button" role="tab" id="settingsTabLook" aria-controls="settingsLook" aria-selected="false">
+            <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16"/></svg>Aussehen</button>
+          <button type="button" role="tab" id="settingsTabCooking" aria-controls="settingsCooking" aria-selected="false">
+            <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 10h14v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3zM3 10h18M9 4v3M15 4v3"/></svg>Kochen</button>
+          <button type="button" role="tab" id="settingsTabEditor" aria-controls="settingsEditor" aria-selected="false">
+            <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m4 20 4-1L19 8l-3-3L5 16zM14 7l3 3"/></svg>Bearbeiten</button>
+        </div>
+        <div class="settings-panels">
+        <div class="settings-panel" id="settingsCollection" role="tabpanel" aria-labelledby="settingsTabCollection">
         <label for="profileRecipeImageView">Fotoansicht in Rezepten und Kacheln</label>
         <select id="profileRecipeImageView" name="recipeImageView">
           <option value="banner">Breiter Bildkopf</option>
@@ -1742,6 +1754,8 @@
           <option value="nutrients">Nährwerte</option>
           <option value="last-recipe">Letztes geöffnetes Rezept</option>
         </select>
+        </div>
+        <div class="settings-panel" id="settingsLook" role="tabpanel" aria-labelledby="settingsTabLook" hidden>
         <label for="profileTheme">Darstellung</label>
         <select id="profileTheme" name="theme">
           <option value="system">Systemeinstellung</option>
@@ -1756,6 +1770,8 @@
           <option value="herbs">Kräuter</option>
           <option value="none">Ohne Hintergrund</option>
         </select>
+        </div>
+        <div class="settings-panel" id="settingsCooking" role="tabpanel" aria-labelledby="settingsTabCooking" hidden>
         <label for="profileNutritionBasis">Nährwertbasis im Rezeptheader</label>
         <select id="profileNutritionBasis" name="nutritionBasis">
           <option value="per-serving">Pro Portion</option>
@@ -1768,27 +1784,25 @@
           <option value="normal">Normal</option>
           <option value="large">Groß</option>
         </select>
+        </div>
+        <div class="settings-panel" id="settingsEditor" role="tabpanel" aria-labelledby="settingsTabEditor" hidden>
         <label for="profileUnitConversionPrompts">Dialoge für unklare Einheiten</label>
         <select id="profileUnitConversionPrompts" name="unitConversionPrompts">
           <option value="ask">Vor der Berechnung nachfragen</option>
           <option value="silent">Keine Dialoge, Näherungswerte verwenden</option>
         </select>
         <span class="profile-settings-subtitle">Abschnitts-Trenner und Werkzeuge</span>
-        <label class="checkbox-label">
-          <input type="checkbox" id="profileEditorSections" />
-          <span>Abschnitts-Trenner anzeigen</span>
-        </label>
-        <label class="checkbox-label">
-          <input type="checkbox" id="profileEditorBakingTimes" />
-          <span>Backzeiten anzeigen</span>
-        </label>
-        <label class="checkbox-label">
-          <input type="checkbox" id="profileEditorTips" />
-          <span>Tipps anzeigen</span>
-        </label>
-        <p class="muted profile-setting-help">Die Einstellungen gelten nur f&uuml;r dein Profil und werden nach der Anmeldung auf weiteren Ger&auml;ten &uuml;bernommen.</p>
-        <button type="submit">Einstellung speichern</button>
-        <p id="profileSettingsFeedback" class="muted" role="status"></p>
+        <div class="setting-tiles">
+          <label class="setting-tile"><input type="checkbox" id="profileEditorSections" /><span class="setting-preview" data-preview="editor-sections"></span><span>Abschnitts-Trenner anzeigen</span></label>
+          <label class="setting-tile"><input type="checkbox" id="profileEditorBakingTimes" /><span class="setting-preview" data-preview="editor-baking"></span><span>Backzeiten anzeigen</span></label>
+          <label class="setting-tile"><input type="checkbox" id="profileEditorTips" /><span class="setting-preview" data-preview="editor-tips"></span><span>Tipps anzeigen</span></label>
+        </div>
+        </div>
+        </div>
+        <div class="settings-footer">
+          <p id="profileSettingsFeedback" class="muted" role="status"></p>
+          <button type="submit">Einstellung speichern</button>
+        </div>
       </form>
     </div>
   </div>
@@ -2867,6 +2881,103 @@
     }
   }
 
+  // Vorschaubilder der Einstellungskacheln (96 × 60); .a = Akzent, .l = Linie, .f = Fläche.
+  const settingPreviews = (() => {
+    const rect = (cls, x, y, w, h) => `<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="3"/>`;
+    const text = (value, size, y = 30) => `<text x="48" y="${y}" font-size="${size}">${value}</text>`;
+    const rows = widths => widths.map((width, i) => rect(i ? "l" : "a", 14, 9 + i * 12, width, 7)).join("");
+    const photo = (x, y, w, h) => rect("a", x, y, w, h);
+    const sheet = rect("f", 16, 5, 64, 50);
+    return {
+      "recipeImageView-banner": photo(10, 6, 76, 28) + rect("l", 10, 40, 52, 6) + rect("l", 10, 50, 36, 4),
+      "recipeImageView-background": rect("a soft", 10, 5, 76, 50) + rect("l", 18, 32, 52, 7) + rect("l", 18, 43, 36, 4),
+      "recipeImageView-beside": photo(10, 14, 30, 30) + rect("l", 46, 18, 40, 7) + rect("l", 46, 31, 28, 4),
+      "recipeLayout-list": [6, 24, 42].map(y => photo(10, y, 14, 13) + rect("l", 30, y + 4, 56, 5)).join(""),
+      "recipeLayout-tiles": [10, 37, 64].map(x => [6, 33].map(y => photo(x, y, 22, 15) + rect("l", x, y + 18, 18, 4)).join("")).join(""),
+      "recipeLayout-table": rect("a", 10, 7, 76, 8) + [21, 33, 45].map(y => rect("l", 10, y, 40, 5) + rect("l", 56, y, 12, 5) + rect("l", 74, y, 12, 5)).join(""),
+      "recipeSort-name": text("A–Z", 24),
+      "recipeSort-time": '<circle class="s" cx="48" cy="30" r="20"/><path class="s" d="M48 17v13l9 6"/>',
+      "recipeSort-kcal": '<path class="a" d="M48 7c4 12 17 17 17 31a17 17 0 0 1-34 0c0-7 4-12 8-15 0 6 3 9 6 9-2-8 0-17 3-25z"/>',
+      "defaultFilter-all": rows([68, 68, 68, 68]).replace('class="a"', 'class="l"'),
+      "defaultFilter-favorites": text("★", 40),
+      "defaultFilter-leicht": rect("a", 28, 36, 11, 16) + rect("l", 43, 24, 11, 28) + rect("l", 58, 10, 11, 42),
+      "defaultFilter-mittel": rect("a", 28, 36, 11, 16) + rect("a", 43, 24, 11, 28) + rect("l", 58, 10, 11, 42),
+      "defaultFilter-schwer": rect("a", 28, 36, 11, 16) + rect("a", 43, 24, 11, 28) + rect("a", 58, 10, 11, 42),
+      "defaultFilter-unfinished": '<circle class="s dashed" cx="48" cy="30" r="20"/>' + text("%", 18),
+      "startView-recipes": [10, 37, 64].map(x => photo(x, 16, 22, 20) + rect("l", x, 40, 18, 4)).join(""),
+      "startView-nutrients": rect("l", 20, 32, 10, 20) + rect("a", 36, 14, 10, 38) + rect("l", 52, 24, 10, 28) + rect("l", 68, 38, 10, 14),
+      "startView-last-recipe": sheet + photo(22, 10, 52, 18) + rect("l", 22, 34, 40, 4) + rect("l", 22, 42, 48, 4),
+      "nutritionBasis-per-serving": '<circle class="s" cx="48" cy="30" r="24"/>' + text("1×", 18),
+      "nutritionBasis-per-100g": text("100 g", 22),
+      "nutritionBasis-per-100ml": text("100 ml", 22),
+      "cookingFontSize-small": text("Aa", 16),
+      "cookingFontSize-normal": text("Aa", 25),
+      "cookingFontSize-large": text("Aa", 38),
+      "unitConversionPrompts-ask": sheet + text("?", 30),
+      "unitConversionPrompts-silent": text("≈", 42),
+      "editor-sections": rect("l", 14, 8, 68, 6) + rect("l", 14, 19, 56, 6) + rect("a", 14, 31, 68, 2) + rect("l", 14, 39, 62, 6) + rect("l", 14, 50, 48, 6),
+      "editor-baking": rect("f", 18, 8, 60, 46) + rect("a", 24, 14, 48, 8) + '<circle class="s" cx="48" cy="38" r="10"/><path class="s" d="M48 32v6h5"/>',
+      "editor-tips": rect("f", 12, 12, 72, 36) + rect("a", 12, 12, 6, 36) + rect("l", 26, 21, 50, 6) + rect("l", 26, 33, 36, 6)
+    };
+  })();
+
+  function previewSvg(key) {
+    return settingPreviews[key] ? `<svg aria-hidden="true" viewBox="0 0 96 60">${settingPreviews[key]}</svg>` : "";
+  }
+
+  // Die Auswahlfelder bleiben die Datenquelle, die Kacheln bedienen sie nur.
+  function buildSettingTiles() {
+    els.profileSettingsForm.querySelectorAll("select").forEach(select => {
+      const group = document.createElement("div");
+      group.className = "setting-tiles";
+      group.setAttribute("role", "radiogroup");
+      group.setAttribute("aria-label", select.labels[0].textContent);
+      group.innerHTML = [...select.options].map(option => {
+        const key = `${select.name}-${option.value}`;
+        return `<label class="setting-tile"><input type="radio" name="tile-${select.name}" value="${option.value}">
+          <span class="setting-preview" data-preview="${key}">${previewSvg(key)}</span><span>${escapeHtml(option.textContent)}</span></label>`;
+      }).join("");
+      group.addEventListener("change", event => {
+        event.stopPropagation();
+        select.value = event.target.value;
+      });
+      select.hidden = true;
+      select.after(group);
+    });
+    els.profileSettingsForm.querySelectorAll('[data-preview^="editor-"]').forEach(preview => {
+      preview.innerHTML = previewSvg(preview.dataset.preview);
+    });
+    const tabs = [...els.profileSettingsForm.querySelectorAll('[role="tab"]')];
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => showSettingsTab(tab));
+      tab.addEventListener("keydown", event => {
+        const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+        if (!step) return;
+        event.preventDefault();
+        const next = tabs[(index + step + tabs.length) % tabs.length];
+        showSettingsTab(next);
+        next.focus();
+      });
+    });
+  }
+
+  function showSettingsTab(selected) {
+    els.profileSettingsForm.querySelectorAll('[role="tab"]').forEach(tab => {
+      tab.setAttribute("aria-selected", String(tab === selected));
+      tab.tabIndex = tab === selected ? 0 : -1;
+      document.getElementById(tab.getAttribute("aria-controls")).hidden = tab !== selected;
+    });
+    els.profileSettingsForm.querySelector(".settings-panels").scrollTop = 0;
+  }
+
+  function syncSettingTiles() {
+    els.profileSettingsForm.querySelectorAll("select").forEach(select => {
+      els.profileSettingsForm.querySelectorAll(`[name="tile-${select.name}"]`).forEach(radio => {
+        radio.checked = radio.value === select.value;
+      });
+    });
+  }
+
   async function openProfileSettings() {
     if (!state.currentUser) {
       await openLoginModal();
@@ -2888,6 +2999,8 @@
     els.profileEditorSections.checked = state.editorSections;
     els.profileEditorBakingTimes.checked = state.editorBakingTimes;
     els.profileEditorTips.checked = state.editorTips;
+    syncSettingTiles();
+    showSettingsTab(document.getElementById("settingsTabCollection"));
     els.profileSettingsModal.classList.add("open");
     firstFocusable(els.profileSettingsModal)?.focus();
   }
@@ -6519,7 +6632,7 @@
     if (state.view !== "recipes") showOverview();
     setRecipeActionsOpen(true);
     if (event.key === "ArrowDown") els.newRecipeBtn.focus();
-    else els.openUrlImportBtn.focus();
+    else [...els.recipeActionsMenu.querySelectorAll("button:not([hidden])")].pop().focus();
   });
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && !els.recipeActionsMenu.hidden) {
@@ -6626,6 +6739,7 @@
     }
   });
   els.manageProfilesBtn?.addEventListener("click", openProfileManager);
+  buildSettingTiles();
   els.profileSettingsBtn?.addEventListener("click", openProfileSettings);
   els.closeProfileSettings?.addEventListener("click", () => els.profileSettingsModal.classList.remove("open"));
   els.profileSettingsModal?.addEventListener("click", event => {
@@ -6855,6 +6969,7 @@
   });
 
   document.getElementById("unfinishedFilterButton").addEventListener("click", () => {
+    setRecipeActionsOpen(false, true);
     els.quickFilter.value = state.activeFilter === "unfinished" ? "all" : "unfinished";
     els.quickFilter.dispatchEvent(new Event("change"));
     if (state.view !== "recipes" || selectedRecipe()) showOverview();

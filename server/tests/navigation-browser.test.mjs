@@ -381,12 +381,38 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         assert.deepEqual(await todo.locator('.recipe-tag').allTextContents(), ['+ Zeit', '+ Foto']);
         assert.equal(await page.locator('#recipeList [data-id="fertig"] .recipe-todo').count(), 0);
 
-        const filter = page.locator('#unfinishedFilterButton');
+        const filter = page.locator('#recipeActionsMenu #unfinishedFilterButton');
+        const recipesLink = page.locator('#primaryNavigation [data-view="recipes"]');
+        await recipesLink.click();
         assert.equal(await filter.locator('.nav-filter-count').textContent(), '1');
         await filter.click();
         assert.equal(await cards.count(), 1);
+        await recipesLink.click();
         await filter.click();
         assert.equal(await cards.count(), 2);
+      } finally {
+        await context.close();
+      }
+    });
+
+    await t.test('Einstellungskacheln zeigen Bereiche und speichern die Auswahl', async () => {
+      const { context, page } = await openPage(browser, { width: 1100, height: 768 }, false, true);
+      try {
+        let saved;
+        await page.route('**/api/me/preferences', route => {
+          if (route.request().method() === 'PUT') saved = route.request().postDataJSON();
+          return route.fulfill({ json: saved || {} });
+        });
+        await page.evaluate(() => document.getElementById('profileSettingsBtn').click());
+        const dialog = page.locator('#profileSettingsModal');
+        await dialog.locator('.setting-tile', { hasText: 'Tabelle' }).click();
+        await dialog.getByRole('tab', { name: 'Aussehen' }).click();
+        assert.equal(await page.locator('#settingsCollection').isVisible(), false);
+        await dialog.locator('.setting-tile', { hasText: 'Kräuter' }).click();
+        await dialog.getByRole('button', { name: 'Einstellung speichern' }).click();
+        await page.waitForFunction(() => !document.getElementById('profileSettingsModal').classList.contains('open'));
+        assert.equal(saved.recipeLayout, 'table');
+        assert.equal(saved.navBackground, 'herbs');
       } finally {
         await context.close();
       }
