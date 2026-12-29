@@ -1478,6 +1478,7 @@
           <button type="button" class="header-filter-option" role="option" tabindex="-1" aria-selected="false" data-value="leicht">Leicht</button>
           <button type="button" class="header-filter-option" role="option" tabindex="-1" aria-selected="false" data-value="mittel">Mittel</button>
           <button type="button" class="header-filter-option" role="option" tabindex="-1" aria-selected="false" data-value="schwer">Schwer</button>
+          <button type="button" class="header-filter-option" role="option" tabindex="-1" aria-selected="false" data-value="unfinished">Unfertig</button>
         </div>
         <select id="recipeQuickFilter" class="header-filter-value" aria-hidden="true" tabindex="-1" inert>
           <option value="all">Alle Rezepte</option>
@@ -1485,8 +1486,14 @@
           <option value="leicht">Leicht</option>
           <option value="mittel">Mittel</option>
           <option value="schwer">Schwer</option>
+          <option value="unfinished">Unfertig</option>
         </select>
       </div>
+      <button id="unfinishedFilterButton" class="ghost nav-filter-menu-button" type="button" aria-pressed="false" title="Unfertige Rezepte anzeigen" hidden>
+        <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-dasharray="4 3"/><path d="M12 8v8M8 12h8"/></svg>
+        <span class="nav-filter-menu-label">Unfertig</span>
+        <span class="nav-filter-count"></span>
+      </button>
       <div id="collectionControls" class="nav-collection-controls">
         <div class="nav-filter-menu" data-nav-filter-menu="folders" data-filter-select="folderSelect">
           <button class="ghost nav-filter-menu-button" data-filter-toggle="folders" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="folderFilterPanel" title="Rezepte aus einem bestimmten Ordner anzeigen">
@@ -1727,6 +1734,7 @@
           <option value="leicht">Leicht</option>
           <option value="mittel">Mittel</option>
           <option value="schwer">Schwer</option>
+          <option value="unfinished">Unfertige Rezepte</option>
         </select>
         <label for="profileStartView">Startansicht</label>
         <select id="profileStartView" name="startView">
@@ -2415,7 +2423,7 @@
       ? preferences.recipeLayout : "list";
     state.recipeSort = ["name", "time", "kcal"].includes(preferences.recipeSort)
       ? preferences.recipeSort : "name";
-    state.activeFilter = ["all", "favorites", "leicht", "mittel", "schwer"].includes(preferences.defaultFilter)
+    state.activeFilter = ["all", "favorites", "leicht", "mittel", "schwer", "unfinished"].includes(preferences.defaultFilter)
       ? preferences.defaultFilter : "all";
     if (state.activeFilter === "favorites" && !state.currentUser) state.activeFilter = "all";
     state.startView = ["recipes", "nutrients", "last-recipe"].includes(preferences.startView)
@@ -3475,8 +3483,47 @@
     });
   }
 
+  function recipeCompleteness(recipe) {
+    const ingredients = (recipe.ingredients || []).filter(item => normalizeText(item.name));
+    const unknownWeights = ingredients.filter(item => calculateIngredientNutrients(item).weightUnknown).length;
+    const checks = [
+      [!["", "neues rezept"].includes(String(recipe.name || "").trim().toLowerCase()), "Name"],
+      [ingredients.length > 0, "Zutaten"],
+      [ingredients.length > 0 && !unknownWeights,
+        unknownWeights ? `${unknownWeights} ${unknownWeights === 1 ? "Gewicht" : "Gewichte"}` : ""],
+      [(recipe.steps || []).some(step => String(step).trim()), "Zubereitung"],
+      [parseMinutes(recipe.prepTime) + parseMinutes(recipe.cookingTime) > 0 || !!recipe.bakingTimes?.length, "Zeit"],
+      [!!recipe.imageUrl, "Foto"]
+    ];
+    return {
+      percent: Math.round(checks.filter(([done]) => done).length / checks.length * 100),
+      missing: checks.filter(([done, label]) => !done && label).map(([, label]) => label)
+    };
+  }
+
+  function recipeTodoHtml(recipe, compact = false) {
+    if (!canEditData()) return "";
+    const { percent, missing } = recipeCompleteness(recipe);
+    if (!missing.length) return "";
+    const label = escapeAttr(`Unfertig, ${percent} % vollständig. Es fehlt: ${missing.join(", ")}`);
+    return `<div class="recipe-todo" title="${label}"><span class="recipe-ring" style="--done:${percent}%" aria-hidden="true">${percent}%</span><span class="sr-only">${label}</span>${
+      compact ? "" : missing.map(part => `<span class="recipe-tag" aria-hidden="true">+ ${part}</span>`).join("")}</div>`;
+  }
+
+  function updateUnfinishedFilter() {
+    const button = document.getElementById("unfinishedFilterButton");
+    const active = state.activeFilter === "unfinished";
+    const count = canEditData() ? state.recipes.filter(recipe => recipeCompleteness(recipe).missing.length).length : 0;
+    button.hidden = !canEditData() || (!count && !active);
+    button.setAttribute("aria-pressed", String(active));
+    button.setAttribute("aria-label", `Unfertige Rezepte: ${count}`);
+    button.classList.toggle("is-filter-active", active);
+    button.querySelector(".nav-filter-count").textContent = String(count);
+  }
+
   function recipeMatchesFilter(recipe) {
     if (state.activeFilter === "all") return true;
+    if (state.activeFilter === "unfinished") return recipeCompleteness(recipe).missing.length > 0;
     if (state.activeFilter === "favorites") return state.favoriteIds.has(recipe.id);
     return String(recipe.difficulty || "").toLowerCase() === state.activeFilter;
   }
@@ -4147,6 +4194,7 @@
 
   function renderRecipeList() {
     syncFilterMenus();
+    updateUnfinishedFilter();
     let filtered = state.recipes;
 
     if (state.selectedFolderId !== null) {
@@ -4211,7 +4259,7 @@
         ? `<img class="recipe-card-photo" src="${escapeAttr(recipe.imageUrl)}" alt="" loading="lazy">`
         : `<span class="recipe-card-photo recipe-card-placeholder" aria-hidden="true">🍲</span>`;
       if (layout === "table") {
-        return `<tr data-id="${id}"><td class="recipe-table-photo">${recipe.imageUrl ? photo : ""}</td><td>${name}</td>
+        return `<tr data-id="${id}"><td class="recipe-table-photo">${recipe.imageUrl ? photo : ""}</td><td>${name}${recipeTodoHtml(recipe, true)}</td>
           <td class="extra">${category}</td><td>${time}</td><td class="extra">${difficulty}</td><td>${kcal}</td><td>${favorite}</td></tr>`;
       }
       return `<article class="recipe-card" data-id="${id}" data-photo-view="${escapeAttr(recipe.imageUrl ? state.recipeImageView : "banner")}">
@@ -4223,6 +4271,7 @@
           <span title="Kalorien pro Portion"><svg class="nav-icon" aria-hidden="true"><use href="#fact-energy"/></svg><span>${kcal} kcal / Portion</span></span>
         </div>
         ${layout === "tiles" ? `<div class="muted">${Number(recipe.portions) || 1} Port. · ${recipe.ingredients.length} ${recipe.ingredients.length === 1 ? "Zutat" : "Zutaten"}</div>` : ""}
+        ${recipeTodoHtml(recipe)}
         ${recipe.creatorName ? `<span class="recipe-watermark" title="Erstellt von ${escapeAttr(recipe.creatorName)}">© ${escapeHtml(recipe.creatorName)}</span>` : ""}
       </article>`;
     }).join("");
@@ -6803,6 +6852,12 @@
     syncFilterMenus();
     renderRecipeList();
     void saveProfilePreferencePatch({ defaultFilter: state.activeFilter });
+  });
+
+  document.getElementById("unfinishedFilterButton").addEventListener("click", () => {
+    els.quickFilter.value = state.activeFilter === "unfinished" ? "all" : "unfinished";
+    els.quickFilter.dispatchEvent(new Event("change"));
+    if (state.view !== "recipes" || selectedRecipe()) showOverview();
   });
 
   els.closeUrlImportModal?.addEventListener("click", closeUrlImportModal);

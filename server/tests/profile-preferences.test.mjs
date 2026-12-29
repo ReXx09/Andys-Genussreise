@@ -90,6 +90,7 @@ it('speichert Fotoansichten getrennt pro Familienprofil', async t => {
   assert.equal((await call(memberToken, 'PUT', '/me/preferences', { recipeImageView: 'unknown' })).status, 400);
   assert.equal((await call(memberToken, 'PUT', '/me/preferences', { theme: 'unknown' })).status, 400);
   assert.equal((await call(memberToken, 'PUT', '/me/preferences', { navBackground: 'unknown' })).status, 400);
+  assert.equal((await call(memberToken, 'PUT', '/me/preferences', { defaultFilter: 'unfinished' })).status, 200);
   assert.equal((await call(memberToken, 'POST', '/auth/profiles', { name: 'No Admin', password: 'test-fixture' })).status, 403);
 
   const recipe = { id: 'family-recipe', name: 'Familienrezept', ingredients: [], steps: [] };

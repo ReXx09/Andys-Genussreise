@@ -679,7 +679,7 @@ const profilePreferenceOptions = {
   recipeImageView: new Set(['background', 'banner', 'beside']),
   recipeLayout: new Set(['tiles', 'list', 'table']),
   recipeSort: new Set(['name', 'time', 'kcal']),
-  defaultFilter: new Set(['all', 'favorites', 'leicht', 'mittel', 'schwer']),
+  defaultFilter: new Set(['all', 'favorites', 'leicht', 'mittel', 'schwer', 'unfinished']),
   startView: new Set(['recipes', 'nutrients', 'last-recipe']),
   theme: new Set(['system', 'light', 'dark']),
   navBackground: new Set(['none', 'warm', 'checks', 'linen', 'herbs']),

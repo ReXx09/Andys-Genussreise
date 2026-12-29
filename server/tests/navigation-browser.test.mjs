@@ -368,6 +368,30 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
       }
     });
 
+    await t.test('Unfertige Rezepte werden markiert und lassen sich filtern', async () => {
+      const { context, page } = await openPage(browser, { width: 1100, height: 768 }, false, true);
+      try {
+        const complete = { ...recipe, id: 'fertig', name: 'Fertig', prepTime: '10 Min', imageUrl: '/kochbuch-icon.png' };
+        await page.route('**/api/recipes', route => route.fulfill({ json: [recipe, complete] }));
+        await page.reload();
+        const cards = page.locator('#recipeList [data-id]');
+        await page.waitForFunction(() => document.querySelectorAll('#recipeList [data-id]').length === 2);
+        const todo = page.locator('#recipeList [data-id="portrait-recipe"] .recipe-todo');
+        assert.equal(await todo.locator('.recipe-ring').textContent(), '67%');
+        assert.deepEqual(await todo.locator('.recipe-tag').allTextContents(), ['+ Zeit', '+ Foto']);
+        assert.equal(await page.locator('#recipeList [data-id="fertig"] .recipe-todo').count(), 0);
+
+        const filter = page.locator('#unfinishedFilterButton');
+        assert.equal(await filter.locator('.nav-filter-count').textContent(), '1');
+        await filter.click();
+        assert.equal(await cards.count(), 1);
+        await filter.click();
+        assert.equal(await cards.count(), 2);
+      } finally {
+        await context.close();
+      }
+    });
+
     await t.test('Kacheln mit Hintergrundfoto sind so hoch wie Kacheln mit Bild oben', async () => {
       const { context, page } = await openPage(browser, { width: 1100, height: 768 }, true);
       try {

@@ -2298,6 +2298,32 @@ body.dark-mode .nav-edit-actions [data-edit-action="delete"]:not(:disabled) { co
 }
 @keyframes nav-fade-in { from { opacity: 0; } }
 
+/* Anzeige für unfertige Rezepte. */
+#unfinishedFilterButton[hidden] { display: none; }
+#unfinishedFilterButton .nav-filter-count { margin-left: auto; }
+body.nav-collapsed #unfinishedFilterButton { position: relative; }
+body.nav-collapsed #unfinishedFilterButton .nav-filter-count { position: absolute; top: 1px; right: 1px; }
+.recipe-todo { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 6px; }
+.recipe-ring {
+ display: grid;
+ flex: none;
+ place-items: center;
+ width: 40px;
+ height: 40px;
+ border-radius: 50%;
+ background:
+  radial-gradient(closest-side, var(--card-bg) 74%, transparent 76%),
+  conic-gradient(var(--primary) var(--done), rgba(128, 128, 128, .4) 0);
+ color: var(--text);
+ font-size: 11px;
+ font-weight: 700;
+}
+.recipe-table .recipe-todo { margin-top: 2px; }
+.recipe-table .recipe-ring { width: 30px; height: 30px; font-size: 9px; }
+.recipe-tag { padding: 1px 8px; border: 1px dashed var(--primary); border-radius: 99px; color: var(--text); font-size: .75rem; white-space: nowrap; }
+[data-layout="tiles"] .recipe-card:not([data-photo-view="beside"]) .recipe-ring { position: absolute; z-index: 2; top: 20px; right: 20px; }
+@media print { .recipe-todo { display: none; } }
+
 /* Die Hülle um das Inhaltsfeld bleibt rahmenlos, damit nur ein Rahmen sichtbar ist. */
 @media screen {
  :root body main > .workspace-scroll-card {
