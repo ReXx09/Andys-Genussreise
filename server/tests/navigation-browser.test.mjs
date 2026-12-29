@@ -262,6 +262,74 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
       }
     });
 
+    await t.test('Kopfbereich und eingeklappte Navigation bleiben vollständig bedienbar', async () => {
+      const { context, page } = await openPage(browser, { width: 1100, height: 650 }, true);
+      try {
+        const header = page.locator('.app-header');
+        const navigation = page.locator('.nav-bar');
+        const toggle = page.locator('#navCollapseToggle');
+        assert.equal(await header.locator('.brand-copy').isVisible(), true);
+        assert.equal(await page.locator('#appHeaderTitle').textContent(), 'Rezeptsammlung');
+        assert.equal(await page.locator('#appHeaderActions #recipeViews').isVisible(), true);
+        assert.equal(await page.locator('#appHeaderTitle').evaluate(el => getComputedStyle(el).color),
+          await header.locator('.brand').evaluate(el => getComputedStyle(el).color));
+        const expandedWidth = (await navigation.boundingBox()).width;
+        await page.locator('.nav-filter-label').click();
+        await toggle.click();
+        assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+        assert.ok((await navigation.boundingBox()).width < expandedWidth / 2);
+        assert.equal(await header.locator('.brand-copy').isVisible(), true);
+        assert.equal(await page.locator('[data-view="recipes"]').getAttribute('aria-label'), 'Rezepte');
+        assert.equal(await page.locator('[data-filter-toggle="folders"]').isVisible(), true);
+
+        await page.locator('[data-view="recipes"]').click();
+        assert.equal(await page.locator('#recipeActionsMenu').isVisible(), true);
+        await page.locator('[data-filter-toggle="recipes"]').click();
+        assert.equal(await page.locator('#recipeActionsMenu').isHidden(), true);
+        assert.equal(await page.locator('#recipeQuickFilterMenu').isVisible(), true);
+
+        await page.locator('#navSearchToggle').click();
+        await page.locator('#searchInput').fill('Rezept');
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('#searchInput').isHidden(), true);
+        assert.equal(await page.locator('#navSearchToggle').evaluate(el => el === document.activeElement), true);
+
+        await page.locator('[data-filter-toggle="folders"]').click();
+        const last = page.locator('#folderFilterPanel [data-value="folder-17"]');
+        await scrollUntilVisible(page, '#folderFilterPanel', '#folderFilterPanel', last);
+        await last.click();
+        assert.match(await page.locator('[data-filter-toggle="folders"]').getAttribute('aria-label'), /Testordner 17/);
+        assert.equal(await page.locator('[data-filter-toggle="folders"]').evaluate(el => getComputedStyle(el, '::after').content), '""');
+        await page.locator('[data-filter-toggle="folders"]').click();
+        await page.locator('#folderFilterPanel [data-value=""]').click();
+        assert.equal(await page.locator('[data-filter-toggle="folders"]').evaluate(el => getComputedStyle(el, '::after').content), 'none');
+        await page.locator('#navSearchToggle').click();
+        await page.locator('#searchInput').fill('');
+        await page.keyboard.press('Escape');
+        await page.locator('#recipeList .recipe-title').first().click();
+        assert.equal(await page.locator('#appHeaderTitle').textContent(), recipe.name);
+        assert.equal(await page.locator('#appHeaderActions').isHidden(), true);
+        assert.equal(await page.locator('#sheetCook').isVisible(), true);
+        await page.locator('[data-view="nutrients"]').click();
+        assert.equal(await page.locator('#appHeaderTitle').textContent(), 'Zutaten & Nährwerte');
+        await assertNoHorizontalScroll(page);
+
+        await page.reload();
+        assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+        await page.setViewportSize({ width: 768, height: 1024 });
+        assert.equal(await header.isHidden(), true);
+        assert.equal(await page.locator('.nav-bar .brand-mark').isVisible(), true);
+        await page.setViewportSize({ width: 1100, height: 650 });
+        assert.equal(await header.locator('.brand-copy').isVisible(), true);
+        assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+        await toggle.click();
+        assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+        assert.ok((await navigation.boundingBox()).width >= expandedWidth - 1);
+      } finally {
+        await context.close();
+      }
+    });
+
     for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 820, height: 1180 }, { width: 1024, height: 1366 }]) {
       await t.test(`Kopfzeile und Rezept ohne horizontalen Überlauf bei ${viewport.width}x${viewport.height}`, async () => {
         const { context, page } = await openPage(browser, viewport, true);
