@@ -1448,7 +1448,7 @@
   </div>
   <a href="#" data-view="nutrients"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></svg> Nährwerte</a>
   <details class="nav-filter-section" open>
-    <summary class="nav-section-label nav-filter-label">Filter</summary>
+    <summary class="nav-section-label nav-filter-label">Filter <span class="nav-filter-count" hidden></span></summary>
     <div class="nav-filter-content">
       <div class="nav-filter-menu" data-nav-filter-menu="recipes" data-filter-select="recipeQuickFilter">
         <button id="recipeQuickFilterButton" class="ghost nav-filter-menu-button" data-filter-toggle="recipes" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="recipeQuickFilterMenu" aria-label="Rezepte: Alle Rezepte" title="Rezepte nach Favoriten oder Schwierigkeit filtern">
@@ -1506,7 +1506,7 @@
     </button>
     <div class="nav-actions user-menu-dropdown" id="navActions" hidden>
       <div role="group" aria-labelledby="userAccount">
-        <div class="user-menu-heading" id="userAccount">Benutzerkonto</div>
+        <div class="user-menu-heading" id="userAccount">Benutzerkonto <span id="userMenuState"></span></div>
         <button id="switchProfileBtn" class="user-menu-item" type="button">
           <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0m1-12h5m-3-3 3 3-3 3"/></svg>
           <span>Benutzer wechseln</span>
@@ -2558,11 +2558,18 @@
     return state.currentUser?.role === "admin";
   }
 
+  function setAuthState(text) {
+    els.authState.textContent = text;
+    document.getElementById("userMenuState").textContent = `· ${text}`;
+    els.openLoginBtn.setAttribute("aria-label", `Benutzermenü: ${text}`);
+    els.openLoginBtn.title = text;
+  }
+
   function updateAuthUi() {
     if (!els.authState || !els.openLoginBtn || !els.logoutBtn) return;
 
     if (!backendMode) {
-      els.authState.textContent = "Anmelden";
+      setAuthState("Anmelden");
       els.logoutBtn.classList.add("hidden");
       els.profileSettingsBtn?.classList.add("hidden");
       els.manageProfilesBtn.classList.add("hidden");
@@ -2570,7 +2577,7 @@
     }
 
     if (!authConfigured) {
-      els.authState.textContent = "Login einrichten";
+      setAuthState("Login einrichten");
       els.logoutBtn.classList.add("hidden");
       els.profileSettingsBtn?.classList.add("hidden");
       els.manageProfilesBtn.classList.add("hidden");
@@ -2578,14 +2585,14 @@
     }
 
     if (state.currentUser) {
-      els.authState.textContent = state.currentUser.name;
+      setAuthState(state.currentUser.name);
       els.logoutBtn.classList.remove("hidden");
       els.profileSettingsBtn?.classList.remove("hidden");
       els.manageProfilesBtn.classList.toggle("hidden", !isAdmin());
       return;
     }
 
-    els.authState.textContent = "Anmelden";
+    setAuthState("Anmelden");
     els.logoutBtn.classList.add("hidden");
     els.profileSettingsBtn?.classList.add("hidden");
     els.manageProfilesBtn.classList.add("hidden");
@@ -2630,7 +2637,7 @@
   function ensureEditAccess() {
     if (canEditData()) return true;
     if (els.authState) {
-      els.authState.textContent = "🔒 Login erforderlich";
+      setAuthState("🔒 Login erforderlich");
     }
     showToast(
       backendMode
@@ -6605,6 +6612,19 @@
         option.setAttribute("aria-selected", String(option.dataset.value === select.value));
       });
     });
+    const activeFilters = [
+      ["recipeQuickFilter", "all"],
+      ["folderSelect", ""],
+      ["recipeSort", "name"]
+    ].map(([id, defaultValue]) => {
+      const select = document.getElementById(id);
+      return select && select.value !== defaultValue ? select.selectedOptions[0]?.textContent.trim() : null;
+    }).filter(Boolean);
+    const summary = document.querySelector(".nav-filter-label");
+    const count = summary.querySelector(".nav-filter-count");
+    count.hidden = activeFilters.length === 0;
+    count.textContent = String(activeFilters.length);
+    summary.setAttribute("aria-label", activeFilters.length ? `Filter und Sortierung: ${activeFilters.join(", ")}` : "Filter und Sortierung");
   }
 
   function closeFilterMenu(menu, returnFocus = false) {
@@ -6645,7 +6665,7 @@
       closeFilterMenu(menu, !document.querySelector(".modal-overlay.open"));
     });
     menu.addEventListener("keydown", event => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !panel.hidden) {
         event.preventDefault();
         event.stopPropagation();
         closeFilterMenu(menu, true);
@@ -6674,8 +6694,32 @@
   document.addEventListener("click", event => {
     if (!event.target.closest(".nav-filter-menu")) closeOtherFilterMenus();
   });
-  document.querySelector(".nav-filter-section").addEventListener("toggle", event => {
+  const filterSection = document.querySelector(".nav-filter-section");
+  const compactNavigation = matchMedia("(max-width: 600px), (max-height: 500px)");
+  function updateNavigationLayout() {
+    filterSection.open = !compactNavigation.matches;
+  }
+  updateNavigationLayout();
+  compactNavigation.addEventListener("change", updateNavigationLayout);
+  filterSection.addEventListener("toggle", event => {
     if (!event.currentTarget.open) closeOtherFilterMenus();
+  });
+  document.addEventListener("click", event => {
+    if (compactNavigation.matches && filterSection.open && !filterSection.contains(event.target)) {
+      filterSection.open = false;
+    }
+  });
+  document.addEventListener("focusin", event => {
+    if (compactNavigation.matches && filterSection.open && !filterSection.contains(event.target)) {
+      filterSection.open = false;
+    }
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && compactNavigation.matches && filterSection.open &&
+        !filterSection.querySelector('.nav-filter-panel:not([hidden])')) {
+      filterSection.open = false;
+      filterSection.querySelector("summary").focus();
+    }
   });
 
   els.quickFilter?.addEventListener("change", () => {
