@@ -2060,6 +2060,9 @@ body {
  }
 }
 
+/* Färbt Scrollbalken und native Bedienelemente passend zum Dunkelmodus. */
+@media screen { :root:has(body.dark-mode) { color-scheme: dark; } }
+
 /* UnifrakturMaguntia, SIL Open Font License (fraktur-LICENSE.txt) */
 @font-face { font-family: Fraktur; src: url("fraktur.woff2") format("woff2"); font-display: swap; }
 
