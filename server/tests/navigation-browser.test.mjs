@@ -286,6 +286,13 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         assert.equal(await page.locator('#appHeaderActions #recipeViews').isVisible(), true);
         assert.equal(await page.locator('#appHeaderTitle').evaluate(el => getComputedStyle(el).color),
           await header.locator('.brand').evaluate(el => getComputedStyle(el).color));
+        for (const width of [1600, 1100]) {
+          await page.setViewportSize({ width, height: 650 });
+          const titleBox = await page.locator('#appHeaderTitle').boundingBox();
+          const actionsBox = await page.locator('#appHeaderActions').boundingBox();
+          assert.ok(titleBox.x + titleBox.width <= actionsBox.x, 'Titel überdeckt die Ansichtsbuttons');
+          if (width === 1600) assert.ok(Math.abs(titleBox.x + titleBox.width / 2 - width / 2) <= 1, 'Titel nicht zentriert');
+        }
         const expandedWidth = (await navigation.boundingBox()).width;
         await page.locator('.nav-filter-label').click();
         await toggle.click();

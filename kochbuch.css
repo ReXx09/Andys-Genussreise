@@ -2101,7 +2101,9 @@ body.dark-mode .nav-edit-actions [data-edit-action="delete"]:not(:disabled) { co
   }
   body.nav-collapsed { grid-template-columns: 64px minmax(0, 1fr); }
   .app-header {
-   display: flex;
+   /* Gleich breite Außenspalten zentrieren den Titel; bei Platzmangel weicht er aus, statt zu überdecken. */
+   display: grid;
+   grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
    grid-column: 1 / -1;
    grid-row: 1;
    align-items: center;
@@ -2112,6 +2114,8 @@ body.dark-mode .nav-edit-actions [data-edit-action="delete"]:not(:disabled) { co
    background: var(--card-bg);
   }
   body.dark-mode .app-header { background: #1f2126; }
+  .app-header-start, .app-header-center { display: flex; align-items: center; gap: 14px; }
+  .app-header-center { grid-column: 2; min-width: 0; }
   .app-header .brand { flex: 0 0 194px; margin: 0; }
   .app-header .brand-copy { display: grid; }
   #navCollapseToggle {
@@ -2148,7 +2152,7 @@ body.dark-mode .nav-edit-actions [data-edit-action="delete"]:not(:disabled) { co
   #editor .form-grid > .sheet-actions { display: none; }
   /* Im Ausdruck gibt es keinen Kopfbereich, dort bleibt die Überschrift. */
   @media screen { .catalog h1 { display: none; } }
-  #appHeaderActions { flex: none; margin-inline-start: auto; }
+  #appHeaderActions { grid-column: 3; justify-self: end; }
   #appHeaderActions[hidden] { display: none; }
   #appHeaderActions #recipeViews button { min-height: 36px; padding: 6px 10px; }
   body > .nav-bar { grid-row: 2; box-shadow: none; }
