@@ -297,7 +297,7 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         await page.locator('.nav-filter-label').click();
         await toggle.click();
         assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
-        assert.ok((await navigation.boundingBox()).width < expandedWidth / 2);
+        await page.waitForFunction(limit => document.querySelector('.nav-bar').getBoundingClientRect().width < limit, expandedWidth / 2);
         assert.equal(await header.locator('.brand-copy').isVisible(), true);
         assert.equal(await page.locator('[data-view="recipes"]').getAttribute('aria-label'), 'Rezepte');
         assert.equal(await page.locator('[data-filter-toggle="folders"]').isVisible(), true);
@@ -348,7 +348,7 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
         await toggle.click();
         assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
-        assert.ok((await navigation.boundingBox()).width >= expandedWidth - 1);
+        await page.waitForFunction(min => document.querySelector('.nav-bar').getBoundingClientRect().width >= min, expandedWidth - 1);
       } finally {
         await context.close();
       }

@@ -2245,4 +2245,37 @@ body.dark-mode .nav-edit-actions [data-edit-action="delete"]:not(:disabled) { co
    overflow-y: auto;
    overscroll-behavior: contain;
   }
+
+  /* Aktiver Bereich: Akzentstreifen mit Farbverlauf. */
+  body > .nav-bar .nav-content a[data-view] { border-left-width: 4px; }
+  body > .nav-bar .nav-content a[data-view].active {
+   border-left-color: var(--primary);
+   background: linear-gradient(90deg, rgba(184, 92, 42, .38), rgba(184, 92, 42, .05));
+  }
+
+  /* Abschnittsüberschriften mit auslaufender Zierlinie. */
+  body:not(.nav-collapsed) > .nav-bar span.nav-section-label { display: flex; align-items: center; gap: 8px; }
+  body:not(.nav-collapsed) > .nav-bar span.nav-section-label::after,
+  body:not(.nav-collapsed) > .nav-bar .nav-filter-label::before {
+   content: "";
+   flex: 1;
+   order: 1;
+   height: 1px;
+   background: linear-gradient(90deg, var(--primary), transparent);
+  }
+  body > .nav-bar .nav-filter-label::after { order: 2; }
+
+  @media (prefers-reduced-motion: no-preference) {
+   body { transition: grid-template-columns .22s ease; }
+   body > .nav-bar :is(a[data-view], button) {
+    transition: background-color .18s ease, border-color .18s ease, color .18s ease, transform .18s ease;
+   }
+   body > .nav-bar :is(.nav-filter-panel, .nav-recipe-actions) { animation: nav-fade-in .18s ease; }
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+   body:not(.nav-collapsed) > .nav-bar :is(a[data-view], .nav-filter-menu-button, .nav-edit-actions button:not(:disabled)):hover {
+    transform: translateX(3px);
+   }
+  }
 }
+@keyframes nav-fade-in { from { opacity: 0; } }
