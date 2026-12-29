@@ -395,6 +395,21 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
       }
     });
 
+    await t.test('Kompakte Kopfleiste ist ab 700px einzeilig', async () => {
+      for (const [width, height, oneRow] of [[1105, 420, true], [834, 1112, true], [390, 844, false]]) {
+        const { context, page } = await openPage(browser, { width, height });
+        try {
+          const centers = await page.evaluate(() => ['[data-view="recipes"]', '.nav-search', '#openLoginBtn'].map(selector => {
+            const box = document.querySelector(`#primaryNavigation ${selector}`).getBoundingClientRect();
+            return box.top + box.height / 2;
+          }));
+          assert.equal(Math.max(...centers) - Math.min(...centers) < 4, oneRow, `${width}x${height}: ${centers}`);
+        } finally {
+          await context.close();
+        }
+      }
+    });
+
     await t.test('Einstellungskacheln zeigen Bereiche und speichern die Auswahl', async () => {
       const { context, page } = await openPage(browser, { width: 1100, height: 768 }, false, true);
       try {
