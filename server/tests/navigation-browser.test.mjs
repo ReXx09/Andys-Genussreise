@@ -325,6 +325,9 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         await page.locator('[data-view="nutrients"]').click();
         assert.equal(await page.locator('#appHeaderTitle').textContent(), 'Zutaten & Nährwerte');
         await assertNoHorizontalScroll(page);
+        // Breite Schrift wie auf Linux, damit der Fall auch unter Windows auffällt.
+        await page.addStyleTag({ content: '* { font-family: Verdana, "DejaVu Sans", sans-serif !important; }' });
+        await assertNoHorizontalScroll(page);
 
         await page.reload();
         assert.equal(await toggle.getAttribute('aria-expanded'), 'false');

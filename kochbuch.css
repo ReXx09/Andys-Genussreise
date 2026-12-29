@@ -214,6 +214,11 @@ body.dark-mode .empty-icon { background: rgba(231, 165, 105, .14); }
 .catalog-select { font: inherit; font-weight: bold; }
 .catalog-table small { display: block; color: var(--text-muted); font-weight: normal; }
 .catalog-table .chosen { outline: 2px solid var(--primary); outline-offset: -2px; }
+@media screen and (min-width: 901px) {
+ /* Alle Spalten sollen auch mit breiten Schriften (Linux, Android) ohne Querscrollen passen. */
+ .catalog-table :is(th, td) { padding-inline: 4px; }
+ .catalog-table thead th { font-size: .8rem; }
+}
 .modal { max-height: 90dvh; overflow-y: auto; }
 .modal-overlay:not(.open) { visibility: hidden; }
 #onlineNutrientModal .online-search-row { align-items: end; }
