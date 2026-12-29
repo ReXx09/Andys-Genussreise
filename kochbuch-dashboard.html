@@ -6439,7 +6439,16 @@
       setRecipeActionsOpen(false);
     }
   });
+  let navigationPointerTarget = null;
+  document.addEventListener("pointerdown", event => {
+    navigationPointerTarget = event.target instanceof Element && event.target.closest(".nav-bar") ? event.target : null;
+  }, true);
+  document.addEventListener("pointerup", () => {
+    setTimeout(() => { navigationPointerTarget = null; }, 0);
+  }, true);
+  document.addEventListener("pointercancel", () => { navigationPointerTarget = null; }, true);
   document.addEventListener("focusin", event => {
+    if (navigationPointerTarget && event.target.contains(navigationPointerTarget)) return;
     if (!els.recipeNavLink.contains(event.target) && !els.recipeActionsMenu.contains(event.target)) {
       setRecipeActionsOpen(false);
     }
@@ -6688,6 +6697,9 @@
       options[nextIndex]?.focus();
     });
     menu.addEventListener("focusout", event => {
+      if (!event.relatedTarget) return;
+      if (event.relatedTarget instanceof Element && event.relatedTarget.closest("[data-filter-toggle]") &&
+          event.relatedTarget.closest(".nav-filter-section") === menu.closest(".nav-filter-section")) return;
       if (!menu.contains(event.relatedTarget)) closeFilterMenu(menu);
     });
   });
@@ -6695,7 +6707,7 @@
     if (!event.target.closest(".nav-filter-menu")) closeOtherFilterMenus();
   });
   const filterSection = document.querySelector(".nav-filter-section");
-  const compactNavigation = matchMedia("(max-width: 600px), (max-height: 500px), (orientation: portrait) and (max-width: 1200px)");
+  const compactNavigation = matchMedia("(max-width: 880px), (max-height: 500px), (orientation: portrait) and (max-width: 1200px)");
   function updateNavigationLayout() {
     filterSection.open = !compactNavigation.matches;
   }

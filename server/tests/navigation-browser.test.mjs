@@ -163,6 +163,105 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
       });
     }
 
+    for (const viewport of [
+      { width: 320, height: 700 }, { width: 390, height: 844 },
+      { width: 768, height: 1024 }, { width: 844, height: 390 },
+      { width: 800, height: 600 }, { width: 1100, height: 650 }
+    ]) {
+      await t.test(`Navigationsmenüs wechseln mit einem Tipp bei ${viewport.width}x${viewport.height}`, async () => {
+        const { context, page } = await openPage(browser, viewport);
+        const tap = async selector => {
+          const element = page.locator(selector);
+          await element.scrollIntoViewIfNeeded();
+          const box = await element.boundingBox();
+          assert.ok(box, `${selector} muss sichtbar sein`);
+          await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+        };
+        try {
+          const compact = !(await page.locator('.nav-filter-section').evaluate(el => el.open));
+          await tap('#openLoginBtn');
+          assert.equal(await page.locator('#navActions').isVisible(), true);
+          const menuBox = await page.locator('#navActions').boundingBox();
+          assert.ok(menuBox.y >= 0 && menuBox.y + menuBox.height <= viewport.height, 'Profilmenü muss im sichtbaren Bereich liegen');
+          if (compact) {
+            await tap('.nav-filter-label');
+            assert.equal(await page.locator('.nav-filter-section').evaluate(el => el.open), true);
+            assert.equal(await page.locator('#navActions').isHidden(), true);
+          }
+          await tap('[data-filter-toggle="recipes"]');
+          assert.equal(await page.locator('#recipeQuickFilterMenu').isVisible(), true);
+          assert.equal(await page.locator('#navActions').isHidden(), true);
+          await tap('[data-filter-toggle="folders"]');
+          assert.equal(await page.locator('#folderFilterPanel').isVisible(), true);
+          assert.equal(await page.locator('#recipeQuickFilterMenu').isHidden(), true);
+          await tap('[data-filter-toggle="sorting"]');
+          assert.equal(await page.locator('#sortFilterPanel').isVisible(), true);
+          assert.equal(await page.locator('#folderFilterPanel').isHidden(), true);
+          await tap('#openLoginBtn');
+          assert.equal(await page.locator('#navActions').isVisible(), true);
+          assert.equal(await page.locator('#sortFilterPanel').isHidden(), true);
+          await tap('[data-view="recipes"]');
+          assert.equal(await page.locator('#recipeActionsMenu').isVisible(), true);
+          assert.equal(await page.locator('#navActions').isHidden(), true);
+          await tap('[data-view="nutrients"]');
+          assert.equal(await page.evaluate(() => document.body.classList.contains('view-nutrients')), true);
+          assert.equal(await page.locator('#recipeActionsMenu').isHidden(), true);
+        } finally {
+          await context.close();
+        }
+      });
+    }
+
+    await t.test('Rezeptmenü bleibt per Maus und Tastatur bedienbar', async () => {
+      const { context, page } = await openPage(browser, { width: 1100, height: 650 });
+      try {
+        const recipes = page.locator('[data-view="recipes"]');
+        const menu = page.locator('#recipeActionsMenu');
+        await recipes.click();
+        await page.locator('[data-view="nutrients"]').click();
+        assert.equal(await page.evaluate(() => document.body.classList.contains('view-nutrients')), true);
+        assert.equal(await menu.isHidden(), true);
+
+        await recipes.focus();
+        await page.keyboard.press('Enter');
+        assert.equal(await menu.isVisible(), true);
+        await page.keyboard.press('Tab');
+        assert.equal(await page.locator('#newRecipeBtn').evaluate(el => el === document.activeElement), true);
+        await page.keyboard.press('Escape');
+        assert.equal(await menu.isHidden(), true);
+        assert.equal(await recipes.evaluate(el => el === document.activeElement), true);
+
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Tab');
+        assert.equal(await menu.evaluate(el => el.contains(document.activeElement)), false);
+        assert.equal(await menu.isHidden(), true);
+      } finally {
+        await context.close();
+      }
+    });
+
+    await t.test('Filtermenü schließt beim erneuten Tipp und beim Außenklick', async () => {
+      const { context, page } = await openPage(browser, { width: 390, height: 844 });
+      try {
+        await page.locator('.nav-filter-label').click();
+        const trigger = page.locator('[data-filter-toggle="recipes"]');
+        const menu = page.locator('#recipeQuickFilterMenu');
+        await trigger.tap();
+        assert.equal(await menu.isVisible(), true);
+        await trigger.tap();
+        assert.equal(await menu.isHidden(), true);
+        await trigger.tap();
+        assert.equal(await menu.isVisible(), true);
+        await page.locator('main').click({ position: { x: 5, y: 5 } });
+        assert.equal(await menu.isHidden(), true);
+      } finally {
+        await context.close();
+      }
+    });
+
     for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 820, height: 1180 }, { width: 1024, height: 1366 }]) {
       await t.test(`Kopfzeile und Rezept ohne horizontalen Überlauf bei ${viewport.width}x${viewport.height}`, async () => {
         const { context, page } = await openPage(browser, viewport, true);

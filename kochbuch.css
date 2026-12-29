@@ -1600,7 +1600,7 @@ body.dark-mode #recipeList .recipe-card:focus-within {
   flex-wrap: nowrap;
   align-items: stretch;
    gap: 4px;
-  overflow: hidden;
+  overflow: visible;
   border-right: 1px solid var(--border);
   border-bottom: 0;
   box-shadow: 5px 0 18px rgba(41, 28, 18, .08);
@@ -1674,9 +1674,10 @@ body.dark-mode #recipeList .recipe-card:focus-within {
  #navActions {
   position: absolute;
   top: auto;
-  bottom: calc(100% + 8px);
-  right: 0;
-  width: 100%;
+  bottom: 0;
+  right: auto;
+  left: calc(100% + 8px);
+  width: min(290px, calc(100vw - 264px));
   max-height: min(65dvh, calc(var(--dashboard-viewport-height, 100dvh) - 116px));
   margin-top: 0;
  }
@@ -1952,7 +1953,7 @@ body {
 }
 .nav-filter-count[hidden] { display: none; }
 
-@media screen and (max-width: 600px), screen and (max-height: 500px), screen and (orientation: portrait) and (max-width: 1200px) {
+@media screen and (max-width: 880px), screen and (max-height: 500px), screen and (orientation: portrait) and (max-width: 1200px) {
  body > .nav-bar {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) auto;
@@ -2021,6 +2022,7 @@ body {
  }
  body > .nav-bar .user-menu {
   grid-area: profile;
+  position: static;
   width: auto;
   margin: 0;
  }
@@ -2034,10 +2036,12 @@ body {
  .nav-bar .profile-button :is(#authState, .user-menu-chevron) { display: none; }
  #navActions {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 6px);
   bottom: auto;
+  right: 8px;
+  left: auto;
   width: min(290px, calc(100vw - 16px));
-  max-height: calc(var(--dashboard-viewport-height, 100dvh) - 64px);
+  max-height: calc(var(--dashboard-viewport-height, 100dvh) - 120px);
  }
  .nav-recipe-actions {
   position: absolute;
