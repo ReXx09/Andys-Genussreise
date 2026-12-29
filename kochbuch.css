@@ -2189,6 +2189,12 @@ body.dark-mode .nav-edit-actions [data-edit-action="delete"]:not(:disabled) { co
    padding: 8px;
   }
   body.nav-collapsed .nav-filter-content { gap: 5px; }
+  /* Ersetzt die ausgeblendeten Abschnittsüberschriften. */
+  body.nav-collapsed :is(.nav-filter-content, .nav-edit-actions) {
+   margin-top: 8px;
+   padding-top: 9px;
+   border-top: 1px solid var(--border);
+  }
   body.nav-collapsed .nav-filter-menu-button.is-filter-active { position: relative; }
   body.nav-collapsed .nav-filter-menu-button.is-filter-active::after {
    content: "";
