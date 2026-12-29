@@ -1745,7 +1745,13 @@ body {
  background: transparent;
  box-shadow: none;
 }
-.nav-search #searchInput:focus { box-shadow: none; }
+.nav-search #searchInput:is(:focus, :focus-visible) { outline: none; box-shadow: none; }
+/* Nur der Suchkasten wird hervorgehoben: bei Fokus und solange ein Suchbegriff filtert. */
+.nav-search:is(:focus-within, :has(#searchInput:not(:placeholder-shown))) {
+ border-color: var(--primary);
+ color: var(--primary);
+}
+.nav-search:focus-within { box-shadow: inset 0 0 0 1px var(--primary); }
 .nav-filter-section {
  width: 100%;
  min-width: 0;
@@ -2245,6 +2251,7 @@ body.dark-mode .nav-edit-actions [data-edit-action="delete"]:not(:disabled) { co
    background: var(--card-bg);
    box-shadow: 0 8px 20px rgba(0, 0, 0, .2);
   }
+  body.nav-collapsed.nav-search-open .nav-search #searchInput:focus { border-color: var(--primary); }
   body.nav-collapsed :is(.nav-filter-content .nav-filter-panel, .nav-recipe-actions) {
    position: fixed;
    z-index: 45;
@@ -2290,6 +2297,17 @@ body.dark-mode .nav-edit-actions [data-edit-action="delete"]:not(:disabled) { co
   }
 }
 @keyframes nav-fade-in { from { opacity: 0; } }
+
+/* Die Hülle um das Inhaltsfeld bleibt rahmenlos, damit nur ein Rahmen sichtbar ist. */
+@media screen {
+ :root body main > .workspace-scroll-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+ }
+}
 
 /* Wählbare Hintergründe für Kopfzeile und Navigation (Profileinstellung). */
 body[data-nav-background="warm"] > .app-header {
