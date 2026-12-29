@@ -427,6 +427,25 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         assert.equal(await page.locator('#editorPanel-steps').isVisible(), true);
         await tab('steps').press('ArrowRight');
         assert.equal(await tab('basics').getAttribute('aria-selected'), 'true');
+
+        const next = page.locator('.editor-next');
+        await page.locator('#editor [data-field="prepTime"]').fill('');
+        assert.match(await next.locator('[role=status]').textContent(), /^Offen: Zeit/);
+        await next.locator('button').click();
+        assert.equal(await page.evaluate(() => document.activeElement.dataset.field), 'prepTime');
+        await page.keyboard.type('5 Min');
+        assert.match(await next.locator('[role=status]').textContent(), /^Danach: Foto/);
+        assert.equal(await page.locator('#editor [data-editor-dot="time"].is-done').count(), 2);
+        await next.locator('button').click();
+        assert.equal(await tab('photo').getAttribute('aria-selected'), 'true');
+        assert.equal(await page.locator('#editorPanel-photo [data-field="sourceUrl"], #editorPanel-photo [data-field="videoUrl"]').count(), 2);
+
+        await tab('steps').click();
+        const steps = page.locator('#editor textarea[data-step]');
+        const before = await steps.count();
+        await page.locator('#editorPanel-steps > #addStepBtn:last-child').click();
+        assert.equal(await steps.count(), before + 1);
+        assert.equal(await tab('steps').getAttribute('aria-selected'), 'true');
       } finally {
         await context.close();
       }

@@ -2515,6 +2515,27 @@ body[data-nav-background="herbs"] > :is(.app-header, .nav-bar),
 .editor-tab-state { color: var(--tab-color); font-weight: 700; }
 .editor-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; min-width: 0; }
 .editor-panel[hidden] { display: none; }
+.editor-dot {
+ display: inline-block;
+ width: 9px;
+ height: 9px;
+ margin-left: 4px;
+ border-radius: 50%;
+ background: #e0902f;
+}
+.editor-dot.is-done { background: #3f9a63; }
+.editor-next {
+ display: flex;
+ flex-wrap: wrap;
+ align-items: center;
+ justify-content: space-between;
+ gap: 10px;
+ padding-top: 12px;
+ border-top: 1px solid var(--border);
+ font-weight: 600;
+}
+.editor-next button { margin: 0 0 0 auto; }
+.editor-next button[hidden] { display: none; }
 @media screen and (max-width: 420px) {
  #editor .editor-tab { font-size: .75rem; }
 }

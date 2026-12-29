@@ -3637,6 +3637,7 @@
       tab.querySelector(".sr-only").textContent = `, ${text}`;
       tab.title = missing.length ? `Es fehlt: ${missing.join(", ")}` : "Fertig";
     });
+    updateEditorProgress();
   }
 
   function showEditorTab(id) {
@@ -3649,6 +3650,81 @@
     els.editor.querySelectorAll("[data-editor-panel]").forEach(panel => {
       panel.hidden = panel.dataset.editorPanel !== id;
     });
+    updateEditorProgress();
+  }
+
+  function editorDot(key) {
+    return `<i class="editor-dot" data-editor-dot="${key}" aria-hidden="true" title="Zählt für den Fortschritt"></i>`;
+  }
+
+  // Offene Punkte in Tab-Reihenfolge, jeweils mit dem Feld, zu dem gesprungen wird.
+  function openEditorItems(recipe) {
+    const named = recipe.ingredients.filter(item => normalizeText(item.name));
+    const unweighed = named.find(item => calculateIngredientNutrients(item).weightUnknown);
+    const blank = recipe.ingredients.findIndex(item => !normalizeText(item.name));
+    const targets = {
+      Name: '[data-field="name"]:not([data-ingredient])',
+      Zeit: '[data-field="prepTime"]',
+      Foto: "#recipeImageInput",
+      Zutaten: blank >= 0 ? `[data-ingredient="${blank}"][data-field="name"]` : "#addIngredientBtn",
+      Zubereitung: "textarea[data-step], .instruction-insert summary"
+    };
+    const order = editorTabs.map(([id]) => id);
+    return recipeCompleteness(recipe).checks
+      .filter(([done, label]) => !done && label)
+      .map(([, label, tab]) => ({
+        tab,
+        label: label === "Zeit" ? "Zeit (eine genügt)"
+          : unweighed && label.includes("Gewicht") ? `Gewicht für „${unweighed.name.trim()}“` : label,
+        target: targets[label] || `[data-ingredient="${recipe.ingredients.indexOf(unweighed)}"][data-field="unit"]`
+      }))
+      .sort((a, b) => order.indexOf(a.tab) - order.indexOf(b.tab));
+  }
+
+  // Die offene Stelle im aktuellen Tab hat Vorrang. Beim Foto führt der Knopf direkt weiter.
+  function nextEditorItem(recipe) {
+    const items = openEditorItems(recipe);
+    const order = editorTabs.map(([id]) => id);
+    const distance = item => (order.indexOf(item.tab) - order.indexOf(state.editorTab) + order.length) % order.length;
+    const own = items.find(item => item.tab === state.editorTab);
+    const other = items.filter(item => item.tab !== state.editorTab).sort((a, b) => distance(a) - distance(b))[0];
+    return state.editorTab === "photo" ? other || own : own || other;
+  }
+
+  function updateEditorProgress() {
+    const recipe = selectedRecipe();
+    const footer = els.editor.querySelector(".editor-next");
+    if (!recipe || !footer) return;
+    const { checks } = recipeCompleteness(recipe);
+    els.editor.querySelectorAll("[data-editor-dot]").forEach(dot => {
+      const key = dot.dataset.editorDot;
+      const own = checks.filter(([, label, tab]) => key === "name" ? label === "Name" : key === "time" ? label === "Zeit" : tab === key);
+      dot.classList.toggle("is-done", own.every(([done]) => done));
+    });
+    const item = nextEditorItem(recipe);
+    const here = item?.tab === state.editorTab;
+    const text = item ? `${here ? "Offen" : "Danach"}: ${item.label}` : "Alles ausgefüllt ✓";
+    const status = footer.querySelector("[role=status]");
+    if (status.textContent !== text) status.textContent = text;
+    const button = footer.querySelector("button");
+    button.hidden = !item;
+    const label = !item ? "" : here ? "Zum Feld →" : `Weiter zu ${editorTabs.find(([id]) => id === item.tab)[1]} →`;
+    // Unverändert lassen: WebKit verwirft den Klick, wenn der Text während des Antippens ersetzt wird.
+    if (button.textContent !== label) button.textContent = label;
+  }
+
+  function goToNextEditorItem() {
+    const item = nextEditorItem(selectedRecipe());
+    if (!item) return;
+    showEditorTab(item.tab);
+    const field = els.editor.querySelector(item.target);
+    if (item.tab === "photo") {
+      els.editor.querySelector(".editor-tabs").scrollIntoView({ block: "start" });
+      els.editor.querySelector("#editorTab-photo").focus({ preventScroll: true });
+      return;
+    }
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "center", inline: "nearest" });
   }
 
   function bindEditorTabs() {
@@ -3664,6 +3740,7 @@
         next.focus();
       });
     });
+    els.editor.querySelector(".editor-next button").addEventListener("click", goToNextEditorItem);
     showEditorTab(state.editorTab);
     updateEditorTabs();
   }
@@ -4641,7 +4718,7 @@
 
         <div class="editor-panel" role="tabpanel" id="editorPanel-basics" data-editor-panel="basics" aria-labelledby="editorTab-basics">
         <div class="inline-grid">
-          <label>Rezeptname
+          <label><span>Rezeptname ${editorDot("name")}</span>
             <input data-field="name" value="${escapeAttr(recipe.name)}" placeholder="z.B. Linsen-Bolognese" />
           </label>
           <label>Kategorie
@@ -4658,27 +4735,16 @@
           <label>Portionen
             <input data-field="portions" type="number" min="1" step="1" value="${Number(recipe.portions)||1}" class="short" />
           </label>
-          <label>Zubereitungszeit
+          <label><span>Zubereitungszeit ${editorDot("time")}</span>
             <input data-field="prepTime" value="${escapeAttr(recipe.prepTime)}" placeholder="z.B. 15 Min." />
           </label>
-          <label>Kochzeit
+          <label><span>Kochzeit ${editorDot("time")}</span>
             <input data-field="cookingTime" value="${escapeAttr(recipe.cookingTime)}" placeholder="z.B. 30 Min." />
           </label>
         </div>
 
         <label>Tags
           <input data-field="tags" value="${escapeAttr(recipe.tags)}" placeholder="vegetarisch, schnell, meal prep" />
-        </label>
-
-        <label>Externer Rezept-Link
-          <div class="source-link-controls">
-            <input data-field="sourceUrl" type="url" value="${escapeAttr(recipe.sourceUrl)}" placeholder="https://beispiel.de/rezept" />
-            <button type="button" class="secondary small" data-open-source ${isSafeExternalUrl(recipe.sourceUrl) ? '' : 'disabled'}>🔗 Öffnen</button>
-          </div>
-        </label>
-
-        <label>Video-Link (optional)
-          <input data-field="videoUrl" type="url" maxlength="2000" placeholder="https://…" value="${escapeAttr(recipe.videoUrl || "")}" />
         </label>
 
         <label>Ordner
@@ -4690,7 +4756,7 @@
 
         <div class="editor-panel" role="tabpanel" id="editorPanel-photo" data-editor-panel="photo" aria-labelledby="editorTab-photo">
         <section class="recipe-image-editor">
-          <h3>Rezeptfoto</h3>
+          <h3>Rezeptfoto ${editorDot("photo")}</h3>
           <p class="muted">Ein Foto erscheint auf den Rezeptkacheln. Es wird automatisch verkleinert.</p>
           ${recipe.imageUrl ? `<img class="recipe-image-preview" src="${escapeAttr(recipe.imageUrl)}" alt="Aktuelles Foto für ${escapeAttr(recipe.name)}">` : ""}
           <div class="recipe-image-actions">
@@ -4700,6 +4766,17 @@
           </div>
           <p id="recipeImageFeedback" class="muted" role="status"></p>
         </section>
+
+        <label>Externer Rezept-Link
+          <div class="source-link-controls">
+            <input data-field="sourceUrl" type="url" value="${escapeAttr(recipe.sourceUrl)}" placeholder="https://beispiel.de/rezept" />
+            <button type="button" class="secondary small" data-open-source ${isSafeExternalUrl(recipe.sourceUrl) ? '' : 'disabled'}>🔗 Öffnen</button>
+          </div>
+        </label>
+
+        <label>Video-Link (optional)
+          <input data-field="videoUrl" type="url" maxlength="2000" placeholder="https://…" value="${escapeAttr(recipe.videoUrl || "")}" />
+        </label>
         </div>
 
         <div class="editor-panel" role="tabpanel" id="editorPanel-ingredients" data-editor-panel="ingredients" aria-labelledby="editorTab-ingredients">
@@ -4715,7 +4792,7 @@
           <div class="metric"><span>Fett</span><strong>${formatNumber(portion.fat)} <span class="unit">g</span></strong></div>
         </div>
 
-        <h2>🥕 Zutaten &amp; Nährwerte</h2>
+        <h2>🥕 Zutaten &amp; Nährwerte ${editorDot("ingredients")}</h2>
         <div class="table-wrapper">
           <table>
             <thead>
@@ -4735,7 +4812,7 @@
         </div>
 
         <div class="editor-panel" role="tabpanel" id="editorPanel-steps" data-editor-panel="steps" aria-labelledby="editorTab-steps">
-        <h2>📋 Zubereitung</h2>
+        <h2>📋 Zubereitung ${editorDot("steps")}</h2>
         ${renderInstructionEditor(recipe)}
 
         ${state.editorBakingTimes ? `
@@ -4747,6 +4824,12 @@
             </div>
           </section>
         ` : ""}
+        <button type="button" class="no-print" id="addStepBtn">➕ Schritt hinzufügen</button>
+        </div>
+
+        <div class="editor-next no-print">
+          <span role="status"></span>
+          <button type="button" class="editor-next-btn"></button>
         </div>
       </div>
     `;
@@ -5369,6 +5452,11 @@
       recipe.ingredients.push(createIngredient());
       save();
       renderEditor();
+    });
+
+    document.getElementById("addStepBtn")?.addEventListener("click", () => {
+      if (!ensureEditAccess()) return;
+      insertInstruction(recipe, RecipeInstructions.getItems(recipe).length, "step");
     });
 
     document.getElementById("addBakingTimeBtn")?.addEventListener("click", () => {
