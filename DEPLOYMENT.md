@@ -30,6 +30,21 @@ neben dem Titel. Die Rezeptfotos selbst bleiben für alle Profile sichtbar.
 2. In GitHub Actions prüfen, dass `npm ci`, `npm test` und der Docker-Build erfolgreich sind.
 3. Erst danach auf Unraid aktualisieren.
 
+## Tests lokal ausführen
+
+Im Verzeichnis `server` einmalig die Abhängigkeiten und Browser für die
+Navigationstests installieren und anschließend die Tests starten:
+
+```bash
+npm ci
+npx playwright install chromium webkit
+npm test
+```
+
+Unter Linux können zusätzliche Systempakete nötig sein; in CI installiert
+`npx playwright install --with-deps chromium webkit` diese mit.
+Die Browser-Tests ersetzen keinen Test auf einem echten iPhone oder iPad.
+
 ## Unraid / Dockge
 
 ### GHCR-Zugriff

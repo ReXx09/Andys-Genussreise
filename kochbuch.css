@@ -1594,11 +1594,11 @@ body.dark-mode #recipeList .recipe-card:focus-within {
   min-width: 0;
   min-height: 0;
   height: 100%;
-  padding: calc(22px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom));
+  padding: calc(16px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom));
   flex-direction: column;
   flex-wrap: nowrap;
   align-items: stretch;
-   gap: 5px;
+   gap: 4px;
   overflow: hidden;
   border-right: 1px solid var(--border);
   border-bottom: 0;
@@ -1618,7 +1618,7 @@ body.dark-mode #recipeList .recipe-card:focus-within {
  .nav-content > .nav-search { flex: none; }
  body > .nav-bar .brand {
   flex: none;
-  margin: 0 8px 20px;
+  margin: 0 8px 10px;
  }
  .nav-section-label {
   display: block;
@@ -1821,12 +1821,10 @@ body {
  text-overflow: ellipsis;
  white-space: nowrap;
 }
+/* The surrounding navigation or compact filter panel owns scrolling. */
 .nav-filter-content .nav-filter-panel {
  position: static;
  width: 100%;
- max-height: min(42dvh, 360px);
- overflow-y: auto;
- overscroll-behavior: contain;
  margin-top: 4px;
  padding: 4px;
  border: 1px solid var(--border);
@@ -1834,35 +1832,28 @@ body {
  background: var(--card-bg);
  box-shadow: 0 8px 20px rgba(0, 0, 0, .12);
 }
-.nav-content,
-.nav-filter-content .nav-filter-panel {
+.nav-content {
  scrollbar-width: thin;
  scrollbar-color: transparent transparent;
 }
-.nav-content:hover,
-.nav-filter-content .nav-filter-panel:hover {
+.nav-content:hover {
  scrollbar-color: rgba(184, 92, 42, .55) transparent;
 }
-.nav-content::-webkit-scrollbar,
-.nav-filter-content .nav-filter-panel::-webkit-scrollbar {
+.nav-content::-webkit-scrollbar {
  width: 6px;
  height: 6px;
 }
-.nav-content::-webkit-scrollbar-track,
-.nav-filter-content .nav-filter-panel::-webkit-scrollbar-track {
+.nav-content::-webkit-scrollbar-track {
  background: transparent;
 }
-.nav-content::-webkit-scrollbar-thumb,
-.nav-filter-content .nav-filter-panel::-webkit-scrollbar-thumb {
+.nav-content::-webkit-scrollbar-thumb {
  background: transparent;
  border-radius: 999px;
 }
-.nav-content:hover::-webkit-scrollbar-thumb,
-.nav-filter-content .nav-filter-panel:hover::-webkit-scrollbar-thumb {
+.nav-content:hover::-webkit-scrollbar-thumb {
  background: rgba(184, 92, 42, .55);
 }
-.nav-content:hover::-webkit-scrollbar-thumb:hover,
-.nav-filter-content .nav-filter-panel:hover::-webkit-scrollbar-thumb:hover {
+.nav-content:hover::-webkit-scrollbar-thumb:hover {
  background: rgba(184, 92, 42, .75);
 }
 .nav-filter-content .nav-filter-panel[hidden] {
@@ -1870,11 +1861,14 @@ body {
 }
 .nav-filter-content .nav-filter-panel .folder-list {
  margin: 0;
+ gap: 2px;
 }
 .nav-filter-content .header-filter-option {
  min-width: 0;
  min-height: 40px;
+ padding: 5px 8px;
  font-size: .9rem;
+ line-height: 1.25;
  white-space: normal;
  overflow-wrap: anywhere;
  box-shadow: none;
@@ -1890,6 +1884,10 @@ body {
  gap: 6px;
  margin: 0;
  padding: 0;
+}
+
+@media (any-pointer: coarse) {
+ .nav-filter-content .header-filter-option { min-height: 44px; }
 }
 
 @media screen and (max-width: 880px) {
@@ -1912,7 +1910,7 @@ body {
  .nav-filter-content .nav-filter-menu-button,
  .nav-filter-content .header-filter-option,
  .nav-bar .nav-recipe-actions .user-menu-item {
-  min-height: 42px;
+  min-height: 44px;
  }
  .nav-bar .profile-button {
   min-height: 44px;
@@ -1956,7 +1954,7 @@ body {
   min-width: 0;
   min-height: 0;
   height: 100%;
-  padding: calc(16px + env(safe-area-inset-top)) 10px calc(14px + env(safe-area-inset-bottom));
+  padding: calc(12px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));
   flex-direction: column;
   flex-wrap: nowrap;
   align-items: stretch;
@@ -1983,7 +1981,7 @@ body {
  .nav-filter-section { flex: none; }
  body > .nav-bar .brand {
   flex: none;
-  margin: 0 6px 12px;
+  margin: 0 6px 8px;
  }
  .nav-section-label {
   display: block;
