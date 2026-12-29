@@ -325,6 +325,7 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         assert.equal(await page.locator('#sheetCook').isVisible(), true);
         await page.locator('[data-view="nutrients"]').click();
         assert.equal(await page.locator('#appHeaderTitle').textContent(), 'Zutaten & Nährwerte');
+        assert.equal(await page.locator('.catalog h1').isHidden(), true);
         await assertNoHorizontalScroll(page);
         // Breite Schrift wie auf Linux, damit der Fall auch unter Windows auffällt.
         await page.addStyleTag({ content: '* { font-family: Verdana, "DejaVu Sans", sans-serif !important; }' });

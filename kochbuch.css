@@ -2146,6 +2146,8 @@ body.dark-mode .nav-edit-actions [data-edit-action="delete"]:not(:disabled) { co
   }
   #appHeaderMode[hidden] { display: none; }
   #editor .form-grid > .sheet-actions { display: none; }
+  /* Im Ausdruck gibt es keinen Kopfbereich, dort bleibt die Überschrift. */
+  @media screen { .catalog h1 { display: none; } }
   #appHeaderActions { flex: none; margin-inline-start: auto; }
   #appHeaderActions[hidden] { display: none; }
   #appHeaderActions #recipeViews button { min-height: 36px; padding: 6px 10px; }
