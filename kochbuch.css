@@ -1317,9 +1317,44 @@ body.dark-mode .password-toggle { background: #30333a; color: var(--text); }
  background: var(--card-bg);
 }
 .time-tile input { width: 100%; min-width: 0; }
-.time-tile-head { display: flex; gap: 6px; }
-.time-tile-head input { font-weight: 700; }
-.time-tile-head button { flex: none; min-width: 44px; }
+.time-tile-head { display: flex; align-items: center; gap: 6px; }
+.time-tile > span:first-child { display: flex; align-items: center; min-height: 28px; }
+#editor .time-tile-head [data-baking-field="label"] {
+ min-height: 28px;
+ padding: 3px 0;
+ border-color: transparent;
+ border-radius: 0;
+ background: transparent;
+ box-shadow: none;
+ font-weight: 700;
+}
+.time-tile-head [data-remove-baking-time] {
+ flex: none;
+ width: 28px;
+ height: 28px;
+ min-width: 28px;
+ min-height: 28px;
+ margin: 0;
+ padding: 4px;
+ border-radius: 8px;
+ font-size: .75rem;
+ line-height: 1;
+}
+.time-tile-head [data-remove-baking-time]:hover { transform: none; }
+.time-tile .time-temperature-add {
+ justify-self: start;
+ min-height: 32px;
+ margin: 0;
+ padding: 4px 8px;
+ border: 1px dashed var(--border);
+ border-radius: 8px;
+ background: transparent;
+ box-shadow: none;
+ color: var(--text-muted);
+ font-size: .78rem;
+}
+.time-tile .time-temperature-add:hover { color: var(--primary); border-color: var(--primary); transform: none; }
+.time-tile [hidden] { display: none; }
 .time-presets, .editor-add-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .time-presets { margin-top: 10px; }
 .time-presets button { min-height: 44px; margin: 0; border: 1px solid var(--border); }
@@ -1375,7 +1410,8 @@ body.dark-mode .password-toggle { background: #30333a; color: var(--text); }
 .ingredient-heading-row td > div, .ingredient-tip-row td > div { display: flex; align-items: center; gap: 8px; position: sticky; left: 8px; max-width: calc(100vw - 72px); }
 .recipe-baking-times ul { padding-left: 20px; }
 .ingredient-heading-row .instruction-divider-title {
- flex: 0 1 280px;
+ flex: 0 1 auto;
+ width: auto;
  min-width: 0;
  min-height: 44px;
  padding-inline: 2px;

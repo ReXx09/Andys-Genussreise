@@ -845,6 +845,74 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
       });
     }
 
+    for (const width of [1100, 390]) {
+      await t.test(`Zusatzzeiten haben rahmenlose Titel und optionale Temperaturen bei ${width}px`, async () => {
+        const fixture = {
+          ...recipe,
+          bakingTimes: [
+            { label: 'Backen', duration: '30 Min.', temperature: '' },
+            { label: 'Backen mit Umluft', duration: '25 Min.', temperature: '160 °C' }
+          ]
+        };
+        const { context, page } = await openPage(browser, { width, height: 900 }, true, true, fixture);
+        try {
+          await page.locator('#recipeList .recipe-title').first().click();
+          await page.locator('#sheetEdit').click();
+          const field = (index, key) => page.locator(`[data-baking-time="${index}"][data-baking-field="${key}"]`);
+          const reveal = page.locator('[data-show-temperature="0"]');
+          const remove = page.locator('[data-remove-baking-time="0"]');
+          for (const dark of [false, true]) {
+            await page.evaluate(dark => document.body.classList.toggle('dark-mode', dark), dark);
+            assert.deepEqual(await field(0, 'label').evaluate(el => {
+              const style = getComputedStyle(el);
+              return { background: style.backgroundColor, border: style.borderTopColor, shadow: style.boxShadow };
+            }), { background: 'rgba(0, 0, 0, 0)', border: 'rgba(0, 0, 0, 0)', shadow: 'none' });
+          }
+          const size = await remove.boundingBox();
+          assert.equal(size.width, 28);
+          assert.equal(size.height, 28);
+          await field(0, 'label').fill('Backzeit');
+          await page.locator('#finishEditorInput').click();
+          assert.equal(await remove.getAttribute('aria-label'), 'Backzeit entfernen');
+          assert.equal(await field(0, 'temperature').isHidden(), true);
+          assert.equal(await reveal.isVisible(), true);
+          assert.equal(await field(1, 'temperature').inputValue(), '160 °C');
+          assert.equal(await field(1, 'temperature').isVisible(), true);
+
+          await reveal.click();
+          assert.equal(await field(0, 'temperature').evaluate(el => el === document.activeElement), true);
+          await field(0, 'temperature').fill('180 °C');
+          await page.locator('#finishEditorInput').click();
+          assert.equal(await field(0, 'temperature').isVisible(), true);
+          assert.equal(await reveal.isHidden(), true);
+          await field(0, 'temperature').fill('   ');
+          await page.locator('#finishEditorInput').click();
+          assert.equal(await field(0, 'temperature').isHidden(), true);
+          assert.equal(await reveal.isVisible(), true);
+          assert.equal(await field(0, 'duration').inputValue(), '30 Min.');
+          await reveal.click();
+          await page.locator('#finishEditorInput').click();
+          assert.equal(await field(0, 'temperature').isHidden(), true);
+
+          await page.locator('[data-editor-tool="editorBakingTimes"]').click();
+          assert.equal(await page.locator('[data-add-time]').count(), 0);
+          await reveal.click();
+          await field(0, 'temperature').fill('200 °C');
+          await page.locator('#finishEditorInput').click();
+          const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('digitales-kochbuch-v1')).recipes[0].bakingTimes);
+          assert.deepEqual(stored[0], { label: 'Backzeit', duration: '30 Min.', temperature: '200 °C' });
+          await remove.click();
+          assert.equal(await page.locator('.extra-time-tile').count(), 1);
+          assert.equal(await field(0, 'label').inputValue(), 'Backen mit Umluft');
+          assert.equal(await field(0, 'temperature').inputValue(), '160 °C');
+          assert.equal(await field(0, 'temperature').isVisible(), true);
+          assert.ok(await page.locator('.extra-time-tile').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        } finally {
+          await context.close();
+        }
+      });
+    }
+
     await t.test('Kategorie im Rezepteditor bietet feste Auswahl und erhält bisherige Werte', async () => {
       const { context, page } = await openPage(browser, { width: 390, height: 844 }, true, true);
       try {

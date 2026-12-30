@@ -3651,6 +3651,7 @@
       actions.hidden = actions.dataset.editorActions !== id;
     });
     resizeEditorTips();
+    collapseEmptyTemperatures();
     updateEditorProgress();
   }
 
@@ -5115,7 +5116,7 @@
 
     return `
       ${hasHeading ? `<tr class="ingredient-heading-row${selected("heading") ? " is-selected" : ""}" data-ingredient-row="${index}" data-ingredient-kind="heading"><td colspan="6"><div>
-        <input class="instruction-divider-title" data-ingredient-heading="${index}" maxlength="120" value="${escapeAttr(ingredient.heading)}" aria-label="Abschnittstitel" placeholder="Abschnitt, z.B. Für den Teig" />
+        <input class="instruction-divider-title" data-ingredient-heading="${index}" maxlength="120" size="${Math.max(8, Math.min(ingredient.heading.length + 1, 36))}" value="${escapeAttr(ingredient.heading)}" aria-label="Abschnittstitel" placeholder="Abschnitt, z.B. Für den Teig" />
         <span class="instruction-divider-rule" aria-hidden="true"></span>
         ${renderIngredientMoveButtons(recipe, index, "heading")}
         <button type="button" class="small danger no-print" data-remove-ingredient-heading="${index}" aria-label="Abschnitt entfernen" title="Abschnitt entfernen">✕</button>
@@ -5229,6 +5230,19 @@
 
   const timePresets = ["Vorbereitung", "Ruhezeit", "Gärzeit", "Backen", "Kühlzeit"];
 
+  function collapseEmptyTemperatures() {
+    els.editor.querySelectorAll('[data-baking-field="temperature"]').forEach(field => {
+      if (field === document.activeElement || field.value.trim()) return;
+      const button = els.editor.querySelector(`[data-show-temperature="${field.dataset.bakingTime}"]`);
+      field.value = "";
+      field.hidden = true;
+      if (button) {
+        button.hidden = false;
+        button.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
   function renderTimeTiles(recipe) {
     const times = Array.isArray(recipe.bakingTimes) ? recipe.bakingTimes : [];
     const full = times.length >= 50 ? "disabled" : "";
@@ -5247,7 +5261,8 @@
             <button type="button" class="small danger" data-remove-baking-time="${index}" aria-label="${escapeAttr(time.label || "Zeit")} entfernen" title="Entfernen">✕</button>
           </div>
           <input data-baking-time="${index}" data-baking-field="duration" value="${escapeAttr(time.duration || "")}" aria-label="Dauer" placeholder="Dauer, z.B. 25 Min." />
-          <input data-baking-time="${index}" data-baking-field="temperature" value="${escapeAttr(time.temperature || "")}" aria-label="Temperatur (optional)" placeholder="Temperatur (optional)" />
+          <input id="bakingTemperature-${index}" data-baking-time="${index}" data-baking-field="temperature" value="${escapeAttr(time.temperature || "")}" aria-label="Temperatur (optional)" placeholder="Temperatur, z.B. 180 °C" ${String(time.temperature || "").trim() ? "" : "hidden"} />
+          <button type="button" class="time-temperature-add" data-show-temperature="${index}" aria-controls="bakingTemperature-${index}" aria-expanded="${Boolean(String(time.temperature || "").trim())}" ${String(time.temperature || "").trim() ? "hidden" : ""}><span aria-hidden="true">+</span> Temperatur</button>
         </div>`).join("")}
       </div>
       ${state.editorBakingTimes ? `<div class="time-presets no-print" role="group" aria-label="Weitere Zeit hinzufügen">
@@ -5595,9 +5610,23 @@
         if (!ensureEditAccess()) return;
         const time = recipe.bakingTimes[Number(field.dataset.bakingTime)];
         if (!time) return;
-        time[field.dataset.bakingField] = field.value;
+        time[field.dataset.bakingField] = field.dataset.bakingField === "temperature" && !field.value.trim() ? "" : field.value;
+        if (field.dataset.bakingField === "label") {
+          field.closest(".time-tile").querySelector("[data-remove-baking-time]").setAttribute("aria-label", `${field.value || "Zeit"} entfernen`);
+        }
         save();
         updatePrintArea(recipe);
+      });
+    });
+
+    els.editor.querySelectorAll("[data-show-temperature]").forEach(button => {
+      button.addEventListener("click", () => {
+        if (!ensureEditAccess()) return;
+        const field = els.editor.querySelector(`#bakingTemperature-${button.dataset.showTemperature}`);
+        field.hidden = false;
+        button.hidden = true;
+        button.setAttribute("aria-expanded", "true");
+        field.focus();
       });
     });
 
@@ -5779,6 +5808,7 @@
         field.addEventListener("input", () => {
           if (!ensureEditAccess()) return;
           recipe.ingredients[Number(field.getAttribute(`data-ingredient-${name}`))][key] = field.value;
+          if (name === "heading") field.size = Math.max(8, Math.min(field.value.length + 1, 36));
           save();
           updatePrintArea(recipe);
         });
@@ -7003,8 +7033,13 @@
   }
   document.addEventListener("focusin", scheduleViewportUpdate);
   document.addEventListener("focusout", scheduleViewportUpdate);
-  document.getElementById("finishEditorInput").addEventListener("click", () => {
+  const finishEditorInput = document.getElementById("finishEditorInput");
+  // WebKit darf den Knopf durch einen frühen Fokusverlust nicht vor dem Klick ausblenden.
+  finishEditorInput.addEventListener("pointerdown", event => event.preventDefault());
+  finishEditorInput.addEventListener("click", () => {
+    if (els.editor.contains(document.activeElement)) document.activeElement.blur();
     els.editor.querySelector('.editor-tab[aria-selected="true"]')?.focus({ preventScroll: true });
+    collapseEmptyTemperatures();
   });
   window.addEventListener("resize", scheduleViewportUpdate);
   window.addEventListener("resize", resizeEditorTips);
