@@ -1324,7 +1324,54 @@ body.dark-mode .password-toggle { background: #30333a; color: var(--text); }
 .time-presets { margin-top: 10px; }
 .time-presets button { min-height: 44px; margin: 0; border: 1px solid var(--border); }
 .time-presets button { border-style: dashed; background: transparent; box-shadow: none; color: var(--text); }
-.ingredient-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.ingredient-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ingredient-move-actions { display: inline-flex; flex: none; gap: 4px; }
+#ingredientEditorBody tr:not(.is-selected) .ingredient-move-actions { visibility: hidden; pointer-events: none; }
+#ingredientEditorBody .is-selected > td { background: color-mix(in srgb, var(--primary) 5%, var(--card-bg)); }
+.ingredient-actions > button, .ingredient-move-actions > button {
+ justify-content: center;
+ flex: none;
+ width: 36px;
+ min-height: 36px;
+ margin: 0;
+ padding: 6px;
+ border-radius: 8px;
+}
+.ingredient-more-toggle { font-size: 1.25rem; line-height: 1; }
+.ingredient-more-menu {
+ position: fixed;
+ inset: auto;
+ width: min(240px, calc(100vw - 24px));
+ max-height: calc(100dvh - 16px);
+ margin: 0;
+ padding: 6px;
+ border: 1px solid var(--border);
+ border-radius: 10px;
+ background: var(--card-bg);
+ color: var(--text);
+ box-shadow: var(--shadow-hover);
+ overflow-y: auto;
+}
+.ingredient-more-menu:popover-open { display: grid; gap: 3px; }
+.ingredient-more-menu button {
+ justify-content: flex-start;
+ min-width: 0;
+ min-height: 44px;
+ margin: 0;
+ padding: 8px 10px;
+ border: 0;
+ border-radius: 7px;
+ background: transparent;
+ box-shadow: none;
+ color: var(--text);
+ font-size: .85rem;
+ text-align: left;
+ white-space: normal;
+}
+.ingredient-more-menu button:hover {
+ background: color-mix(in srgb, var(--primary) 10%, var(--card-bg));
+ transform: none;
+}
 .ingredient-heading-row td > div, .ingredient-tip-row td > div { display: flex; align-items: center; gap: 8px; position: sticky; left: 8px; max-width: calc(100vw - 72px); }
 .recipe-baking-times ul { padding-left: 20px; }
 .ingredient-heading-row .instruction-divider-title { flex: 0 1 280px; min-width: 0; min-height: 44px; font-weight: 700; }

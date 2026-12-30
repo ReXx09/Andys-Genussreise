@@ -2245,6 +2245,7 @@
     editorSections: true,
     editorBakingTimes: true,
     editorTips: true,
+    selectedIngredientRow: null,
     quantityScale: { recipeId: null, mode: "portions", targetPortions: null, ingredientIndex: null, targetAmount: null },
     cookStepIndex: 0,
     nutrientGroup: "alle",
@@ -3645,6 +3646,7 @@
   }
 
   function showEditorTab(id) {
+    els.editor.querySelectorAll(".ingredient-more-menu:popover-open").forEach(menu => menu.hidePopover());
     state.editorTab = id;
     els.editor.querySelectorAll("[data-editor-tab]").forEach(tab => {
       const active = tab.dataset.editorTab === id;
@@ -4832,7 +4834,7 @@
                 <th class="no-print" style="width:14%;">Aktion</th>
               </tr>
             </thead>
-            <tbody>${ingredientRows}</tbody>
+            <tbody id="ingredientEditorBody">${ingredientRows}</tbody>
           </table>
         </div>
         </div>
@@ -4982,6 +4984,49 @@
     showToast("Online-Nährwerte übernommen.");
   }
 
+  function renderIngredientMoveButtons(recipe, index, kind) {
+    const name = kind === "heading" ? "Abschnitt" : recipe.ingredients[index].name || "Zutat";
+    return `<span class="ingredient-move-actions" role="group" aria-label="${escapeAttr(name)} verschieben">${[-1, 1].map(direction =>
+      `<button type="button" class="small ghost" data-move-ingredient="${kind}" data-index="${index}" data-direction="${direction}" aria-label="${escapeAttr(name)} nach ${direction < 0 ? "oben" : "unten"} verschieben" title="Nach ${direction < 0 ? "oben" : "unten"} verschieben" ${index + direction < 0 || index + direction >= recipe.ingredients.length ? "disabled" : ""}>${direction < 0 ? "↑" : "↓"}</button>`
+    ).join("")}</span>`;
+  }
+
+  function selectIngredientRow(recipe, index, kind) {
+    state.selectedIngredientRow = { recipeId: recipe.id, index, kind };
+    els.editor.querySelectorAll("[data-ingredient-row]").forEach(row => {
+      row.classList.toggle("is-selected", Number(row.dataset.ingredientRow) === index && row.dataset.ingredientKind === kind);
+    });
+  }
+
+  function moveIngredientRow(recipe, index, direction, kind) {
+    const target = index + direction;
+    if (target < 0 || target >= recipe.ingredients.length) return;
+    const currentHeading = recipe.ingredients[index].heading;
+    const targetHeading = recipe.ingredients[target].heading;
+    if (kind === "heading") {
+      if (typeof currentHeading !== "string") return;
+      // Bei zwei benachbarten Überschriften werden die Titel getauscht.
+      recipe.ingredients[target].heading = currentHeading;
+      if (typeof targetHeading === "string") recipe.ingredients[index].heading = targetHeading;
+      else delete recipe.ingredients[index].heading;
+    } else {
+      // Zutaten und ihre Tipps wechseln den Platz; Abschnittsgrenzen bleiben stehen.
+      [recipe.ingredients[index], recipe.ingredients[target]] = [recipe.ingredients[target], recipe.ingredients[index]];
+      for (const [position, heading] of [[index, currentHeading], [target, targetHeading]]) {
+        if (typeof heading === "string") recipe.ingredients[position].heading = heading;
+        else delete recipe.ingredients[position].heading;
+      }
+    }
+    state.selectedIngredientRow = { recipeId: recipe.id, index: target, kind };
+    save();
+    renderEditor();
+    const row = els.editor.querySelector(`[data-ingredient-row="${target}"][data-ingredient-kind="${kind}"]`);
+    const control = row?.querySelector(`[data-direction="${direction}"]:not(:disabled)`)
+      || row?.querySelector("[data-move-ingredient]:not(:disabled), input");
+    control?.focus({ preventScroll: true });
+    control?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
   function renderIngredientRow(recipe, ingredient, index) {
     const autoKey = ingredient.nutrientKey || findNutrientKey(ingredient.name);
     const nutrients = calculateIngredientNutrients(ingredient);
@@ -4997,14 +5042,17 @@
     const hasHeading = typeof ingredient.heading === "string";
     const hasTip = typeof ingredient.tip === "string";
     const name = escapeAttr(ingredient.name || "Zutat");
+    const selection = state.selectedIngredientRow;
+    const selected = kind => selection?.recipeId === recipe.id && selection.index === index && selection.kind === kind;
 
     return `
-      ${hasHeading ? `<tr class="ingredient-heading-row"><td colspan="6"><div>
+      ${hasHeading ? `<tr class="ingredient-heading-row${selected("heading") ? " is-selected" : ""}" data-ingredient-row="${index}" data-ingredient-kind="heading"><td colspan="6"><div>
         <input class="instruction-divider-title" data-ingredient-heading="${index}" maxlength="120" value="${escapeAttr(ingredient.heading)}" aria-label="Abschnittstitel" placeholder="Abschnitt, z.B. Für den Teig" />
         <span class="instruction-divider-rule" aria-hidden="true"></span>
+        ${renderIngredientMoveButtons(recipe, index, "heading")}
         <button type="button" class="small danger no-print" data-remove-ingredient-heading="${index}" aria-label="Abschnitt entfernen" title="Abschnitt entfernen">✕</button>
       </div></td></tr>` : ""}
-      <tr class="ingredient-row">
+      <tr class="ingredient-row${selected("ingredient") ? " is-selected" : ""}" data-ingredient-row="${index}" data-ingredient-kind="ingredient">
         <td>
           <input data-ingredient="${index}" data-field="name" value="${escapeAttr(ingredient.name)}" title="${escapeAttr(ingredient.name)}" placeholder="z.B. Reis" list="ingredientSuggestions" autocomplete="off" />
           <div class="muted">${libraryNote}</div>
@@ -5022,14 +5070,17 @@
         <td><strong>${nutrients.weightUnknown ? "Gewicht?" : `${nutrients.approximate ? "≈ " : ""}${formatNumber(nutrients.kcal)}`}</strong></td>
         <td class="no-print">
           <div class="ingredient-actions">
-            ${state.editorSections && !hasHeading ? `<button type="button" class="small ghost" data-add-ingredient-heading="${index}" aria-label="Abschnitt vor ${name} einfügen" title="Abschnitt darüber einfügen">▤</button>` : ""}
-            ${state.editorTips && !hasTip ? `<button type="button" class="small ghost" data-add-ingredient-tip="${index}" aria-label="Tipp zu ${name} hinzufügen" title="Tipp darunter einfügen">💡</button>` : ""}
-            <button class="small ghost" data-online-nutrient="${index}" title="Online-Nährwerte suchen">🌐</button>
-            <button class="small danger" data-remove-ingredient="${index}">✕</button>
+            <button type="button" class="small ghost ingredient-more-toggle" popovertarget="ingredientMenu-${index}" aria-label="Weitere Aktionen für ${name}" title="Weitere Aktionen">⋯</button>
+            <div class="ingredient-more-menu" id="ingredientMenu-${index}" popover="auto" role="group" aria-label="Aktionen für ${name}">
+              ${state.editorTips && !hasTip ? `<button type="button" data-add-ingredient-tip="${index}">Tipp hinzufügen</button>` : ""}
+              <button type="button" data-online-nutrient="${index}">Online-Nährwerte suchen</button>
+            </div>
+            <button type="button" class="small danger" data-remove-ingredient="${index}" aria-label="${name} löschen" title="Zutat löschen">✕</button>
+            ${renderIngredientMoveButtons(recipe, index, "ingredient")}
           </div>
         </td>
       </tr>
-      ${hasTip ? `<tr class="ingredient-tip-row"><td colspan="6"><div>
+      ${hasTip ? `<tr class="ingredient-tip-row${selected("ingredient") ? " is-selected" : ""}" data-ingredient-row="${index}" data-ingredient-kind="ingredient"><td colspan="6"><div>
         <strong>Tipp</strong>
         <input data-ingredient-tip="${index}" maxlength="1000" value="${escapeAttr(ingredient.tip)}" aria-label="Tipp zu ${name}" placeholder="Tipp eingeben …" />
         <button type="button" class="small danger no-print" data-remove-ingredient-tip="${index}" aria-label="Tipp entfernen" title="Tipp entfernen">✕</button>
@@ -5479,8 +5530,52 @@
       });
     });
 
+    const ingredientBody = els.editor.querySelector("#ingredientEditorBody");
+    const selectIngredientFromEvent = event => {
+      const row = event.target.closest("[data-ingredient-row]");
+      if (row) selectIngredientRow(recipe, Number(row.dataset.ingredientRow), row.dataset.ingredientKind);
+    };
+    ingredientBody?.addEventListener("click", selectIngredientFromEvent, { capture: true });
+    ingredientBody?.addEventListener("focusin", selectIngredientFromEvent);
+    els.editor.querySelectorAll("[data-move-ingredient]").forEach(button => {
+      button.addEventListener("click", () => {
+        if (!ensureEditAccess()) return;
+        moveIngredientRow(recipe, Number(button.dataset.index), Number(button.dataset.direction), button.dataset.moveIngredient);
+      });
+    });
+    els.editor.querySelectorAll(".ingredient-more-menu").forEach(menu => {
+      menu.addEventListener("keydown", event => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        menu.hidePopover();
+        els.editor.querySelector(`[popovertarget="${menu.id}"]`)?.focus({ preventScroll: true });
+      });
+      menu.addEventListener("toggle", event => {
+        if (event.newState !== "open") return;
+        const trigger = els.editor.querySelector(`[popovertarget="${menu.id}"]`);
+        const triggerBox = trigger.getBoundingClientRect();
+        const box = menu.getBoundingClientRect();
+        const viewport = window.visualViewport;
+        const left = viewport?.offsetLeft || 0;
+        const top = viewport?.offsetTop || 0;
+        const right = left + (viewport?.width || innerWidth);
+        const bottom = top + (viewport?.height || innerHeight);
+        menu.style.left = `${Math.max(left + 8, Math.min(triggerBox.right - box.width, right - box.width - 8))}px`;
+        const below = triggerBox.bottom + 6;
+        const menuTop = below + box.height <= bottom - 8 ? below : triggerBox.top - box.height - 6;
+        menu.style.top = `${Math.max(top + 8, Math.min(menuTop, bottom - box.height - 8))}px`;
+        menu.querySelector("button")?.focus({ preventScroll: true });
+      });
+    });
     els.editor.querySelectorAll('[data-online-nutrient]').forEach(button => {
-      button.addEventListener("click", () => openOnlineNutrientSearch(Number(button.dataset.onlineNutrient)));
+      button.addEventListener("click", () => {
+        const menu = button.closest(".ingredient-more-menu");
+        const opener = menu && els.editor.querySelector(`[popovertarget="${menu.id}"]`);
+        menu?.hidePopover();
+        opener?.focus({ preventScroll: true });
+        openOnlineNutrientSearch(Number(button.dataset.onlineNutrient));
+      });
     });
 
     // Lösch-Buttons
@@ -5493,8 +5588,10 @@
         const following = recipe.ingredients[index];
         if (typeof removed.heading === "string" && following && typeof following.heading !== "string") following.heading = removed.heading;
         if (recipe.ingredients.length === 0) recipe.ingredients.push(createIngredient());
+        state.selectedIngredientRow = { recipeId: recipe.id, index: Math.min(index, recipe.ingredients.length - 1), kind: "ingredient" };
         save();
         renderEditor();
+        els.editor.querySelector(`[popovertarget="ingredientMenu-${state.selectedIngredientRow.index}"]`)?.focus({ preventScroll: true });
       });
     });
 
@@ -5536,8 +5633,10 @@
       if (!ensureEditAccess()) return;
       state.editRecipeId = recipe.id;
       recipe.ingredients.push(createIngredient());
+      state.selectedIngredientRow = { recipeId: recipe.id, index: recipe.ingredients.length - 1, kind: "ingredient" };
       save();
       renderEditor();
+      els.editor.querySelector(`[data-ingredient="${recipe.ingredients.length - 1}"][data-field="name"]`)?.focus();
     });
 
     document.getElementById("addStepBtn")?.addEventListener("click", () => {

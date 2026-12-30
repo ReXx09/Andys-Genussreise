@@ -57,17 +57,17 @@ after(async () => {
   if (server) await new Promise(resolve => server.close(resolve));
 });
 
-async function openPage(browser, viewport, withRecipe = false, loggedIn = false) {
+async function openPage(browser, viewport, withRecipe = false, loggedIn = false, recipeData = recipe) {
   const context = await browser.newContext({ viewport, hasTouch: true });
   await context.addInitScript(({ folderData, recipeData }) => {
     localStorage.setItem('folders_v1', JSON.stringify(folderData));
     if (recipeData) localStorage.setItem('digitales-kochbuch-v1', JSON.stringify({ recipes: [recipeData] }));
-  }, { folderData: folders, recipeData: withRecipe ? recipe : null });
+  }, { folderData: folders, recipeData: withRecipe ? recipeData : null });
   if (loggedIn) {
     await context.addInitScript(() => localStorage.setItem('digitales-kochbuch-auth-token', 'test'));
     await context.route('**/api/**', route => {
       const path = new URL(route.request().url()).pathname;
-      const body = path === '/api/recipes' ? [recipe]
+      const body = path === '/api/recipes' ? [recipeData]
         : path === '/api/folders' ? folders
           : path === '/api/auth/status'
             ? { authConfigured: true, authenticated: true, user: { id: 'test', name: 'Test', role: 'admin' } }
@@ -518,8 +518,10 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         assert.equal(await panel.locator('[data-add-ingredient-heading]').count(), 0);
         assert.equal(await page.locator('#addIngredientSectionBtn').count(), 0);
         await sections.click();
-        await panel.locator('[data-add-ingredient-heading="0"]').click();
+        await page.locator('#addIngredientSectionBtn').click();
         await page.keyboard.type('Für den Teig');
+        await panel.locator('[data-move-ingredient="heading"][data-index="1"][data-direction="-1"]').click();
+        await panel.locator('[popovertarget="ingredientMenu-0"]').click();
         await panel.locator('[data-add-ingredient-tip="0"]').click();
         await page.keyboard.type('Zimmerwarm');
         await page.locator('#addIngredientBtn').click();
@@ -533,6 +535,87 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         await context.close();
       }
     });
+
+    for (const width of [1100, 390]) {
+      await t.test(`Zutaten und Abschnittsgrenzen verschieben sich ohne Datenverlust bei ${width}px`, async () => {
+        const fixture = {
+          ...recipe,
+          ingredients: [
+            { name: 'Mehl', amount: 200, unit: 'g', heading: 'Teig', tip: 'Fein sieben' },
+            { name: 'Milch', amount: 100, unit: 'ml' },
+            { name: 'Zucker', amount: 50, unit: 'g', heading: 'Guss', tip: 'Puderzucker verwenden' }
+          ]
+        };
+        const { context, page } = await openPage(browser, { width, height: 900 }, true, true, fixture);
+        try {
+          await page.locator('#recipeList .recipe-title').first().click();
+          await page.locator('#sheetEdit').click();
+          await page.locator('#editorTab-ingredients').click();
+          const panel = page.locator('#editorPanel-ingredients');
+          const move = (kind, index, direction) => panel.locator(`[data-move-ingredient="${kind}"][data-index="${index}"][data-direction="${direction}"]`);
+          const savedRecipe = () => page.evaluate(() => JSON.parse(localStorage.getItem('digitales-kochbuch-v1')).recipes[0]);
+          assert.equal(await panel.locator('[data-add-ingredient-heading]').count(), 0);
+          assert.equal(await panel.locator('.ingredient-move-actions:visible').count(), 0);
+          await panel.locator('[data-ingredient="0"][data-field="name"]').focus();
+          assert.equal(await move('ingredient', 0, -1).isDisabled(), true);
+          assert.equal(await panel.locator('.ingredient-row.is-selected').count(), 1);
+          await move('ingredient', 0, 1).click();
+          let stored = await savedRecipe();
+          assert.deepEqual(stored.ingredients.map(item => item.name), ['Milch', 'Mehl', 'Zucker']);
+          assert.equal(stored.ingredients[0].heading, 'Teig');
+          assert.equal(stored.ingredients[1].tip, 'Fein sieben');
+          assert.equal(stored.ingredients[0].tip, undefined);
+          assert.equal(await move('ingredient', 1, 1).evaluate(el => el === document.activeElement), true);
+
+          await panel.locator('[data-ingredient-heading="2"]').focus();
+          assert.equal(await move('heading', 2, 1).isDisabled(), true);
+          await move('heading', 2, -1).click();
+          assert.equal(await panel.locator('[data-ingredient-heading="1"]').inputValue(), 'Guss');
+          await move('heading', 1, -1).click();
+          stored = await savedRecipe();
+          assert.deepEqual(stored.ingredients.map(item => item.heading), ['Guss', 'Teig', undefined]);
+          assert.equal(stored.ingredients.length, 3);
+          assert.equal(await move('heading', 0, -1).isDisabled(), true);
+
+          const more = panel.locator('[popovertarget="ingredientMenu-0"]');
+          await more.click();
+          assert.equal(await panel.locator('#ingredientMenu-0').isVisible(), true);
+          const menuBox = await panel.locator('#ingredientMenu-0').boundingBox();
+          assert.ok(menuBox.x >= 0 && menuBox.x + menuBox.width <= width + 1);
+          await page.keyboard.press('Escape');
+          assert.equal(await panel.locator('#ingredientMenu-0').isHidden(), true);
+          assert.equal(await more.evaluate(el => el === document.activeElement), true);
+          await more.press('Enter');
+          await panel.locator('[data-add-ingredient-tip="0"]').click();
+          await panel.locator('[data-ingredient-tip="0"]').fill('Kalt verwenden');
+          await more.click();
+          assert.equal(await panel.locator('[data-add-ingredient-tip="0"]').count(), 0);
+          await panel.locator('[data-online-nutrient="0"]').click();
+          assert.equal(await page.locator('#onlineNutrientModal').isVisible(), true);
+          assert.equal(await page.locator('#onlineNutrientSearch').inputValue(), 'Milch');
+          await page.locator('#closeOnlineNutrientModal').click();
+          assert.equal(await more.evaluate(el => el === document.activeElement), true);
+          await more.click();
+          await page.locator('#editorTab-ingredients').click();
+          assert.equal(await panel.locator('#ingredientMenu-0').isHidden(), true);
+
+          await page.locator('[data-editor-tool="editorTips"]').click();
+          assert.equal(await panel.locator('[data-add-ingredient-tip]').count(), 0);
+          assert.equal(await panel.locator('[data-ingredient-tip="0"]').inputValue(), 'Kalt verwenden');
+          await page.locator('[data-editor-tool="editorSections"]').click();
+          await panel.locator('[data-ingredient-heading="0"]').focus();
+          await move('heading', 0, 1).click();
+          stored = await savedRecipe();
+          assert.deepEqual(stored.ingredients.map(item => item.heading), ['Teig', 'Guss', undefined]);
+          assert.deepEqual(stored.ingredients.map(item => item.tip), ['Kalt verwenden', 'Fein sieben', 'Puderzucker verwenden']);
+          await page.locator(width > 880 ? '#navEditActions [data-edit-action="read"]' : '#mobileActions [data-edit-action="read"]').click();
+          assert.deepEqual(await page.locator('.sheet-ingredients .ingredient-heading').allTextContents(), ['Teig', 'Guss']);
+          assert.equal(await page.locator('.sheet-ingredients .ingredient-tip').count(), 3);
+        } finally {
+          await context.close();
+        }
+      });
+    }
 
     await t.test('Kategorie im Rezepteditor bietet feste Auswahl und erhält bisherige Werte', async () => {
       const { context, page } = await openPage(browser, { width: 390, height: 844 }, true, true);
@@ -710,7 +793,7 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
 
               await page.locator('#editorTab-ingredients').click();
               assert.equal(await page.locator('#addIngredientSectionBtn').count() > 0, sections);
-              assert.equal(await page.locator('#editor [data-add-ingredient-heading]').count() > 0, sections);
+              assert.equal(await page.locator('#editor [data-add-ingredient-heading]').count(), 0);
               assert.equal(await page.locator('#editor [data-add-ingredient-tip]').count() > 0, tips);
               assert.equal(await page.locator('#addIngredientBtn').isVisible(), true);
 
