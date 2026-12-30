@@ -2230,6 +2230,7 @@
     nutrientSearch: "",
     recipeSort: "name",
     editRecipeId: null,
+    editorPreview: null,
     view: "recipes",
     selectedFolderId: null,
     activeFilter: "all",
@@ -2469,8 +2470,6 @@
   }
 
   const editActionIcons = {
-    ingredient: "M12 5v14M5 12h14",
-    step: "M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1",
     read: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
     duplicate: "M8 8h12v12H8zM16 8V4H4v12h4",
     create: "M12 5v14M5 12h14",
@@ -2491,9 +2490,7 @@
     const recipe = selectedRecipe();
     if (!recipe || state.editRecipeId !== recipe.id) return [];
     return [
-      { id: "ingredient", label: "Zutat" },
-      { id: "step", label: "Schritt" },
-      { id: "read", label: "Ansicht", title: "Zur Rezeptansicht" },
+      { id: "read", label: "Ansicht", title: "Rezeptvorschau öffnen" },
       { id: "duplicate", label: "Duplizieren" },
       { id: "delete", label: "Löschen" }
     ];
@@ -2522,21 +2519,11 @@
     }
     const recipe = selectedRecipe();
     if (!recipe) return;
-    if (action === "ingredient" || action === "step") showEditorTab(action === "step" ? "steps" : "ingredients");
-    if (action === "ingredient") {
-      recipe.ingredients.push(createIngredient());
-      save();
-      renderEditor();
-      els.editor.querySelector(`[data-ingredient="${recipe.ingredients.length - 1}"]`)?.scrollIntoView({ block: "center" });
-      showToast("Zutat hinzugefügt.");
-    } else if (action === "step") {
-      if (insertInstruction(recipe, RecipeInstructions.getItems(recipe).length, "step")) {
-        showToast("Schritt hinzugefügt.");
-      }
-    } else if (action === "read") {
-      state.editRecipeId = null;
-      renderEditor();
+    if (action === "read") {
+      openEditorPreview(recipe);
     } else if (action === "duplicate") {
+      const ok = await confirmAction(`Rezept "${recipe.name}" wirklich duplizieren?`);
+      if (!ok) return;
       duplicateRecipe(recipe);
       showToast("Rezept dupliziert.");
     } else if (action === "delete") {
@@ -4281,6 +4268,8 @@
 
   function createRecipe(folderId = null) {
     if (!ensureEditAccess()) return;
+    if (history.state?.cookbookPreview) history.replaceState(history.state.cookbookPreview.historyState, "");
+    state.editorPreview = null;
     const recipe = {
       id: uid(),
       name: "Neues Rezept",
@@ -4311,6 +4300,7 @@
     state.recipes = state.recipes.filter(r => r.id !== recipe.id);
     state.selectedId = null;
     state.editRecipeId = null;
+    state.editorPreview = null;
     save();
     render();
   }
@@ -4388,6 +4378,7 @@
     overviewFocus = id;
     state.selectedId = id;
     state.editRecipeId = null;
+    state.editorPreview = null;
     const recipe = state.recipes.find(item => item.id === id);
     state.quantityScale = recipe ? createQuantityScaleState(recipe) : { recipeId: null, mode: "portions", targetPortions: null, ingredientIndex: null, targetAmount: null };
     state.cookStepIndex = 0;
@@ -4426,6 +4417,7 @@
   function showOverview() {
     state.selectedId = null;
     state.editRecipeId = null;
+    state.editorPreview = null;
     switchView("recipes");
     overviewScroller().scrollTop = overviewScroll;
     const previous = [...els.recipeList.querySelectorAll("[data-id]")].find(card => card.dataset.id === overviewFocus);
@@ -4433,13 +4425,60 @@
   }
 
   function returnToOverview() {
-    if (history.state?.cookbookRecipe) history.back();
+    const preview = history.state?.cookbookPreview;
+    state.editorPreview = null;
+    if (preview) history.go(preview.historyState?.cookbookRecipe ? -2 : -1);
+    else if (history.state?.cookbookRecipe) history.back();
     else showOverview();
   }
 
-  backToRecipes.addEventListener("click", returnToOverview);
+  function openEditorPreview(recipe) {
+    const scroll = ["main", ".workspace-scroll-card", "#mainPanel", "#editor"].map(selector => ({
+      selector, top: document.querySelector(selector)?.scrollTop || 0
+    }));
+    state.editorPreview = { recipeId: recipe.id, tab: state.editorTab, scroll, historyState: history.state };
+    history.pushState({ cookbookRecipe: recipe.id, cookbookPreview: state.editorPreview }, "");
+    state.editRecipeId = null;
+    renderEditor();
+    scroll.forEach(({ selector }) => { document.querySelector(selector).scrollTop = 0; });
+    backToRecipes.focus({ preventScroll: true });
+  }
+
+  function resumeEditorPreview() {
+    const preview = state.editorPreview;
+    if (!preview || !canEditData() || !state.recipes.some(recipe => recipe.id === preview.recipeId)) return false;
+    state.editorPreview = null;
+    state.selectedId = state.editRecipeId = preview.recipeId;
+    state.editorTabRecipe = preview.recipeId;
+    state.editorTab = preview.tab;
+    if (state.view !== "recipes") switchView("recipes");
+    else renderEditor();
+    els.editor.querySelector('.editor-tab[aria-selected="true"]')?.focus({ preventScroll: true });
+    preview.scroll.forEach(({ selector, top }) => { document.querySelector(selector).scrollTop = top; });
+    return true;
+  }
+
+  function closeEditorPreview() {
+    if (history.state?.cookbookPreview) history.back();
+    else if (!resumeEditorPreview()) returnToOverview();
+  }
+
+  backToRecipes.addEventListener("click", () => {
+    if (state.editorPreview && canEditData()) closeEditorPreview();
+    else returnToOverview();
+  });
   window.addEventListener("popstate", event => {
     const id = event.state?.cookbookRecipe;
+    if (state.editorPreview && !event.state?.cookbookPreview &&
+        JSON.stringify(event.state) === JSON.stringify(state.editorPreview.historyState) && resumeEditorPreview()) return;
+    state.editorPreview = null;
+    if (event.state?.cookbookPreview && state.recipes.some(recipe => recipe.id === id) && canEditData()) {
+      state.selectedId = id;
+      state.editRecipeId = null;
+      state.editorPreview = event.state.cookbookPreview;
+      switchView("recipes");
+      return;
+    }
     if (id && state.recipes.some(recipe => recipe.id === id)) {
       if (state.view !== "recipes") showOverview();
       openRecipe(id);
@@ -4597,7 +4636,7 @@
         <p>${escapeHtml([getFolderName(displayRecipe.folderId), displayRecipe.category].filter(Boolean).join(" / "))}</p>
         <h1>${escapeHtml(displayRecipe.name)}</h1>
         <p>${formatIngredientAmount(portions)} Portionen · ${escapeHtml(displayRecipe.difficulty)}${displayRecipe.prepTime ? " · Vorbereitung " + escapeHtml(displayRecipe.prepTime) : ""}${displayRecipe.cookingTime ? " · Kochzeit " + escapeHtml(displayRecipe.cookingTime) : ""}</p>
-        <div class="sheet-actions"><button id="sheetCook">Kochmodus starten</button><button id="sheetEdit" class="secondary">Bearbeiten</button>
+        <div class="sheet-actions"><button id="sheetCook">Kochmodus starten</button><button id="sheetEdit" class="secondary">${state.editorPreview?.recipeId === recipe.id ? "Weiter bearbeiten" : "Bearbeiten"}</button>
           ${isSafeExternalUrl(displayRecipe.videoUrl) ? `<a href="${escapeAttr(displayRecipe.videoUrl)}" target="_blank" rel="noopener noreferrer">Video ansehen</a>` : ""}
           ${isSafeExternalUrl(displayRecipe.sourceUrl) ? `<a href="${escapeAttr(displayRecipe.sourceUrl)}" target="_blank" rel="noopener noreferrer">Rezeptquelle öffnen</a>` : ""}</div>
         </div>
@@ -4618,6 +4657,10 @@
     document.getElementById("sheetCook").addEventListener("click", () => openCookMode(displayRecipe));
     document.getElementById("sheetEdit").addEventListener("click", () => {
       if (!ensureEditAccess()) return;
+      if (state.editorPreview?.recipeId === recipe.id) {
+        closeEditorPreview();
+        return;
+      }
       state.editRecipeId = recipe.id;
       renderEditor();
     });
@@ -4710,6 +4753,7 @@
     }
     document.body.classList.toggle("recipe-overview", !recipe);
     backToRecipes.hidden = !recipe;
+    backToRecipes.textContent = state.editorPreview?.recipeId === recipe?.id && !readOnly ? "‹ Zurück zum Bearbeiten" : "‹ Zur Übersicht";
 
     if (!recipe) {
       els.printArea.replaceChildren();
@@ -7477,7 +7521,7 @@
   });
 
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "visible" || !backendMode || state.editRecipeId ||
+    if (document.visibilityState !== "visible" || !backendMode || state.editRecipeId || state.editorPreview ||
         document.querySelector(".modal-overlay.open")) return;
     syncQueue = syncQueue
       .then(() => loadRecipes({ keepSelection: true }))

@@ -478,7 +478,8 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         assert.equal(await tab('photo').getAttribute('data-status'), 'empty');
         await page.locator('#editor [data-field="prepTime"]').fill('10 Min');
         assert.equal(await tab('basics').getAttribute('data-status'), 'done');
-        await page.locator('#navEditActions [data-edit-action="step"]').click();
+        await tab('steps').click();
+        await page.locator('#addStepBtn').click();
         assert.equal(await tab('steps').getAttribute('aria-selected'), 'true');
         assert.equal(await page.locator('#editorPanel-steps').isVisible(), true);
         await tab('steps').press('ArrowRight');
@@ -613,6 +614,74 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
           assert.equal(await page.locator('.sheet-ingredients .ingredient-tip').count(), 3);
         } finally {
           await context.close();
+        }
+      });
+    }
+
+    for (const width of [1100, 390]) {
+      await t.test(`Rezeptvorschau kehrt bei ${width}px zu bestehenden und neuen Entwürfen zurück`, async () => {
+        for (const creating of [false, true]) {
+          const { context, page } = await openPage(browser, { width, height: 900 }, true, true);
+          try {
+            if (creating) {
+              await page.locator('[data-view="recipes"]').click();
+              await page.locator('#newRecipeBtn').click();
+            } else {
+              await page.locator('#recipeList .recipe-title').first().click();
+              await page.locator('#sheetEdit').click();
+            }
+            const draftName = creating ? 'Mein neues Rezept' : 'Mein bearbeitetes Rezept';
+            const name = page.locator('#editor [data-field="name"]:not([data-ingredient])');
+            await name.fill(draftName);
+            await page.locator('#editor [data-field="tags"]').fill('Entwurf');
+            await page.locator('#finishEditorInput').click();
+            await page.locator('#editorTab-steps').click();
+            await page.locator('#editor [data-step="0"]').fill('Teig sorgfältig kneten.');
+            await page.locator('#finishEditorInput').click();
+            await page.locator('#addStepBtn').scrollIntoViewIfNeeded();
+            const draft = await page.evaluate(draftName => {
+              const recipes = JSON.parse(localStorage.getItem('digitales-kochbuch-v1')).recipes;
+              return { id: recipes.find(recipe => recipe.name === draftName).id, count: recipes.length };
+            }, draftName);
+            const actions = page.locator(width > 880 ? '#navEditActions' : '#mobileActions');
+            for (const close of ['back-button', 'browser-back', 'edit-button']) {
+              await actions.locator('[data-edit-action="read"]').scrollIntoViewIfNeeded();
+              const scroll = await page.evaluate(() => ['main', '.workspace-scroll-card', '#mainPanel', '#editor'].map(selector => document.querySelector(selector).scrollTop));
+              await actions.locator('[data-edit-action="read"]').click();
+              await page.locator('.recipe-sheet').waitFor({ state: 'visible' });
+              assert.equal(await page.locator('#backToRecipes').textContent(), '‹ Zurück zum Bearbeiten');
+              assert.equal(await page.locator('#sheetEdit').textContent(), 'Weiter bearbeiten');
+              assert.match(await page.locator('.sheet-steps').first().textContent(), /Teig sorgfältig kneten/);
+              assert.equal(await actions.isHidden(), true);
+              if (close === 'back-button') await page.locator('#backToRecipes').click();
+              else if (close === 'browser-back') await page.goBack();
+              else await page.locator('#sheetEdit').click();
+              await page.locator('#editorTab-steps').waitFor({ state: 'visible' });
+              assert.equal(await page.locator('#editorTab-steps').getAttribute('aria-selected'), 'true');
+              assert.equal(await name.inputValue(), draftName);
+              assert.equal(await page.locator('#editor [data-step="0"]').inputValue(), 'Teig sorgfältig kneten.');
+              assert.equal(await page.locator('#editor [data-field="tags"]').inputValue(), 'Entwurf');
+              assert.deepEqual(await page.evaluate(() => ['main', '.workspace-scroll-card', '#mainPanel', '#editor'].map(selector => document.querySelector(selector).scrollTop)), scroll);
+              if (close === 'browser-back') {
+                await page.goForward();
+                await page.locator('.recipe-sheet').waitFor({ state: 'visible' });
+                await page.goBack();
+                await page.locator('#editorTab-steps').waitFor({ state: 'visible' });
+                assert.equal(await page.locator('#editorTab-steps').getAttribute('aria-selected'), 'true');
+              }
+            }
+            await actions.locator('[data-edit-action="read"]').click();
+            await page.locator('.recipe-sheet').waitFor({ state: 'visible' });
+            await page.locator('[data-view="recipes"]').click();
+            await page.locator('#recipeList').waitFor({ state: 'visible' });
+            const stored = await page.evaluate(draftName => {
+              const recipes = JSON.parse(localStorage.getItem('digitales-kochbuch-v1')).recipes;
+              return { id: recipes.find(recipe => recipe.name === draftName).id, count: recipes.length };
+            }, draftName);
+            assert.deepEqual(stored, draft);
+          } finally {
+            await context.close();
+          }
         }
       });
     }
@@ -766,6 +835,9 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         await page.locator('#navEditActions [data-edit-action="read"]').click();
         assert.equal(await page.locator('#editorTools').count(), 0);
         assert.equal(await page.locator('#appHeaderActions').isHidden(), true);
+        await page.locator('#backToRecipes').click();
+        await page.locator('#editorTab-steps').waitFor({ state: 'visible' });
+        assert.equal(await page.locator('#editorTab-steps').getAttribute('aria-selected'), 'true');
         await page.locator('#backToRecipes').click();
         await page.locator('#appHeaderActions #recipeViews').waitFor({ state: 'visible' });
         assert.equal(await page.locator('#recipeViews [data-layout="tiles"]').getAttribute('aria-pressed'), 'true');
@@ -942,7 +1014,8 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
           await page.locator('#recipeList .recipe-title').first().click();
           assert.equal(await bar.isHidden(), true);
           await page.locator('#sheetEdit').click();
-          assert.equal(await bar.locator('button').count(), 5);
+          assert.equal(await bar.locator('button').count(), 3);
+          assert.equal(await page.locator('[data-edit-action="ingredient"], [data-edit-action="step"]').count(), 0);
           await fullyVisible();
           await page.locator('#editor [data-field="name"]:not([data-ingredient])').fill('Brühwürfel');
           assert.equal(await page.locator('#appHeaderTitle').textContent(), 'Brühwürfel');
@@ -957,8 +1030,10 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
             await fullyVisible();
           }
           const rows = await page.locator('#editor input[data-ingredient][data-field="name"]').count();
-          await bar.locator('[data-edit-action="ingredient"]').click();
+          await page.locator('#editorTab-ingredients').click();
+          await page.locator('#addIngredientBtn').click();
           assert.equal(await page.locator('#editor input[data-ingredient][data-field="name"]').count(), rows + 1);
+          await page.locator('#finishEditorInput').click();
           await bar.locator('[data-edit-action="read"]').click();
           assert.equal(await page.locator('.recipe-sheet').isVisible(), true);
           assert.equal(await bar.isHidden(), true);
