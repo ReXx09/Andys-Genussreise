@@ -499,7 +499,7 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         await tab('steps').click();
         const steps = page.locator('#editor textarea[data-step]');
         const before = await steps.count();
-        await page.locator('#editorPanel-steps > #addStepBtn:last-child').click();
+        await page.locator('.editor-footer #addStepBtn').click();
         assert.equal(await steps.count(), before + 1);
         assert.equal(await tab('steps').getAttribute('aria-selected'), 'true');
 
@@ -515,7 +515,8 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         const sections = page.locator('#editorTools [data-editor-tool="editorSections"]');
         await sections.click();
         assert.equal(await sections.getAttribute('aria-pressed'), 'false');
-        assert.equal(await panel.locator('[data-add-ingredient-heading], #addIngredientSectionBtn').count(), 0);
+        assert.equal(await panel.locator('[data-add-ingredient-heading]').count(), 0);
+        assert.equal(await page.locator('#addIngredientSectionBtn').count(), 0);
         await sections.click();
         await panel.locator('[data-add-ingredient-heading="0"]').click();
         await page.keyboard.type('Für den Teig');
@@ -621,7 +622,7 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
 
         await page.locator('#editorTab-ingredients').click();
         assert.equal(await page.locator('#editorPanel-ingredients [data-ingredient-heading]').inputValue(), 'Für die Basis');
-        assert.equal(await page.locator('#editorPanel-ingredients #addIngredientSectionBtn').count(), 0);
+        assert.equal(await page.locator('#addIngredientSectionBtn').count(), 0);
 
         await page.locator('#editorTab-steps').click();
         assert.equal(await page.locator('#editorPanel-steps [data-section]').inputValue(), 'Vorbereitung');

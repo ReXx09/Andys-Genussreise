@@ -1795,7 +1795,7 @@
         <span class="profile-settings-subtitle">Werkzeuge im Rezepteditor</span>
         <div class="setting-tiles">
           <label class="setting-tile"><input type="checkbox" id="profileEditorSections" /><span class="setting-preview" data-preview="editor-sections"></span><span>Abschnitts-Werkzeug</span></label>
-          <label class="setting-tile"><input type="checkbox" id="profileEditorBakingTimes" /><span class="setting-preview" data-preview="editor-baking"></span><span>Zusatzzeiten hinzufügen</span></label>
+          <label class="setting-tile"><input type="checkbox" id="profileEditorBakingTimes" /><span class="setting-preview" data-preview="editor-baking"></span><span>Zeiten hinzufügen</span></label>
           <label class="setting-tile"><input type="checkbox" id="profileEditorTips" /><span class="setting-preview" data-preview="editor-tips"></span><span>Tipps hinzufügen</span></label>
         </div>
         <p class="muted">Die Schalter blenden nur Hinzufügen-Aktionen ein oder aus. Bereits eingetragene Abschnitte, Zeiten und Tipps bleiben sichtbar und bearbeitbar.</p>
@@ -3654,6 +3654,9 @@
     els.editor.querySelectorAll("[data-editor-panel]").forEach(panel => {
       panel.hidden = panel.dataset.editorPanel !== id;
     });
+    els.editor.querySelectorAll("[data-editor-actions]").forEach(actions => {
+      actions.hidden = actions.dataset.editorActions !== id;
+    });
     updateEditorProgress();
   }
 
@@ -3709,6 +3712,7 @@
     const here = item?.tab === state.editorTab;
     const text = item ? `${here ? "Offen" : "Danach"}: ${item.label}` : "Alles ausgefüllt ✓";
     const status = footer.querySelector("[role=status]");
+    status.dataset.state = !item ? "done" : here ? "open" : "next";
     if (status.textContent !== text) status.textContent = text;
     const button = footer.querySelector("button");
     button.hidden = !item;
@@ -4831,21 +4835,25 @@
             <tbody>${ingredientRows}</tbody>
           </table>
         </div>
-        <div class="editor-add-row no-print">
-          <button id="addIngredientBtn">➕ Zutat hinzufügen</button>
-          ${state.editorSections ? '<button type="button" class="secondary" id="addIngredientSectionBtn">➕ Abschnitt</button>' : ""}
-        </div>
         </div>
 
         <div class="editor-panel" role="tabpanel" id="editorPanel-steps" data-editor-panel="steps" aria-labelledby="editorTab-steps">
         <h2>📋 Zubereitung ${editorDot("steps")}</h2>
         ${renderInstructionEditor(recipe)}
-        <button type="button" class="no-print" id="addStepBtn">➕ Schritt hinzufügen</button>
         </div>
 
-        <div class="editor-next no-print">
-          <span role="status"></span>
-          <button type="button" class="editor-next-btn"></button>
+        <div class="editor-footer no-print" role="group" aria-label="Aktionen zum Rezept">
+          <div class="editor-add-row" data-editor-actions="ingredients" hidden>
+            <button type="button" class="editor-add-btn" id="addIngredientBtn"><span class="editor-add-icon" aria-hidden="true">+</span> Zutat hinzufügen</button>
+            ${state.editorSections ? '<button type="button" class="editor-add-btn" id="addIngredientSectionBtn"><span class="editor-add-icon" aria-hidden="true">+</span> Abschnitt</button>' : ""}
+          </div>
+          <div class="editor-add-row" data-editor-actions="steps" hidden>
+            <button type="button" class="editor-add-btn" id="addStepBtn"><span class="editor-add-icon" aria-hidden="true">+</span> Schritt hinzufügen</button>
+          </div>
+          <div class="editor-next">
+            <span class="editor-next-status" role="status"></span>
+            <button type="button" class="editor-next-btn"></button>
+          </div>
         </div>
       </div>
     `;
@@ -5120,7 +5128,7 @@
   function renderEditorTools() {
     const tools = [
       ["editorSections", "Abschnitte", "Abschnitte und Trenner hinzufügen", '<path d="M4 5h16M4 10h10M4 15h13M4 20h8"/>'],
-      ["editorBakingTimes", "Zusatzzeiten", "Zusätzliche Zeitangaben hinzufügen", '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
+      ["editorBakingTimes", "Zeiten", "Zeiten hinzufügen", '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
       ["editorTips", "Tipps", "Tipps hinzufügen", '<path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0l-1 2H9z"/>']
     ];
     return `<div id="editorTools" class="editor-tools" role="group" aria-label="Werkzeuge zum Hinzufügen">${tools.map(([key, label, title, icon]) =>
