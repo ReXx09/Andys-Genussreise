@@ -979,6 +979,7 @@ body.dark-mode .password-toggle { background: #30333a; color: var(--text); }
  .collection-heading h2 { margin: 0; font-size: 1.65rem; }
  .collection-actions { margin: 0 auto 0 0; gap: 6px; }
  #toggleFilters { display: none; }
+ #recipeViews[hidden] { display: none; }
  #recipeViews {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -2468,7 +2469,7 @@ body[data-nav-background="herbs"] > :is(.app-header, .nav-bar),
  top: 0;
  z-index: 6;
  display: grid;
- grid-template-columns: minmax(0, 1fr) auto;
+ grid-template-columns: minmax(0, 1fr);
  align-items: center;
  gap: 8px;
  margin-bottom: 4px;
@@ -2477,12 +2478,39 @@ body[data-nav-background="herbs"] > :is(.app-header, .nav-bar),
  background: var(--card-bg);
 }
 body.editor-typing .editor-topbar { position: static; }
+.editor-topbar:has(> .editor-tools) { grid-template-columns: minmax(0, 1fr) auto; }
 .editor-tools {
+ display: grid;
+ grid-template-columns: repeat(3, auto);
+ align-items: center;
+ gap: 2px;
+ padding: 3px;
+ border: 1px solid var(--border);
+ border-radius: 11px;
+ background: var(--bg);
+}
+.editor-tools .editor-tool {
  display: flex;
  align-items: center;
- gap: 4px;
- padding-left: 8px;
- border-left: 1px solid var(--border);
+ justify-content: center;
+ gap: 6px;
+ min-height: 32px;
+ margin: 0;
+ padding: 3px 12px;
+ border: 1px solid transparent;
+ border-radius: 8px;
+ background: transparent;
+ box-shadow: none;
+ color: var(--text);
+ font-size: .85rem;
+ white-space: nowrap;
+}
+.editor-tools .editor-tool[aria-pressed="true"] {
+ background: var(--primary);
+ color: #fff;
+}
+.editor-tools .editor-tool[aria-pressed="false"]:hover {
+ background: var(--card-bg);
 }
 #editor .editor-tool {
  display: flex;
@@ -2510,6 +2538,7 @@ body.editor-typing .editor-topbar { position: static; }
  color: var(--primary);
  box-shadow: inset 0 0 0 1px var(--primary);
 }
+#editor .editor-tool-label { display: none; }
 .editor-tool-icon {
  width: 18px;
  height: 18px;
@@ -2520,7 +2549,7 @@ body.editor-typing .editor-topbar { position: static; }
  stroke-linecap: round;
  stroke-linejoin: round;
 }
-#editor .editor-tool:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.editor-tools .editor-tool:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .editor-tabs {
  display: grid;
  grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2610,8 +2639,8 @@ body.keyboard-open.editor-typing > main {
 .editor-next button { margin: 0 0 0 auto; }
 .editor-next button[hidden] { display: none; }
 @media screen and (max-width: 600px) {
- .editor-topbar { grid-template-columns: minmax(0, 1fr); gap: 0; }
- .editor-tools { justify-self: end; padding: 2px 0; border-left: 0; }
+ .editor-topbar:has(> .editor-tools) { grid-template-columns: minmax(0, 1fr); gap: 0; }
+ #editor .editor-tools { justify-self: end; margin-block: 2px; }
 }
 @media screen and (max-width: 420px) {
  #editor .editor-tab { font-size: .75rem; }

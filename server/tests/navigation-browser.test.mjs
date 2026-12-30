@@ -639,6 +639,57 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
       }
     });
 
+    await t.test('Werkzeuge ersetzen Ansichtsbuttons im Header und bleiben bei Größenwechsel bedienbar', async () => {
+      const { context, page } = await openPage(browser, { width: 1400, height: 900 }, true, true);
+      try {
+        await page.locator('#recipeViews [data-layout="tiles"]').click();
+        await page.locator('#recipeList .recipe-title').first().click();
+        assert.equal(await page.locator('#editorTools').count(), 0);
+        await page.locator('#sheetEdit').click();
+        const tips = page.locator('#editorTools [data-editor-tool="editorTips"]');
+        await tips.click();
+        assert.equal(await tips.getAttribute('aria-pressed'), 'false');
+        assert.equal(await tips.evaluate(el => el === document.activeElement), true);
+        await page.locator('#editorPanel-basics [data-field="name"]').fill('Bearbeitetes Rezept');
+        assert.equal(await page.locator('#appHeaderTitle').textContent(), 'Bearbeitetes Rezept');
+        for (const viewport of [
+          { width: 1600, height: 900 }, { width: 1100, height: 768 },
+          { width: 900, height: 650 }, { width: 390, height: 844 },
+          { width: 844, height: 390 }, { width: 1024, height: 1366 },
+          { width: 1400, height: 900 }
+        ]) {
+          await page.setViewportSize(viewport);
+          const compact = viewport.width <= 880 || viewport.height <= 500 ||
+            (viewport.height > viewport.width && viewport.width <= 1200);
+          const host = compact ? '.editor-topbar' : '#appHeaderActions';
+          await page.locator(`${host} #editorTools`).waitFor({ state: 'visible' });
+          assert.equal(await page.locator('#editorTools').count(), 1);
+          assert.equal(await page.locator('#recipeViews').isHidden(), true);
+          assert.equal(await tips.getAttribute('aria-pressed'), 'false');
+          if (!compact) {
+            const title = await page.locator('#appHeaderTitle').boundingBox();
+            const tools = await page.locator('#editorTools').boundingBox();
+            assert.ok(title.x + title.width <= tools.x, 'Titel überdeckt die Werkzeuge');
+            assert.equal(await page.locator('#editorTools .editor-tool-label').first().isVisible(), true);
+            assert.equal(await page.locator('.editor-topbar #editorTools').count(), 0);
+          }
+          await assertNoHorizontalScroll(page);
+        }
+        await page.locator('#editorTab-steps').click();
+        await tips.click();
+        assert.equal(await tips.getAttribute('aria-pressed'), 'true');
+        assert.ok(await page.locator('#instructionEditor [data-insert-instruction="tip"]').count() > 0);
+        await page.locator('#navEditActions [data-edit-action="read"]').click();
+        assert.equal(await page.locator('#editorTools').count(), 0);
+        assert.equal(await page.locator('#appHeaderActions').isHidden(), true);
+        await page.locator('#backToRecipes').click();
+        await page.locator('#appHeaderActions #recipeViews').waitFor({ state: 'visible' });
+        assert.equal(await page.locator('#recipeViews [data-layout="tiles"]').getAttribute('aria-pressed'), 'true');
+      } finally {
+        await context.close();
+      }
+    });
+
     await t.test('Hinzufügen-Aktionen folgen allen Kombinationen der Werkzeug-Schalter', async () => {
       const { context, page } = await openPage(browser, { width: 390, height: 844 }, true, true);
       try {

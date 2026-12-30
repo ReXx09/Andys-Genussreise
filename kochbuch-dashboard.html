@@ -4364,8 +4364,10 @@
       ? "Zutaten & Nährwerte"
       : recipe ? recipe.name || "Unbenanntes Rezept" : "Rezeptsammlung";
     title.title = title.textContent;
-    document.getElementById("appHeaderMode").hidden = !recipe || state.editRecipeId !== recipe.id || !canEditData();
-    document.getElementById("appHeaderActions").hidden = state.view !== "recipes" || !!recipe;
+    const editing = !!recipe && state.editRecipeId === recipe.id && canEditData();
+    document.getElementById("appHeaderMode").hidden = !editing;
+    document.getElementById("recipeViews").hidden = editing;
+    document.getElementById("appHeaderActions").hidden = state.view !== "recipes" || (!!recipe && !editing);
     updateEditActions();
   }
 
@@ -4694,6 +4696,7 @@
   function renderEditor() {
     const recipe = selectedRecipe();
     const readOnly = !canEditData();
+    document.getElementById("editorTools")?.remove();
     updateAppHeader();
     if (recipe && document.body.classList.contains("recipe-overview")) {
       recipeMain.scrollTop = 0;
@@ -4853,6 +4856,7 @@
     }
     bindEditorEvents(recipe);
     bindEditorTabs();
+    placeEditorTools();
     updatePrintArea(recipe);
   }
 
@@ -5120,8 +5124,16 @@
       ["editorTips", "Tipps", "Tipps hinzufügen", '<path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0l-1 2H9z"/>']
     ];
     return `<div id="editorTools" class="editor-tools" role="group" aria-label="Werkzeuge zum Hinzufügen">${tools.map(([key, label, title, icon]) =>
-      `<button type="button" class="editor-tool" data-editor-tool="${key}" aria-label="${title}" title="${label}: ${title}" aria-pressed="${state[key]}"><svg class="editor-tool-icon" aria-hidden="true" viewBox="0 0 24 24">${icon}</svg><span class="sr-only">${label}</span></button>`
+      `<button type="button" class="editor-tool" data-editor-tool="${key}" aria-label="${title}" title="${label}: ${title}" aria-pressed="${state[key]}"><svg class="editor-tool-icon" aria-hidden="true" viewBox="0 0 24 24">${icon}</svg><span class="editor-tool-label">${label}</span></button>`
     ).join("")}</div>`;
+  }
+
+  function placeEditorTools() {
+    const tools = document.getElementById("editorTools");
+    if (!tools) return;
+    const compact = matchMedia("(max-width: 880px), (max-height: 500px), (orientation: portrait) and (max-width: 1200px)").matches;
+    const target = compact ? els.editor.querySelector(".editor-topbar") : document.getElementById("appHeaderActions");
+    if (target && tools.parentElement !== target) target.append(tools);
   }
 
   let unitConversionResolver = null;
@@ -5543,7 +5555,7 @@
         state[key] = !state[key];
         saveProfilePreferencePatch({ [key]: state[key] });
         renderEditor();
-        els.editor.querySelector(`#editorTools [data-editor-tool="${key}"]`)?.focus({ preventScroll: true });
+        document.querySelector(`#editorTools [data-editor-tool="${key}"]`)?.focus({ preventScroll: true });
       });
     });
 
@@ -7215,6 +7227,7 @@
   function updateNavigationLayout() {
     filterSection.open = !compactNavigation.matches;
     (compactNavigation.matches ? collectionHeading : appHeaderActions).append(recipeViews);
+    placeEditorTools();
     closeNavigationSearch();
   }
   updateNavigationLayout();
