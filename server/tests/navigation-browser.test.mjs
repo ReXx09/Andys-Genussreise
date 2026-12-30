@@ -524,8 +524,7 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         await page.locator('#addIngredientSectionBtn').click();
         await page.keyboard.type('Für den Teig');
         await panel.locator('[data-move-ingredient="heading"][data-index="1"][data-direction="-1"]').click();
-        await panel.locator('[popovertarget="ingredientMenu-0"]').click();
-        await panel.locator('[data-add-ingredient-tip="0"]').click();
+        await page.locator('#addIngredientTipBtn').click();
         await page.keyboard.type('Zimmerwarm');
         await page.locator('#addIngredientBtn').click();
         const rows = panel.locator('.ingredient-row');
@@ -540,6 +539,124 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
     });
 
     for (const width of [1100, 390]) {
+      await t.test(`Einheiten-Dropdown bestätigt Auswahl und Umrechnungen bei ${width}px`, async () => {
+        const fixture = {
+          ...recipe,
+          ingredients: [
+            { name: 'Testzutat', amount: 2, unit: '', manualNutrients: true, kcal: 100, protein: 10, carbs: 0, fat: 0 },
+            { name: 'Testflüssigkeit', amount: 3, unit: 'ml', nutrientUnit: 'ml', manualNutrients: true, kcal: 50, protein: 0, carbs: 0, fat: 0 },
+            { name: 'Testkräuter', amount: 1, unit: 'Bund', manualNutrients: true, kcal: 100, protein: 0, carbs: 0, fat: 0 }
+          ]
+        };
+        const { context, page } = await openPage(browser, { width, height: 844 }, true, true, fixture);
+        try {
+          const enterEditor = async () => {
+            await page.locator('#recipeList .recipe-title').first().click();
+            await page.locator('#sheetEdit').click();
+            await page.locator('#editorTab-ingredients').click();
+          };
+          await enterEditor();
+          const picker = index => page.locator(`[data-unit-picker][data-ingredient="${index}"]`);
+          const calculator = index => page.locator(`[data-unit-calculator][data-ingredient="${index}"]`);
+          const dialog = page.locator('#unitConversionModal');
+          const tile = unit => dialog.locator(`.unit-tile:has(input[value="${unit}"])`);
+          const value = page.locator('#unitConversionValue');
+          const summary = page.locator('#unitConversionSummary');
+          const confirm = page.locator('#confirmUnitConversion');
+          const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('digitales-kochbuch-v1')).recipes[0].ingredients);
+          assert.equal(await picker(0).getAttribute('aria-invalid'), 'true');
+          assert.equal(await picker(0).locator('option:not(:disabled)').count(), 13);
+          assert.deepEqual(await picker(0).locator('optgroup').evaluateAll(groups => groups.map(group => group.label)), ['Gewicht', 'Volumen', 'Küchenmaße']);
+          await picker(0).selectOption('kg');
+          assert.equal(await dialog.isVisible(), true);
+          assert.equal(await dialog.locator('.unit-tile').count(), 13);
+          assert.match(await summary.textContent(), /2 kg = 2\.000 g/);
+          assert.equal((await saved())[0].unit, '', 'Kachelauswahl allein speichert nichts');
+          await page.locator('#cancelUnitConversion').click();
+          assert.equal((await saved())[0].unit, '');
+          assert.equal(await picker(0).inputValue(), '');
+          assert.equal(await picker(0).getAttribute('aria-invalid'), 'true');
+          assert.equal(await picker(0).evaluate(el => el === document.activeElement), true);
+
+          await picker(0).selectOption('tl');
+          assert.equal(await page.locator('#unitConversionDetails').getAttribute('open'), '');
+          await value.fill('1.25');
+          assert.match(await summary.textContent(), /2 TL = 2,5 g/);
+          await page.locator('#unitSelectionAlternatives > summary').click();
+          await tile('g').click();
+          await tile('tl').click();
+          assert.equal(await value.inputValue(), '1.25', 'Entwurf bleibt beim Wechsel zwischen Kacheln erhalten');
+          await value.fill('0');
+          await confirm.click();
+          assert.equal(await dialog.isVisible(), true);
+          assert.equal((await saved())[0].unit, '');
+          await value.fill('1.25');
+          await confirm.click();
+          await dialog.waitFor({ state: 'hidden' });
+          assert.equal((await saved())[0].unit, 'tl');
+          assert.deepEqual((await saved())[0].unitConversion, { value: 1.25, unit: 'g' });
+          assert.equal(await picker(0).getAttribute('aria-invalid'), null);
+          assert.equal(await picker(0).evaluate(el => el === document.activeElement), true);
+          assert.match(await page.locator('#ingredientEditorBody .ingredient-row').first().locator('td').nth(4).textContent(), /2,5/);
+
+          await calculator(0).press('Enter');
+          assert.equal(await value.inputValue(), '1.25');
+          await page.locator('#unitSelectionAlternatives > summary').click();
+          await tile('kg').click();
+          await page.keyboard.press('Escape');
+          assert.deepEqual((await saved())[0].unitConversion, { value: 1.25, unit: 'g' });
+          assert.equal((await saved())[0].unit, 'tl');
+          assert.equal(await picker(0).inputValue(), 'tl');
+          assert.equal(await calculator(0).evaluate(el => el === document.activeElement), true);
+          await picker(0).selectOption('mg');
+          assert.match(await summary.textContent(), /1 mg = 0,001 g/);
+          assert.equal(await value.isDisabled(), true);
+          await confirm.click();
+          assert.equal((await saved())[0].unit, 'mg');
+          assert.equal((await saved())[0].unitConversion, undefined);
+
+          await picker(1).selectOption('cl');
+          assert.equal(await dialog.locator('input[value="cl"]').isChecked(), true);
+          assert.match(await summary.textContent(), /3 cl = 30 ml/);
+          await confirm.click();
+          assert.equal((await saved())[1].unit, 'cl');
+          assert.match(await page.locator('#ingredientEditorBody .ingredient-row').nth(1).locator('td').nth(4).textContent(), /15/);
+
+          assert.equal(await picker(2).locator('option[value="Bund"]').count(), 1);
+          await calculator(2).click();
+          assert.equal(await dialog.locator('.unit-tile').count(), 14);
+          assert.equal(await dialog.locator('input[value="Bund"]').isChecked(), true);
+          assert.equal(await value.inputValue(), '');
+          await value.fill('25');
+          await confirm.click();
+          assert.deepEqual((await saved())[2].unitConversion, { value: 25, unit: 'g' });
+          await picker(2).selectOption('ml');
+          assert.equal(await value.isDisabled(), false, 'Volumen braucht bei festen Zutaten einen Bezugswert');
+          await value.fill('0.8');
+          await confirm.click();
+          assert.deepEqual((await saved())[2].unitConversion, { value: 0.8, unit: 'g' });
+
+          const quantities = await page.evaluate(() => ['mg', 'g', 'kg', 'ml', 'cl', 'dl', 'l'].map(unit =>
+            resolveIngredientQuantity({ amount: 2, unit, nutrientUnit: ['mg', 'g', 'kg'].includes(unit) ? 'g' : 'ml' }, {}).value));
+          assert.deepEqual(quantities, [0.002, 2, 2000, 2, 20, 200, 2000]);
+
+          await page.route('**/api/me/preferences', route => route.fulfill({ json: { unitConversionPrompts: 'silent' } }));
+          await page.reload();
+          await enterEditor();
+          await picker(0).selectOption('el');
+          assert.equal(await page.locator('#unitConversionDetails').getAttribute('open'), null);
+          assert.match(await summary.textContent(), /Näherungswert: 1 EL = 15 g/);
+          await page.evaluate(() => document.body.classList.add('dark-mode'));
+          const bounds = await dialog.locator('.modal').boundingBox();
+          assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
+          assert.equal(await confirm.isVisible(), true);
+          await confirm.click();
+          assert.deepEqual((await saved())[0].unitConversion, { value: 15, unit: 'g' });
+        } finally {
+          await context.close();
+        }
+      });
+
       await t.test(`Zutaten und Abschnittsgrenzen verschieben sich ohne Datenverlust bei ${width}px`, async () => {
         const fixture = {
           ...recipe,
@@ -580,27 +697,16 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
           assert.equal(stored.ingredients.length, 3);
           assert.equal(await move('heading', 0, -1).isDisabled(), true);
 
-          const more = panel.locator('[popovertarget="ingredientMenu-0"]');
-          await more.click();
-          assert.equal(await panel.locator('#ingredientMenu-0').isVisible(), true);
-          const menuBox = await panel.locator('#ingredientMenu-0').boundingBox();
-          assert.ok(menuBox.x >= 0 && menuBox.x + menuBox.width <= width + 1);
-          await page.keyboard.press('Escape');
-          assert.equal(await panel.locator('#ingredientMenu-0').isHidden(), true);
-          assert.equal(await more.evaluate(el => el === document.activeElement), true);
-          await more.press('Enter');
-          await panel.locator('[data-add-ingredient-tip="0"]').click();
+          assert.equal(await panel.locator('[popover], [data-add-ingredient-tip]').count(), 0);
+          await page.locator('#addIngredientTipBtn').click();
           await panel.locator('[data-ingredient-tip="0"]').fill('Kalt verwenden');
-          await more.click();
-          assert.equal(await panel.locator('[data-add-ingredient-tip="0"]').count(), 0);
-          await panel.locator('[data-online-nutrient="0"]').click();
+          assert.equal(await page.locator('#addIngredientTipBtn').isDisabled(), true);
+          const onlineSearch = panel.locator('[data-online-nutrient="0"]');
+          await onlineSearch.press('Enter');
           assert.equal(await page.locator('#onlineNutrientModal').isVisible(), true);
           assert.equal(await page.locator('#onlineNutrientSearch').inputValue(), 'Milch');
           await page.locator('#closeOnlineNutrientModal').click();
-          assert.equal(await more.evaluate(el => el === document.activeElement), true);
-          await more.click();
-          await page.locator('#editorTab-ingredients').click();
-          assert.equal(await panel.locator('#ingredientMenu-0').isHidden(), true);
+          assert.equal(await onlineSearch.evaluate(el => el === document.activeElement), true);
 
           await page.locator('[data-editor-tool="editorTips"]').click();
           assert.equal(await panel.locator('[data-add-ingredient-tip]').count(), 0);
@@ -1090,7 +1196,7 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
               await page.locator('#editorTab-ingredients').click();
               assert.equal(await page.locator('#addIngredientSectionBtn').count() > 0, sections);
               assert.equal(await page.locator('#editor [data-add-ingredient-heading]').count(), 0);
-              assert.equal(await page.locator('#editor [data-add-ingredient-tip]').count() > 0, tips);
+              assert.equal(await page.locator('#editor [data-add-ingredient-tip]').count(), 0);
               assert.equal(await page.locator('#addIngredientTipBtn').count() > 0, tips);
               assert.equal(await page.locator('#addIngredientBtn').isVisible(), true);
 

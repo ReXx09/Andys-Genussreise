@@ -1787,10 +1787,10 @@
         </select>
         </div>
         <div class="settings-panel" id="settingsEditor" role="tabpanel" aria-labelledby="settingsTabEditor" hidden>
-        <label for="profileUnitConversionPrompts">Dialoge für unklare Einheiten</label>
+        <label for="profileUnitConversionPrompts">Rechner bei unklaren Einheiten</label>
         <select id="profileUnitConversionPrompts" name="unitConversionPrompts">
-          <option value="ask">Vor der Berechnung nachfragen</option>
-          <option value="silent">Keine Dialoge, Näherungswerte verwenden</option>
+          <option value="ask">Umrechnung direkt zum Prüfen öffnen</option>
+          <option value="silent">Näherungswerte verwenden, Rechner bei Bedarf öffnen</option>
         </select>
         <span class="profile-settings-subtitle">Werkzeuge im Rezepteditor</span>
         <div class="setting-tiles">
@@ -1850,22 +1850,29 @@
   </div>
   <div class="modal-overlay" id="unitConversionModal">
     <div class="modal unit-conversion-modal" role="dialog" aria-modal="true" aria-labelledby="unitConversionTitle">
-      <button class="close-btn" id="closeUnitConversion" aria-label="Umrechnungsdialog schließen">✕</button>
-      <h2 id="unitConversionTitle">Einheit umrechnen</h2>
+      <button class="close-btn" id="closeUnitConversion" aria-label="Einheitenauswahl schließen">✕</button>
+      <h2 id="unitConversionTitle">Einheit bestätigen</h2>
       <p id="unitConversionDescription" class="muted"></p>
-      <div class="unit-conversion-hint">
-        <strong>Hinweis</strong>
-        <p id="unitConversionHint"></p>
-      </div>
       <form id="unitConversionForm" class="unit-conversion-form">
-        <label for="unitConversionValue">1 <span id="unitConversionSourceUnit"></span> entspricht</label>
-        <div class="unit-conversion-value">
-          <input id="unitConversionValue" type="number" min="0.01" step="any" inputmode="decimal" required />
-          <span id="unitConversionTargetUnit"></span>
+        <div class="unit-selection-body">
+          <details id="unitSelectionAlternatives" class="unit-selection-alternatives">
+            <summary>Andere Einheit wählen</summary>
+            <div id="unitSelectionGroups"></div>
+          </details>
+          <details id="unitConversionDetails" class="unit-conversion-details" hidden>
+            <summary>Einheitenrechner · Umrechnung prüfen</summary>
+            <p id="unitConversionHint" class="muted"></p>
+            <label for="unitConversionValue">1 <span id="unitConversionSourceUnit"></span> entspricht</label>
+            <div class="unit-conversion-value">
+              <input id="unitConversionValue" type="number" min="0" step="any" inputmode="decimal" required disabled />
+              <span id="unitConversionTargetUnit"></span>
+            </div>
+          </details>
+          <p id="unitConversionSummary" class="unit-conversion-summary" role="status" aria-live="polite"></p>
         </div>
         <div class="unit-conversion-actions">
           <button type="button" class="secondary" id="cancelUnitConversion">Abbrechen</button>
-          <button type="submit">Übernehmen</button>
+          <button type="submit" id="confirmUnitConversion" disabled>Übernehmen</button>
         </div>
       </form>
     </div>
@@ -1963,18 +1970,6 @@
 
 <div id="toastStack" class="toast-stack" aria-live="polite"></div>
 <datalist id="ingredientSuggestions"></datalist>
-<datalist id="unitSuggestions">
-  <option value="g"></option>
-  <option value="kg"></option>
-  <option value="ml"></option>
-  <option value="l"></option>
-  <option value="stk"></option>
-  <option value="st"></option>
-  <option value="stück"></option>
-  <option value="tl"></option>
-  <option value="el"></option>
-  <option value="tasse"></option>
-</datalist>
 
 <!-- ===== Externe Nährwertbibliothek ===== -->
 <script src="naehrwerte.js"></script>
@@ -2365,6 +2360,11 @@
     unitConversionSourceUnit: document.getElementById("unitConversionSourceUnit"),
     unitConversionValue: document.getElementById("unitConversionValue"),
     unitConversionTargetUnit: document.getElementById("unitConversionTargetUnit"),
+    unitSelectionGroups: document.getElementById("unitSelectionGroups"),
+    unitSelectionAlternatives: document.getElementById("unitSelectionAlternatives"),
+    unitConversionDetails: document.getElementById("unitConversionDetails"),
+    unitConversionSummary: document.getElementById("unitConversionSummary"),
+    confirmUnitConversion: document.getElementById("confirmUnitConversion"),
     urlImportModal: document.getElementById("urlImportModal"),
     closeUrlImportModal: document.getElementById("closeUrlImportModal"),
     urlImportForm: document.getElementById("urlImportForm"),
@@ -3617,10 +3617,30 @@
   const editorTabs = [["basics", "Grunddaten"], ["photo", "Foto"], ["ingredients", "Zutaten"], ["steps", "Zubereitung"]];
   const editorTabStates = { done: ["✓", "fertig"], partial: ["◐", "teilweise ausgefüllt"], empty: ["○", "noch leer"] };
 
+  function updateMissingEditorFields(checks) {
+    const hasTime = checks.find(([, label]) => label === "Zeit")?.[0];
+    els.editor.querySelectorAll("input, textarea, select, [data-unit-picker]").forEach(field => {
+      const value = field.value.trim();
+      const ingredientField = field.hasAttribute("data-ingredient") ? field.dataset.field : null;
+      let missing;
+      if (["name", "unit", "kcal", "protein", "carbs", "fat"].includes(ingredientField)) missing = !value;
+      else if (ingredientField === "amount" || field.dataset.field === "portions") missing = !value || Number(value) <= 0;
+      else if (field.dataset.field === "name") missing = ["", "neues rezept"].includes(value.toLowerCase());
+      else if (field.dataset.field === "prepTime") missing = !hasTime && !value;
+      else if (["label", "duration"].includes(field.dataset.bakingField) ||
+          field.matches("[data-step], [data-section], [data-ingredient-heading], [data-tip], [data-ingredient-tip]")) missing = !value;
+      if (missing === undefined) return;
+      field.classList.toggle("is-missing", missing);
+      if (missing) field.setAttribute("aria-invalid", "true");
+      else field.removeAttribute("aria-invalid");
+    });
+  }
+
   function updateEditorTabs() {
     const recipe = selectedRecipe();
     if (!recipe || !els.editor.querySelector(".editor-tabs")) return;
     const { checks } = recipeCompleteness(recipe);
+    updateMissingEditorFields(checks);
     els.editor.querySelectorAll("[data-editor-tab]").forEach(tab => {
       const id = tab.dataset.editorTab;
       const own = checks.filter(check => check[2] === id);
@@ -3637,7 +3657,6 @@
   }
 
   function showEditorTab(id) {
-    els.editor.querySelectorAll(".ingredient-more-menu:popover-open").forEach(menu => menu.hidePopover());
     state.editorTab = id;
     els.editor.querySelectorAll("[data-editor-tab]").forEach(tab => {
       const active = tab.dataset.editorTab === id;
@@ -3905,7 +3924,7 @@
   function normalizeIngredientUnit(value) {
     const unit = String(value || "").toLowerCase().trim().replace(/\.$/, "");
     const aliases = {
-      gramm: "g", kilogramm: "kg", liter: "l", milliliter: "ml",
+      milligramm: "mg", gramm: "g", kilogramm: "kg", liter: "l", milliliter: "ml", zentiliter: "cl", deziliter: "dl",
       teelöffel: "tl", teeloeffel: "tl", esslöffel: "el", essloeffel: "el",
       tassen: "tasse", cup: "tasse", cups: "tasse",
       stk: "stück", st: "stück", stück: "stück", stueck: "stück", stücke: "stück",
@@ -3915,7 +3934,7 @@
   }
 
   const quantityScaleUnits = {
-    mg: { factor: 1, baseUnit: "mg", displayUnit: "mg" },
+    mg: { factor: 0.001, baseUnit: "g", displayUnit: "g" },
     g: { factor: 1, baseUnit: "g", displayUnit: "g" },
     kg: { factor: 1000, baseUnit: "g", displayUnit: "g" },
     ml: { factor: 1, baseUnit: "ml", displayUnit: "ml" },
@@ -4045,8 +4064,8 @@
     if (!Number.isFinite(amount) || amount <= 0) return { value: null, unit: nutrientBaseUnit(values, ingredient), approximate: false };
     const unit = normalizeIngredientUnit(ingredient.unit);
     const baseUnit = nutrientBaseUnit(values, ingredient);
-    const mass = { g: 1, kg: 1000 };
-    const volume = { ml: 1, l: 1000, tl: 5, el: 15, tasse: 240 };
+    const mass = { mg: 0.001, g: 1, kg: 1000 };
+    const volume = { ml: 1, cl: 10, dl: 100, l: 1000, tl: 5, el: 15, tasse: 240 };
     const savedConversion = ingredient?.unitConversion;
     const conversionValue = Number(savedConversion?.value);
     if (savedConversion?.unit === baseUnit && Number.isFinite(conversionValue) && conversionValue > 0) {
@@ -5127,7 +5146,7 @@
           <div class="muted">${libraryNote}</div>
         </td>
         <td><input data-ingredient="${index}" data-field="amount" type="number" min="0" step="1" value="${escapeAttr(ingredient.amount)}" class="short" /></td>
-        <td><input data-ingredient="${index}" data-field="unit" value="${escapeAttr(ingredient.unit)}" placeholder="z.B. g, ml, stk" list="unitSuggestions" autocomplete="off" /></td>
+        <td>${renderIngredientUnitSelect(ingredient, index)}</td>
         <td>
           <div class="nutrition-inputs">
             <label><span>kcal</span><input data-ingredient="${index}" data-field="kcal" aria-label="Kalorien pro 100 ${nutrientUnit}" type="number" min="0" step="1" value="${escapeAttr(displayedNutrients.kcal)}" /></label>
@@ -5139,11 +5158,7 @@
         <td><strong>${nutrients.weightUnknown ? "Gewicht?" : `${nutrients.approximate ? "≈ " : ""}${formatNumber(nutrients.kcal)}`}</strong></td>
         <td class="no-print">
           <div class="ingredient-actions">
-            <button type="button" class="small ghost ingredient-more-toggle" popovertarget="ingredientMenu-${index}" aria-label="Weitere Aktionen für ${name}" title="Weitere Aktionen">⋯</button>
-            <div class="ingredient-more-menu" id="ingredientMenu-${index}" popover="auto" role="group" aria-label="Aktionen für ${name}">
-              ${state.editorTips && !hasTip ? `<button type="button" data-add-ingredient-tip="${index}">Tipp hinzufügen</button>` : ""}
-              <button type="button" data-online-nutrient="${index}">Online-Nährwerte suchen</button>
-            </div>
+            <button type="button" class="small ghost" data-online-nutrient="${index}" aria-label="Online-Nährwerte für ${name} suchen" title="Online-Nährwerte suchen"><span aria-hidden="true">🌐</span></button>
             <button type="button" class="small danger" data-remove-ingredient="${index}" aria-label="${name} löschen" title="Zutat löschen">✕</button>
             ${renderIngredientMoveButtons(recipe, index, "ingredient")}
           </div>
@@ -5291,6 +5306,12 @@
   }
 
   let unitConversionResolver = null;
+  let unitSelection = null;
+  const ingredientUnitGroups = [
+    { label: "Gewicht", units: [["mg", "Milligramm"], ["g", "Gramm"], ["kg", "Kilogramm"]] },
+    { label: "Volumen", units: [["ml", "Milliliter"], ["cl", "Zentiliter"], ["dl", "Deziliter"], ["l", "Liter"]] },
+    { label: "Küchenmaße", units: [["tl", "Teelöffel"], ["el", "Esslöffel"], ["tasse", "Tasse"], ["stück", "Stück"], ["zehe", "Zehe"], ["prise", "Prise"]] }
+  ];
   const conversionUnitLabels = { tl: "TL", el: "EL", tasse: "Tasse", stück: "Stück", zehe: "Zehe", prise: "Prise" };
   const conversionDefaults = { tl: 5, el: 15, tasse: 240, stück: 100, zehe: 5, prise: 0.5 };
   const conversionHints = {
@@ -5302,12 +5323,34 @@
     prise: "Eine Prise ist eine Näherung und hängt von Körnung und verwendeter Menge ab."
   };
 
-  function isConvertibleIngredientUnit(unit) {
-    return Object.prototype.hasOwnProperty.call(conversionUnitLabels, normalizeIngredientUnit(unit));
+  function ingredientUnitOptions(ingredient) {
+    const groups = ingredientUnitGroups.slice();
+    const normalized = normalizeIngredientUnit(ingredient.unit);
+    const known = groups.some(group => group.units.some(([unit]) => unit === normalized));
+    const currentUnit = known ? normalized : String(ingredient.unit || "").trim();
+    if (currentUnit && !known) groups.push({ label: "Bisherige Einheit", units: [[currentUnit, currentUnit]] });
+    return { groups, currentUnit };
+  }
+
+  function renderIngredientUnitSelect(ingredient, index) {
+    const { groups, currentUnit } = ingredientUnitOptions(ingredient);
+    const name = escapeAttr(ingredient.name || "Zutat");
+    return `<div class="ingredient-unit-controls">
+      <select data-unit-picker data-ingredient="${index}" data-field="unit" aria-label="Einheit für ${name}">
+        <option value="" disabled ${!currentUnit ? "selected" : ""}>Einheit wählen</option>
+        ${groups.map(group => `<optgroup label="${escapeAttr(group.label)}">${group.units.map(([unit, label]) =>
+          `<option value="${escapeAttr(unit)}" ${unit === currentUnit ? "selected" : ""}>${escapeHtml(conversionUnitLabels[unit] || unit)}${label.toLowerCase() !== unit.toLowerCase() ? ` · ${escapeHtml(label)}` : ""}</option>`
+        ).join("")}</optgroup>`).join("")}
+      </select>
+      <button type="button" class="small ghost" data-unit-calculator data-ingredient="${index}" aria-label="Einheitenrechner für ${name} öffnen" aria-haspopup="dialog" aria-controls="unitConversionModal" title="Einheitenrechner öffnen"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 10h2m4 0h2M8 14h2m4 0h2M8 18h2m4 0h2"/></svg></button>
+    </div>`;
   }
 
   function closeUnitConversion(result = null) {
-    els.unitConversionModal?.classList.remove("open");
+    const opener = unitSelection?.opener;
+    els.unitConversionModal.classList.remove("open");
+    unitSelection = null;
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
     if (unitConversionResolver) {
       const resolve = unitConversionResolver;
       unitConversionResolver = null;
@@ -5315,23 +5358,72 @@
     }
   }
 
-  function openUnitConversionDialog(ingredient) {
-    const unit = normalizeIngredientUnit(ingredient.unit);
+  function updateUnitConversionSummary() {
+    if (!unitSelection) return;
+    const { ingredient, unit, targetUnit, exactValue } = unitSelection;
+    if (!unit) {
+      els.unitConversionSummary.textContent = "Wähle eine Einheit. Erst mit Übernehmen wird sie gespeichert.";
+      return;
+    }
+    const needsConversion = !els.unitConversionValue.disabled;
+    const value = needsConversion ? Number(els.unitConversionValue.value) : exactValue;
+    if (!Number.isFinite(value) || value <= 0) {
+      els.unitConversionSummary.textContent = "Bitte gib einen positiven Bezugswert für diese Einheit ein.";
+      return;
+    }
+    const label = conversionUnitLabels[unit] || unit;
+    const amount = Number(ingredient.amount) || 0;
+    const format = number => number.toLocaleString("de-DE", { maximumSignificantDigits: 10 });
+    els.unitConversionSummary.textContent = `${needsConversion ? "Näherungswert: " : ""}1 ${label} = ${format(value)} ${targetUnit}. ${amount > 0 ? `Deine Menge: ${format(amount)} ${label} = ${format(amount * value)} ${targetUnit}. ` : ""}Mit Übernehmen bestätigen.`;
+  }
+
+  function selectIngredientUnit(unit) {
+    if (!unitSelection) return;
+    const draft = unitSelection;
+    if (draft.unit && !els.unitConversionValue.disabled) draft.conversions.set(draft.unit, els.unitConversionValue.value);
+    draft.unit = unit;
+    const candidate = { ...draft.ingredient, unit, amount: 1 };
+    delete candidate.unitConversion;
+    const quantity = resolveIngredientQuantity(candidate, draft.values);
+    const saved = normalizeIngredientUnit(unit) === normalizeIngredientUnit(draft.ingredient.unit)
+      && draft.ingredient.unitConversion?.unit === draft.targetUnit ? Number(draft.ingredient.unitConversion.value) : NaN;
+    const hasSaved = Number.isFinite(saved) && saved > 0;
+    const needsConversion = !!unit && (quantity.value === null || quantity.approximate || hasSaved);
+    draft.exactValue = quantity.value;
+    const suggested = hasSaved ? saved : quantity.value ?? quantityScaleDescriptor(unit)?.factor ?? conversionDefaults[unit];
+    els.unitConversionValue.value = draft.conversions.has(unit) ? draft.conversions.get(unit) : String(suggested ?? "");
+    els.unitConversionValue.disabled = !needsConversion;
+    els.unitConversionValue.required = needsConversion;
+    els.unitConversionValue.setCustomValidity("");
+    els.unitConversionDetails.hidden = !needsConversion;
+    els.unitConversionDetails.open = needsConversion && (state.unitConversionPrompts === "ask" || hasSaved || !(Number(suggested) > 0));
+    els.unitConversionSourceUnit.textContent = conversionUnitLabels[unit] || unit;
+    els.unitConversionTargetUnit.textContent = draft.targetUnit;
+    els.unitConversionHint.textContent = conversionHints[unit] || (quantityScaleDescriptor(unit)
+      ? "Zwischen Gewicht und Volumen hängt die Umrechnung von der Dichte der Zutat ab. Bitte prüfe den vorgeschlagenen Bezugswert."
+      : "Diese Einheit hat keinen festen Bezugswert. Gib an, wie viel eine Einheit bei dieser Zutat wiegt oder welches Volumen sie hat.");
+    els.confirmUnitConversion.disabled = !unit;
+    updateUnitConversionSummary();
+  }
+
+  function openUnitConversionDialog(ingredient, opener, selectedUnit = ingredientUnitOptions(ingredient).currentUnit) {
+    if (unitConversionResolver) closeUnitConversion();
     const values = ingredient.manualNutrients ? ingredient : nutrientLibrary[ingredient.nutrientKey || findNutrientKey(ingredient.name)] || ingredient;
     const targetUnit = nutrientBaseUnit(values, ingredient);
-    const savedValue = ingredient.unitConversion?.unit === targetUnit ? Number(ingredient.unitConversion.value) : NaN;
-    const suggestedValue = Number.isFinite(savedValue) && savedValue > 0 ? savedValue : conversionDefaults[unit] || 1;
-
-    els.unitConversionDescription.textContent = `Lege fest, wie viel 1 ${conversionUnitLabels[unit] || ingredient.unit} bei „${ingredient.name || "dieser Zutat"}“ entspricht.`;
-    els.unitConversionSourceUnit.textContent = conversionUnitLabels[unit] || ingredient.unit;
-    els.unitConversionTargetUnit.textContent = targetUnit;
-    els.unitConversionHint.textContent = conversionHints[unit] || "Die vorgeschlagene Umrechnung kann je nach Zutat abweichen.";
-    els.unitConversionValue.value = String(suggestedValue);
+    const { groups } = ingredientUnitOptions(ingredient);
+    els.unitConversionDescription.textContent = `Einheit und Umrechnung für „${ingredient.name || "diese Zutat"}“ prüfen. Erst Übernehmen speichert die Auswahl.`;
+    els.unitSelectionGroups.innerHTML = groups.map(group => `<fieldset class="unit-selection-group"><legend>${escapeHtml(group.label)}</legend><div class="unit-tiles">${group.units.map(([unit, label]) =>
+      `<label class="unit-tile"><input class="sr-only" type="radio" name="ingredientUnit" value="${escapeAttr(unit)}" ${unit === selectedUnit ? "checked" : ""} /><span class="unit-tile-symbol">${escapeHtml(conversionUnitLabels[unit] || unit)}</span><span>${escapeHtml(label)}</span></label>`
+    ).join("")}</div></fieldset>`).join("");
+    unitSelection = { ingredient, values, targetUnit, unit: "", conversions: new Map(), opener };
+    els.unitConversionValue.disabled = true;
+    selectIngredientUnit(selectedUnit);
+    els.unitSelectionAlternatives.open = !selectedUnit;
     els.unitConversionModal.classList.add("open");
-    firstFocusable(els.unitConversionModal)?.focus();
-
+    (els.unitSelectionAlternatives.open ? els.unitSelectionGroups.querySelector("input")
+      : els.unitConversionDetails.open ? els.unitConversionValue : els.confirmUnitConversion)?.focus();
     return new Promise(resolve => {
-      unitConversionResolver = value => resolve(value);
+      unitConversionResolver = resolve;
     });
   }
 
@@ -5427,7 +5519,7 @@
   function bindEditorEvents(recipe) {
     const editable = canEditData();
     if (!editable) {
-      els.editor.querySelectorAll('input, textarea, select').forEach((element) => {
+      els.editor.querySelectorAll('input, textarea, select, [data-unit-calculator]').forEach((element) => {
         element.disabled = true;
       });
     }
@@ -5483,37 +5575,35 @@
     });
 
     // Zutaten-Felder (haben data-ingredient)
-    els.editor.querySelectorAll('[data-ingredient]').forEach(input => {
-      input.addEventListener(input.dataset.field === "unit" ? "change" : "input", async () => {
+    els.editor.querySelectorAll('[data-unit-picker], [data-unit-calculator]').forEach(control => {
+      control.addEventListener(control.matches("select") ? "change" : "click", async () => {
+        if (!ensureEditAccess()) return;
+        const index = Number(control.dataset.ingredient);
+        const ingredient = recipe.ingredients[index];
+        const previousUnit = ingredientUnitOptions(ingredient).currentUnit;
+        const result = await openUnitConversionDialog(ingredient, control, control.matches("select") ? control.value : previousUnit);
+        if (!result || !ensureEditAccess()) {
+          const select = els.editor.querySelector(`[data-unit-picker][data-ingredient="${index}"]`);
+          if (select) select.value = previousUnit;
+          updateEditorTabs();
+          return;
+        }
+        ingredient.unit = result.unit;
+        if (result.conversion) ingredient.unitConversion = result.conversion;
+        else delete ingredient.unitConversion;
+        save();
+        renderEditor();
+        updatePrintArea(recipe);
+        const focusSelector = control.matches("select") ? "data-unit-picker" : "data-unit-calculator";
+        els.editor.querySelector(`[${focusSelector}][data-ingredient="${index}"]`)?.focus({ preventScroll: true });
+      });
+    });
+    els.editor.querySelectorAll('input[data-ingredient]').forEach(input => {
+      input.addEventListener("input", () => {
         if (!ensureEditAccess()) return;
         const index = Number(input.dataset.ingredient);
         const field = input.dataset.field;
         const ingredient = recipe.ingredients[index];
-
-        if (field === "unit") {
-          const previousUnit = ingredient.unit;
-          const previousConversion = ingredient.unitConversion ? { ...ingredient.unitConversion } : null;
-          const nextUnit = input.value;
-          ingredient.unit = nextUnit;
-          if (normalizeIngredientUnit(previousUnit) !== normalizeIngredientUnit(nextUnit)) {
-            delete ingredient.unitConversion;
-          }
-          if (isConvertibleIngredientUnit(nextUnit) && state.unitConversionPrompts === "ask") {
-            const conversion = await openUnitConversionDialog(ingredient);
-            if (!conversion) {
-              ingredient.unit = previousUnit;
-              if (previousConversion) ingredient.unitConversion = previousConversion;
-              else delete ingredient.unitConversion;
-              input.value = previousUnit;
-              return;
-            }
-            ingredient.unitConversion = conversion;
-          }
-          save();
-          renderEditor();
-          updatePrintArea(recipe);
-          return;
-        }
 
         if (["amount","kcal","protein","carbs","fat"].includes(field)) {
           ingredient[field] = Number(input.value) || 0;
@@ -5652,37 +5742,9 @@
         moveIngredientRow(recipe, Number(button.dataset.index), Number(button.dataset.direction), button.dataset.moveIngredient);
       });
     });
-    els.editor.querySelectorAll(".ingredient-more-menu").forEach(menu => {
-      menu.addEventListener("keydown", event => {
-        if (event.key !== "Escape") return;
-        event.preventDefault();
-        event.stopPropagation();
-        menu.hidePopover();
-        els.editor.querySelector(`[popovertarget="${menu.id}"]`)?.focus({ preventScroll: true });
-      });
-      menu.addEventListener("toggle", event => {
-        if (event.newState !== "open") return;
-        const trigger = els.editor.querySelector(`[popovertarget="${menu.id}"]`);
-        const triggerBox = trigger.getBoundingClientRect();
-        const box = menu.getBoundingClientRect();
-        const viewport = window.visualViewport;
-        const left = viewport?.offsetLeft || 0;
-        const top = viewport?.offsetTop || 0;
-        const right = left + (viewport?.width || innerWidth);
-        const bottom = top + (viewport?.height || innerHeight);
-        menu.style.left = `${Math.max(left + 8, Math.min(triggerBox.right - box.width, right - box.width - 8))}px`;
-        const below = triggerBox.bottom + 6;
-        const menuTop = below + box.height <= bottom - 8 ? below : triggerBox.top - box.height - 6;
-        menu.style.top = `${Math.max(top + 8, Math.min(menuTop, bottom - box.height - 8))}px`;
-        menu.querySelector("button")?.focus({ preventScroll: true });
-      });
-    });
     els.editor.querySelectorAll('[data-online-nutrient]').forEach(button => {
       button.addEventListener("click", () => {
-        const menu = button.closest(".ingredient-more-menu");
-        const opener = menu && els.editor.querySelector(`[popovertarget="${menu.id}"]`);
-        menu?.hidePopover();
-        opener?.focus({ preventScroll: true });
+        button.focus({ preventScroll: true });
         openOnlineNutrientSearch(Number(button.dataset.onlineNutrient));
       });
     });
@@ -5700,7 +5762,7 @@
         state.selectedIngredientRow = { recipeId: recipe.id, index: Math.min(index, recipe.ingredients.length - 1), kind: "ingredient" };
         save();
         renderEditor();
-        els.editor.querySelector(`[popovertarget="ingredientMenu-${state.selectedIngredientRow.index}"]`)?.focus({ preventScroll: true });
+        els.editor.querySelector(`[data-online-nutrient="${state.selectedIngredientRow.index}"]`)?.focus({ preventScroll: true });
       });
     });
 
@@ -5794,12 +5856,7 @@
       updatePrintArea(recipe);
       if (focusSelector) els.editor.querySelector(focusSelector)?.focus();
     };
-    const bindIngredientExtra = (name, key, fallback) => {
-      els.editor.querySelectorAll(`[data-add-ingredient-${name}]`).forEach(button => {
-        const index = Number(button.getAttribute(`data-add-ingredient-${name}`));
-        button.addEventListener("click", () =>
-          changeIngredient(index, item => { item[key] = fallback; }, `[data-ingredient-${name}="${index}"]`));
-      });
+    const bindIngredientExtra = (name, key) => {
       els.editor.querySelectorAll(`[data-remove-ingredient-${name}]`).forEach(button => {
         const index = Number(button.getAttribute(`data-remove-ingredient-${name}`));
         button.addEventListener("click", () => changeIngredient(index, item => { delete item[key]; }));
@@ -5814,8 +5871,8 @@
         });
       });
     };
-    bindIngredientExtra("heading", "heading", "");
-    bindIngredientExtra("tip", "tip", "");
+    bindIngredientExtra("heading", "heading");
+    bindIngredientExtra("tip", "tip");
     updateIngredientTipButton(recipe);
 
     document.getElementById("addIngredientTipBtn")?.addEventListener("click", () => {
@@ -7293,14 +7350,29 @@
     if (event.target === els.unitConversionModal) closeUnitConversion();
   });
   els.unitConversionModal?.addEventListener("keydown", event => trapModalFocus(event, els.unitConversionModal));
+  els.unitSelectionGroups.addEventListener("change", event => {
+    if (event.target.matches('input[name="ingredientUnit"]')) selectIngredientUnit(event.target.value);
+  });
+  els.unitConversionValue.addEventListener("input", () => {
+    els.unitConversionValue.setCustomValidity("");
+    updateUnitConversionSummary();
+  });
+  els.unitConversionValue.addEventListener("invalid", () => { els.unitConversionDetails.open = true; });
   els.unitConversionForm?.addEventListener("submit", event => {
     event.preventDefault();
-    const value = Number(els.unitConversionValue.value);
-    if (!Number.isFinite(value) || value <= 0) {
-      els.unitConversionValue.focus();
-      return;
+    if (!unitSelection?.unit) return;
+    let conversion = null;
+    if (!els.unitConversionValue.disabled) {
+      const value = Number(els.unitConversionValue.value);
+      if (!Number.isFinite(value) || value <= 0) {
+        els.unitConversionDetails.open = true;
+        els.unitConversionValue.setCustomValidity("Bitte gib einen positiven Bezugswert ein.");
+        els.unitConversionValue.reportValidity();
+        return;
+      }
+      conversion = { value, unit: unitSelection.targetUnit };
     }
-    closeUnitConversion({ value, unit: els.unitConversionTargetUnit.textContent });
+    closeUnitConversion({ unit: unitSelection.unit, conversion });
   });
   els.closeProfilesModal?.addEventListener("click", () => els.profilesModal.classList.remove("open"));
   els.profilesModal?.addEventListener("click", event => {
