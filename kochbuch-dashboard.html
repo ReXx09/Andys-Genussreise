@@ -1792,12 +1792,13 @@
           <option value="ask">Vor der Berechnung nachfragen</option>
           <option value="silent">Keine Dialoge, Näherungswerte verwenden</option>
         </select>
-        <span class="profile-settings-subtitle">Abschnitts-Trenner und Werkzeuge</span>
+        <span class="profile-settings-subtitle">Werkzeuge im Rezepteditor</span>
         <div class="setting-tiles">
-          <label class="setting-tile"><input type="checkbox" id="profileEditorSections" /><span class="setting-preview" data-preview="editor-sections"></span><span>Abschnitts-Trenner anzeigen</span></label>
-          <label class="setting-tile"><input type="checkbox" id="profileEditorBakingTimes" /><span class="setting-preview" data-preview="editor-baking"></span><span>Zusätzliche Zeiten</span></label>
-          <label class="setting-tile"><input type="checkbox" id="profileEditorTips" /><span class="setting-preview" data-preview="editor-tips"></span><span>Tipps anzeigen</span></label>
+          <label class="setting-tile"><input type="checkbox" id="profileEditorSections" /><span class="setting-preview" data-preview="editor-sections"></span><span>Abschnitts-Werkzeug</span></label>
+          <label class="setting-tile"><input type="checkbox" id="profileEditorBakingTimes" /><span class="setting-preview" data-preview="editor-baking"></span><span>Zusatzzeiten hinzufügen</span></label>
+          <label class="setting-tile"><input type="checkbox" id="profileEditorTips" /><span class="setting-preview" data-preview="editor-tips"></span><span>Tipps hinzufügen</span></label>
         </div>
+        <p class="muted">Die Schalter blenden nur Hinzufügen-Aktionen ein oder aus. Bereits eingetragene Abschnitte, Zeiten und Tipps bleiben sichtbar und bearbeitbar.</p>
         </div>
         </div>
         <div class="settings-footer">
@@ -3031,6 +3032,7 @@
       editorBakingTimes: els.profileEditorBakingTimes.checked,
       editorTips: els.profileEditorTips.checked
     };
+    const previousStartView = state.startView;
     els.profileSettingsFeedback.textContent = "Einstellung wird gespeichert ...";
     try {
       await profilePreferenceSyncQueue;
@@ -3041,7 +3043,8 @@
       localStorage.setItem(layoutKey(), preferences.recipeLayout);
       applyProfilePreferences(saved);
       els.profileSettingsModal.classList.remove("open");
-      applyStartView();
+      if (state.startView !== previousStartView) applyStartView();
+      else if (state.view === "recipes") render();
       showToast("Deine persönlichen Einstellungen wurden gespeichert.");
     } catch (error) {
       els.profileSettingsFeedback.textContent = error.message || "Einstellung konnte nicht gespeichert werden.";
@@ -3846,7 +3849,7 @@
         <div class="muted">${escapeHtml(recipe.category || "Kategorie")} · ${Number(recipe.portions) || 1} Portionen</div>
       </div>
       <div class="cook-step" data-font-size="${escapeAttr(state.cookingFontSize)}">
-        ${state.editorSections && currentStep.section ? `<h3>${escapeHtml(currentStep.section)}</h3>` : ""}
+        ${currentStep.section ? `<h3>${escapeHtml(currentStep.section)}</h3>` : ""}
         <div class="muted">Schritt ${index + 1} von ${safeSteps.length}</div>
         <p>${escapeHtml(currentStep.text)}</p>
         ${currentStep.tips.map(tip => `<aside class="recipe-extra recipe-tips"><strong>Tipp</strong><p>${escapeHtml(tip)}</p></aside>`).join("")}
@@ -4653,9 +4656,7 @@
 
   function renderInstructionContent(recipe, listClass = "") {
     let number = 0;
-    const items = RecipeInstructions.getItems(recipe)
-      .filter(item => state.editorSections || item.type !== "section")
-      .filter(item => normalizeText(item.text));
+    const items = RecipeInstructions.getItems(recipe).filter(item => normalizeText(item.text));
     if (!items.length) return "<p>Keine Schritte eingetragen.</p>";
     return items.map(item => {
       if (item.type === "section") return `<h3 class="instruction-section-heading"><span>${escapeHtml(item.text)}</span></h3>`;
@@ -4668,7 +4669,7 @@
   function renderIngredientItems(ingredients, itemHtml) {
     let heading = "";
     return ingredients.map(item => {
-      if (state.editorSections && item.heading?.trim()) heading = item.heading.trim();
+      if (item.heading?.trim()) heading = item.heading.trim();
       const tip = String(item.tip || "").trim();
       let html = "";
       if (normalizeText(item.name)) {
@@ -4732,8 +4733,11 @@
         <div class="sheet-actions"><h2>Rezept bearbeiten</h2></div>
         ${readOnly ? `<div class="hint no-print">🔒 Nur Leseansicht: Zum Bearbeiten bitte oben auf "Login" klicken.</div>` : ""}
 
-        <div class="editor-tabs no-print" role="tablist" aria-label="Abschnitte des Rezepts">
-          ${editorTabs.map(([id, label]) => `<button type="button" class="editor-tab" role="tab" id="editorTab-${id}" data-editor-tab="${id}" aria-controls="editorPanel-${id}"><span class="editor-tab-state" aria-hidden="true"></span><span>${label}</span><span class="sr-only"></span></button>`).join("")}
+        <div class="editor-topbar no-print">
+          ${renderEditorTools()}
+          <div class="editor-tabs" role="tablist" aria-label="Abschnitte des Rezepts">
+            ${editorTabs.map(([id, label]) => `<button type="button" class="editor-tab" role="tab" id="editorTab-${id}" data-editor-tab="${id}" aria-controls="editorPanel-${id}"><span class="editor-tab-state" aria-hidden="true"></span><span>${label}</span><span class="sr-only"></span></button>`).join("")}
+          </div>
         </div>
 
         <div class="editor-panel" role="tabpanel" id="editorPanel-basics" data-editor-panel="basics" aria-labelledby="editorTab-basics">
@@ -4809,7 +4813,6 @@
         </div>
 
         <h2>🥕 Zutaten &amp; Nährwerte ${editorDot("ingredients")}</h2>
-        ${renderEditorTools()}
         <div class="table-wrapper">
           <table>
             <thead>
@@ -4833,7 +4836,6 @@
 
         <div class="editor-panel" role="tabpanel" id="editorPanel-steps" data-editor-panel="steps" aria-labelledby="editorTab-steps">
         <h2>📋 Zubereitung ${editorDot("steps")}</h2>
-        ${renderEditorTools()}
         ${renderInstructionEditor(recipe)}
         <button type="button" class="no-print" id="addStepBtn">➕ Schritt hinzufügen</button>
         </div>
@@ -5085,7 +5087,7 @@
   const timePresets = ["Vorbereitung", "Ruhezeit", "Gärzeit", "Backen", "Kühlzeit"];
 
   function renderTimeTiles(recipe) {
-    const times = state.editorBakingTimes && Array.isArray(recipe.bakingTimes) ? recipe.bakingTimes : [];
+    const times = Array.isArray(recipe.bakingTimes) ? recipe.bakingTimes : [];
     const full = times.length >= 50 ? "disabled" : "";
     return `<section class="editor-times">
       <h3>⏱ Zeiten</h3>
@@ -5112,9 +5114,13 @@
   }
 
   function renderEditorTools() {
-    const tools = [["editorSections", "▤ Abschnitte"], ["editorTips", "💡 Tipps"]];
-    return `<div class="editor-tools no-print" role="group" aria-label="Werkzeuge ein- oder ausschalten">${tools.map(([key, label]) =>
-      `<button type="button" class="small ghost" data-editor-tool="${key}" aria-pressed="${state[key]}">${label}</button>`
+    const tools = [
+      ["editorSections", "Abschnitte", "Abschnitte und Trenner hinzufügen", '<path d="M4 5h16M4 10h10M4 15h13M4 20h8"/>'],
+      ["editorBakingTimes", "Zusatzzeiten", "Zusätzliche Zeitangaben hinzufügen", '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
+      ["editorTips", "Tipps", "Tipps hinzufügen", '<path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0l-1 2H9z"/>']
+    ];
+    return `<div id="editorTools" class="editor-tools" role="group" aria-label="Werkzeuge zum Hinzufügen">${tools.map(([key, label, title, icon]) =>
+      `<button type="button" class="editor-tool" data-editor-tool="${key}" aria-label="${title}" title="${title}" aria-pressed="${state[key]}"><svg class="editor-tool-icon" aria-hidden="true" viewBox="0 0 24 24">${icon}</svg><span>${label}</span></button>`
     ).join("")}</div>`;
   }
 
@@ -5537,7 +5543,7 @@
         state[key] = !state[key];
         saveProfilePreferencePatch({ [key]: state[key] });
         renderEditor();
-        els.editor.querySelector(`[data-editor-panel="${state.editorTab}"] [data-editor-tool="${key}"]`)?.focus({ preventScroll: true });
+        els.editor.querySelector(`#editorTools [data-editor-tool="${key}"]`)?.focus({ preventScroll: true });
       });
     });
 

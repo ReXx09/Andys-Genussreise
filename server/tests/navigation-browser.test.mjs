@@ -502,7 +502,7 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
 
         await tab('ingredients').click();
         const panel = page.locator('#editorPanel-ingredients');
-        const sections = panel.locator('[data-editor-tool="editorSections"]');
+        const sections = page.locator('#editorTools [data-editor-tool="editorSections"]');
         await sections.click();
         assert.equal(await sections.getAttribute('aria-pressed'), 'false');
         assert.equal(await panel.locator('[data-add-ingredient-heading], #addIngredientSectionBtn').count(), 0);
@@ -539,6 +539,134 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         await context.close();
       }
     });
+
+    await t.test('Werkzeug-Schalter bleiben mit Profileinstellungen synchron', async () => {
+      const { context, page } = await openPage(browser, { width: 1100, height: 768 }, true, true);
+      let preferences = {
+        recipeImageView: 'banner', recipeLayout: 'list', recipeSort: 'name', defaultFilter: 'all',
+        startView: 'recipes', theme: 'system', navBackground: 'warm', nutritionBasis: 'per-serving',
+        cookingFontSize: 'large', unitConversionPrompts: 'ask',
+        editorSections: true, editorBakingTimes: true, editorTips: true
+      };
+      try {
+        await page.route('**/api/me/preferences', async route => {
+          if (route.request().method() === 'PUT') {
+            preferences = { ...preferences, ...route.request().postDataJSON() };
+          }
+          await route.fulfill({ json: preferences });
+        });
+        await page.locator('#recipeList .recipe-title').first().click();
+        await page.locator('#sheetEdit').click();
+        await page.locator('#editorTab-steps').click();
+        const tool = page.locator('#editorTools [data-editor-tool="editorTips"]');
+        assert.equal(await page.locator('#editorTools [data-editor-tool]').count(), 3);
+        assert.equal(await page.locator('#editorTools').isVisible(), true);
+        await tool.click();
+        assert.equal(await tool.getAttribute('aria-pressed'), 'false');
+        await page.locator('#editorPanel-steps .instruction-insert summary').first().click();
+        assert.equal(await page.locator('#editorPanel-steps [data-insert-instruction="tip"]').count(), 0);
+
+        preferences.startView = 'nutrients';
+        await page.locator('#openLoginBtn').click();
+        await page.locator('#profileSettingsBtn').click();
+        const settings = page.locator('#profileSettingsModal');
+        await settings.locator('#settingsTabEditor').click();
+        const tipsSetting = settings.locator('#profileEditorTips');
+        assert.equal(await tipsSetting.isChecked(), false);
+        assert.equal(await settings.locator('.setting-tile', { hasText: 'Tipps hinzufügen' }).count(), 1);
+        await settings.locator('.setting-tile', { hasText: 'Tipps hinzufügen' }).click();
+        await settings.getByRole('button', { name: 'Einstellung speichern' }).click();
+        await page.waitForFunction(() => !document.getElementById('profileSettingsModal').classList.contains('open'));
+
+        assert.equal(preferences.editorTips, true);
+        assert.equal(await page.evaluate(() => document.body.classList.contains('view-nutrients')), false);
+        assert.equal(await page.locator('#editorTools [data-editor-tool="editorTips"]').getAttribute('aria-pressed'), 'true');
+        await page.locator('#editorPanel-steps .instruction-insert summary').first().click();
+        assert.ok(await page.locator('#editorPanel-steps [data-insert-instruction="tip"]').count() > 0);
+
+        await page.locator('#editorPanel-steps [data-insert-instruction="tip"]').first().click();
+        await page.locator('#editorPanel-steps [data-tip]').fill('Vorhandener Tipp');
+        await page.locator('#editorPanel-steps .instruction-insert summary').first().click();
+        await page.locator('#editorPanel-steps [data-insert-instruction="section"]').first().click();
+        await page.locator('#editorPanel-steps [data-section]').fill('Vorbereitung');
+
+        await page.locator('#editorTab-ingredients').click();
+        assert.equal(await page.locator('#editorTools').isVisible(), true);
+        await page.locator('#addIngredientSectionBtn').click();
+        await page.locator('#editorPanel-ingredients [data-ingredient-heading]').fill('Für die Basis');
+        await page.locator('#editorPanel-ingredients [data-ingredient="1"][data-field="name"]').fill('Haferflocken');
+
+        await page.locator('#editorTab-basics').click();
+        assert.equal(await page.locator('#editorTools').isVisible(), true);
+        await page.locator('#editor [data-add-time="Gärzeit"]').click();
+        await page.locator('#editor [data-baking-field="duration"]').fill('45 Min');
+
+        for (const key of ['editorSections', 'editorBakingTimes', 'editorTips']) {
+          const toggle = page.locator(`#editorTools [data-editor-tool="${key}"]`);
+          await toggle.click();
+          assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+        }
+        assert.equal(await page.locator('#editor [data-baking-time]').count(), 3);
+        assert.equal(await page.locator('#editor [data-add-time]').count(), 0);
+
+        await page.locator('#editorTab-ingredients').click();
+        assert.equal(await page.locator('#editorPanel-ingredients [data-ingredient-heading]').inputValue(), 'Für die Basis');
+        assert.equal(await page.locator('#editorPanel-ingredients #addIngredientSectionBtn').count(), 0);
+
+        await page.locator('#editorTab-steps').click();
+        assert.equal(await page.locator('#editorPanel-steps [data-section]').inputValue(), 'Vorbereitung');
+        assert.equal(await page.locator('#editorPanel-steps [data-tip]').inputValue(), 'Vorhandener Tipp');
+        await page.locator('#editorPanel-steps .instruction-insert summary').first().click();
+        assert.equal(await page.locator('#editorPanel-steps [data-insert-instruction="section"], #editorPanel-steps [data-insert-instruction="tip"]').count(), 0);
+
+        await page.locator('#navEditActions [data-edit-action="read"]').click();
+        assert.ok(await page.locator('.recipe-sheet .instruction-section-heading', { hasText: 'Vorbereitung' }).isVisible());
+        assert.ok(await page.locator('.recipe-sheet .recipe-tips', { hasText: 'Vorhandener Tipp' }).isVisible());
+        assert.ok(await page.locator('.recipe-sheet .ingredient-heading', { hasText: 'Für die Basis' }).isVisible());
+        assert.ok(await page.locator('.recipe-sheet .recipe-baking-times', { hasText: '45 Min' }).isVisible());
+      } finally {
+        await context.close();
+      }
+    });
+
+    for (const viewport of [
+      { width: 320, height: 568 }, { width: 390, height: 844 },
+      { width: 844, height: 390 }, { width: 768, height: 1024 },
+      { width: 1024, height: 1366 }, { width: 1366, height: 768 }
+    ]) {
+      await t.test(`Unterer Editorbereich bleibt bei ${viewport.width}x${viewport.height} erreichbar`, async () => {
+        const { context, page } = await openPage(browser, viewport, true, true);
+        try {
+          await page.locator('#recipeList .recipe-title').first().click();
+          await page.locator('#sheetEdit').click();
+          await page.locator('#editorTab-steps').click();
+          const lastAction = page.locator('#addStepBtn');
+          await lastAction.scrollIntoViewIfNeeded();
+          const geometry = await page.evaluate(() => {
+            const action = document.querySelector('#addStepBtn').getBoundingClientRect();
+            const bar = document.querySelector('#mobileActions');
+            const barStyle = getComputedStyle(bar);
+            const toolbar = bar.hidden || barStyle.display === 'none' ? null : bar.getBoundingClientRect();
+            return {
+              action: { top: action.top, bottom: action.bottom },
+              toolbar: toolbar && { top: toolbar.top, bottom: toolbar.bottom },
+              documentWidth: document.documentElement.scrollWidth,
+              viewportWidth: innerWidth
+            };
+          });
+          assert.ok(geometry.action.top >= 0 && geometry.action.bottom <= viewport.height,
+            `Letzte Editoraktion außerhalb des Bildschirms: ${JSON.stringify(geometry)}`);
+          if (geometry.toolbar) {
+            assert.ok(geometry.action.bottom <= geometry.toolbar.top || geometry.action.top >= geometry.toolbar.bottom,
+              `Feste Aktionsleiste verdeckt die letzte Editoraktion: ${JSON.stringify(geometry)}`);
+          }
+          assert.ok(geometry.documentWidth <= geometry.viewportWidth + 1,
+            `Editor verursacht horizontalen Überlauf: ${JSON.stringify(geometry)}`);
+        } finally {
+          await context.close();
+        }
+      });
+    }
 
     await t.test('Einstellungskacheln zeigen Bereiche und speichern die Auswahl', async () => {
       const { context, page } = await openPage(browser, { width: 1100, height: 768 }, false, true);
