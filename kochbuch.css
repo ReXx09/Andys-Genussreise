@@ -2477,6 +2477,16 @@ body[data-nav-background="herbs"] > :is(.app-header, .nav-bar),
  border-bottom: 1px solid var(--border);
  background: var(--card-bg);
 }
+body.editor-typing .editor-tabs { position: static; }
+body.editor-typing .mobile-actions { display: none !important; }
+#finishEditorInput { display: none; }
+body.editor-typing #finishEditorInput, #finishEditorInput:focus {
+ display: block;
+ position: fixed;
+ z-index: 1201;
+ top: calc(var(--dashboard-viewport-top, 0px) + 8px);
+ right: 12px;
+}
 #editor .editor-tab {
  --tab-color: #8a8f98;
  display: flex;

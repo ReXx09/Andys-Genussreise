@@ -1596,6 +1596,7 @@
   </div>
 
   <div class="mobile-actions no-print" id="mobileActions" role="group" aria-label="Bearbeiten" hidden></div>
+  <button type="button" id="finishEditorInput" class="secondary no-print">Eingabe fertig</button>
 
   <!-- ===== MODAL FÜR NÄHRWERTVERWALTUNG ===== -->
   <div class="modal-overlay" id="nutrientModal">
@@ -3227,7 +3228,7 @@
       ...recipe,
       id: String(recipe.id || uid()),
       name: String(recipe.name || "Neues Rezept"),
-      category: String(recipe.category || "Hauptgericht"),
+      category: String(recipe.category || "Hauptspeise"),
       portions: Math.max(1, Number(recipe.portions) || 1),
       prepTime: String(recipe.prepTime || ""),
       cookingTime: String(recipe.cookingTime || ""),
@@ -4274,7 +4275,7 @@
     const recipe = {
       id: uid(),
       name: "Neues Rezept",
-      category: "Hauptgericht",
+      category: "Hauptspeise",
       portions: 4,
       prepTime: "",
       cookingTime: "",
@@ -4720,6 +4721,11 @@
     folders.forEach(f => {
       folderOptions += `<option value="${escapeAttr(f.id)}" ${recipe.folderId === f.id ? 'selected' : ''}>${escapeHtml(f.name)}</option>`;
     });
+    const recipeCategories = ["Vorspeise", "Hauptspeise", "Nachspeise"];
+    const categoryOptions = [
+      ...recipeCategories,
+      ...(recipeCategories.includes(recipe.category) || !recipe.category ? [] : [recipe.category])
+    ];
 
     els.editor.innerHTML = `
       <div class="form-grid">
@@ -4736,7 +4742,9 @@
             <input data-field="name" value="${escapeAttr(recipe.name)}" placeholder="z.B. Linsen-Bolognese" />
           </label>
           <label>Kategorie
-            <input data-field="category" value="${escapeAttr(recipe.category)}" placeholder="z.B. Hauptgericht" />
+            <select data-field="category">
+              ${categoryOptions.map(category => `<option value="${escapeAttr(category)}" ${recipe.category === category ? "selected" : ""}>${recipeCategories.includes(category) ? escapeHtml(category) : `Bisherige Kategorie: ${escapeHtml(category)}`}</option>`).join("")}
+            </select>
           </label>
           <label>Schwierigkeit
             <select data-field="difficulty">
@@ -6653,7 +6661,7 @@
     const recipe = normalizeRecipeForState({
       id: uid(),
       name,
-      category: els.urlPreviewCategory.value.trim() || "Hauptgericht",
+      category: els.urlPreviewCategory.value.trim() || "Hauptspeise",
       portions: Number(els.urlPreviewPortions.value) || 4,
       prepTime: els.urlPreviewPrepTime.value.trim(),
       cookingTime: els.urlPreviewCookingTime.value.trim(),
@@ -6717,6 +6725,7 @@
       root.style.removeProperty("--dashboard-viewport-height");
       root.style.removeProperty("--dashboard-viewport-top");
       document.body.classList.remove("keyboard-open");
+      document.body.classList.remove("editor-typing");
       restingHeight = 0;
       return;
     }
@@ -6732,6 +6741,7 @@
 
     const field = document.activeElement;
     const typing = field?.matches("textarea, input:not([readonly]):is([type=text], [type=search], [type=url], [type=password], [type=number], [type=email], [type=tel], :not([type])), [contenteditable=true]");
+    document.body.classList.toggle("editor-typing", Boolean(typing && field.closest("#editor")));
     // Measure the loss of height independently of page zoom. Some browsers
     // shrink only the visual viewport while the layout viewport stays tall.
     const unzoomedHeight = height * scale;
@@ -6742,7 +6752,7 @@
       Math.max(restingHeight, window.innerHeight) - unzoomedHeight > 100);
     // Keep the normal layout size during pinch zoom. While typing, the
     // scroller ends at the lower edge of the visible, possibly panned area.
-    const layoutHeight = keyboardOpen ? visibleBottom : unzoomedHeight;
+    const layoutHeight = keyboardOpen ? height : unzoomedHeight;
     root.style.setProperty("--dashboard-viewport-height", Math.round(layoutHeight) + "px");
     root.style.setProperty("--dashboard-viewport-top", Math.round(visibleTop) + "px");
     document.body.classList.toggle("keyboard-open", Boolean(keyboardOpen));
@@ -6755,7 +6765,8 @@
       }
       const area = scroller.getBoundingClientRect();
       const bounds = field.getBoundingClientRect();
-      const top = Math.max(visibleTop, area.top) + 10;
+      const finishBottom = document.getElementById("finishEditorInput").getBoundingClientRect().bottom;
+      const top = Math.max(visibleTop, area.top, finishBottom) + 10;
       const bottom = Math.min(visibleBottom, area.bottom) - 10;
       if (bounds.top < top || bounds.height > bottom - top) scroller.scrollTop += bounds.top - top;
       else if (bounds.bottom > bottom) scroller.scrollTop += bounds.bottom - bottom;
@@ -6767,6 +6778,9 @@
   }
   document.addEventListener("focusin", scheduleViewportUpdate);
   document.addEventListener("focusout", scheduleViewportUpdate);
+  document.getElementById("finishEditorInput").addEventListener("click", () => {
+    els.editor.querySelector('.editor-tab[aria-selected="true"]')?.focus({ preventScroll: true });
+  });
   window.addEventListener("resize", scheduleViewportUpdate);
   window.visualViewport?.addEventListener("resize", scheduleViewportUpdate);
   window.visualViewport?.addEventListener("scroll", scheduleViewportUpdate);

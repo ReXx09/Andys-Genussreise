@@ -410,6 +410,52 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
       }
     });
 
+    for (const viewport of [{ width: 390, height: 844 }, { width: 1024, height: 1366 }, { width: 1105, height: 768 }]) {
+      await t.test(`Eingabefeld bleibt mit Bildschirmtastatur sichtbar bei ${viewport.width}x${viewport.height}`, async () => {
+        const { context, page } = await openPage(browser, viewport, true, true);
+        try {
+          await page.locator('#recipeList .recipe-title').first().click();
+          await page.locator('#sheetEdit').click();
+          const field = page.locator('#editor [data-field="tags"]');
+          await field.focus();
+          await page.waitForFunction(() => document.body.classList.contains('editor-typing'));
+          assert.equal(await page.locator('#mobileActions').isHidden(), true);
+          assert.equal(await page.locator('.editor-tabs').evaluate(el => getComputedStyle(el).position), 'static');
+
+          await page.evaluate(() => {
+            const viewport = window.visualViewport;
+            Object.defineProperty(viewport, 'height', { configurable: true, value: 300 });
+            Object.defineProperty(viewport, 'offsetTop', { configurable: true, value: 30 });
+            viewport.dispatchEvent(new Event('resize'));
+          });
+          await page.waitForFunction(() => document.body.classList.contains('keyboard-open'));
+          const bounds = await field.evaluate(el => {
+            let scroller = el.parentElement;
+            while (scroller !== document.querySelector('main')) {
+              if (['auto', 'scroll'].includes(getComputedStyle(scroller).overflowY) &&
+                  scroller.scrollHeight > scroller.clientHeight) break;
+              scroller = scroller.parentElement;
+            }
+            const field = el.getBoundingClientRect();
+            const area = scroller.getBoundingClientRect();
+            return { top: field.top, bottom: field.bottom, areaTop: area.top, areaBottom: area.bottom,
+              finishBottom: document.querySelector('#finishEditorInput').getBoundingClientRect().bottom,
+              height: getComputedStyle(document.documentElement).getPropertyValue('--dashboard-viewport-height') };
+          });
+          assert.equal(bounds.height.trim(), '300px');
+          assert.ok(bounds.top >= Math.max(30, bounds.areaTop, bounds.finishBottom) - 1 &&
+            bounds.bottom <= Math.min(330, bounds.areaBottom) + 1, JSON.stringify(bounds));
+          await page.locator('#finishEditorInput').click();
+          await page.waitForFunction(() => !document.body.classList.contains('editor-typing'));
+          if (viewport.width === 390 || viewport.width === 1024) {
+            assert.equal(await page.locator('#mobileActions').isVisible(), true);
+          }
+        } finally {
+          await context.close();
+        }
+      });
+    }
+
     await t.test('Rezepteditor zeigt Abschnitte mit Fortschritt', async () => {
       const { context, page } = await openPage(browser, { width: 1100, height: 768 }, true, true);
       try {
@@ -472,6 +518,23 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         assert.equal(await rows.count(), count - 1);
         assert.equal(await panel.locator('[data-ingredient-heading="0"]').inputValue(), 'Für den Teig');
         assert.equal(await panel.locator('[data-ingredient-tip]').count(), 0);
+      } finally {
+        await context.close();
+      }
+    });
+
+    await t.test('Kategorie im Rezepteditor bietet feste Auswahl und erhält bisherige Werte', async () => {
+      const { context, page } = await openPage(browser, { width: 390, height: 844 }, true, true);
+      try {
+        await page.locator('#recipeList .recipe-title').first().click();
+        await page.locator('#sheetEdit').click();
+        const category = page.locator('#editor select[data-field="category"]');
+        assert.deepEqual(await category.locator('option').allTextContents(), [
+          'Vorspeise', 'Hauptspeise', 'Nachspeise', 'Bisherige Kategorie: Hauptgericht'
+        ]);
+        assert.equal(await category.inputValue(), 'Hauptgericht');
+        await category.selectOption('Vorspeise');
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('digitales-kochbuch-v1')).recipes[0].category), 'Vorspeise');
       } finally {
         await context.close();
       }
@@ -568,6 +631,7 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
           await fullyVisible();
           await page.locator('#editor [data-field="name"]:not([data-ingredient])').fill('Brühwürfel');
           assert.equal(await page.locator('#appHeaderTitle').textContent(), 'Brühwürfel');
+          await page.locator('#finishEditorInput').click();
           if (active === '#navEditActions') {
             assert.equal(await page.locator('#appHeaderMode').isVisible(), true);
             assert.equal(await page.evaluate(async () => (await document.fonts.load('20px Fraktur')).length), 1);
