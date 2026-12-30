@@ -1796,9 +1796,9 @@
         <div class="setting-tiles">
           <label class="setting-tile"><input type="checkbox" id="profileEditorSections" /><span class="setting-preview" data-preview="editor-sections"></span><span>Abschnitts-Werkzeug</span></label>
           <label class="setting-tile"><input type="checkbox" id="profileEditorBakingTimes" /><span class="setting-preview" data-preview="editor-baking"></span><span>Zeiten hinzufügen</span></label>
-          <label class="setting-tile"><input type="checkbox" id="profileEditorTips" /><span class="setting-preview" data-preview="editor-tips"></span><span>Tipps hinzufügen</span></label>
+          <label class="setting-tile"><input type="checkbox" id="profileEditorTips" /><span class="setting-preview" data-preview="editor-tips"></span><span>Tipps und Hinweise</span></label>
         </div>
-        <p class="muted">Die Schalter blenden nur Hinzufügen-Aktionen ein oder aus. Bereits eingetragene Abschnitte, Zeiten und Tipps bleiben sichtbar und bearbeitbar.</p>
+        <p class="muted">Abschnitte und Zeiten steuern die Hinzufügen-Aktionen. Tipps und Hinweise lassen sich im Editor gemeinsam ein- und ausblenden. Eingetragene Inhalte bleiben gespeichert; Rezepttipps erscheinen weiterhin in der Vorschau und im Kochmodus.</p>
         </div>
         </div>
         <div class="settings-footer">
@@ -2247,6 +2247,7 @@
     editorBakingTimes: true,
     editorTips: true,
     selectedIngredientRow: null,
+    selectedInstructionRow: null,
     quantityScale: { recipeId: null, mode: "portions", targetPortions: null, ingredientIndex: null, targetAmount: null },
     cookStepIndex: 0,
     nutrientGroup: "alle",
@@ -2535,6 +2536,9 @@
   }
   els.mobileActions.addEventListener("click", runEditAction);
   els.editor.addEventListener("input", updateEditorTabs);
+  els.editor.addEventListener("input", event => {
+    if (event.target.matches("textarea.editor-tip-input")) resizeEditorTips();
+  });
   els.editor.addEventListener("change", updateEditorTabs);
   els.navEditActions.addEventListener("click", runEditAction);
 
@@ -3646,6 +3650,7 @@
     els.editor.querySelectorAll("[data-editor-actions]").forEach(actions => {
       actions.hidden = actions.dataset.editorActions !== id;
     });
+    resizeEditorTips();
     updateEditorProgress();
   }
 
@@ -3663,7 +3668,7 @@
       Zeit: '[data-field="prepTime"]',
       Foto: "#recipeImageInput",
       Zutaten: blank >= 0 ? `[data-ingredient="${blank}"][data-field="name"]` : "#addIngredientBtn",
-      Zubereitung: "textarea[data-step], .instruction-insert summary, #addStepBtn"
+      Zubereitung: "textarea[data-step], #addStepBtn"
     };
     const order = editorTabs.map(([id]) => id);
     return recipeCompleteness(recipe).checks
@@ -3845,7 +3850,7 @@
         ${currentStep.section ? `<h3>${escapeHtml(currentStep.section)}</h3>` : ""}
         <div class="muted">Schritt ${index + 1} von ${safeSteps.length}</div>
         <p>${escapeHtml(currentStep.text)}</p>
-        ${currentStep.tips.map(tip => `<aside class="recipe-extra recipe-tips"><strong>Tipp</strong><p>${escapeHtml(tip)}</p></aside>`).join("")}
+        ${currentStep.tips.map(tip => `<aside class="recipe-extra recipe-tips tip-callout"><span class="tip-callout-icon" aria-hidden="true">💡</span><strong>Tipp</strong><p>${escapeHtml(tip)}</p></aside>`).join("")}
       </div>
       <div class="cook-controls">
         <button id="cookPrevBtn" class="secondary" ${index === 0 ? "disabled" : ""}>◀ Zurück</button>
@@ -4711,7 +4716,7 @@
     if (!items.length) return "<p>Keine Schritte eingetragen.</p>";
     return items.map(item => {
       if (item.type === "section") return `<h3 class="instruction-section-heading"><span>${escapeHtml(item.text)}</span></h3>`;
-      if (item.type === "tip") return `<aside class="recipe-extra recipe-tips"><strong>Tipp</strong><p>${escapeHtml(item.text)}</p></aside>`;
+      if (item.type === "tip") return `<aside class="recipe-extra recipe-tips tip-callout"><span class="tip-callout-icon" aria-hidden="true">💡</span><strong>Tipp</strong><p>${escapeHtml(item.text)}</p></aside>`;
       number += 1;
       return `<ol start="${number}"${listClass ? ` class="${escapeAttr(listClass)}"` : ""}><li>${escapeHtml(item.text)}</li></ol>`;
     }).join("");
@@ -4728,7 +4733,7 @@
         heading = "";
         html += itemHtml(item);
       }
-      return tip ? `${html}<li class="ingredient-tip"><span><strong>Tipp:</strong> ${escapeHtml(tip)}</span></li>` : html;
+      return tip ? `${html}<li class="ingredient-tip tip-callout"><span class="tip-callout-icon" aria-hidden="true">💡</span><span><strong>Tipp:</strong> ${escapeHtml(tip)}</span></li>` : html;
     }).join("");
   }
 
@@ -4745,6 +4750,7 @@
   function renderEditor() {
     const recipe = selectedRecipe();
     const readOnly = !canEditData();
+    if (backToRecipes.parentElement !== els.editor.parentElement) els.editor.before(backToRecipes);
     document.getElementById("editorTools")?.remove();
     updateAppHeader();
     if (recipe && document.body.classList.contains("recipe-overview")) {
@@ -4830,7 +4836,7 @@
         <div class="editor-panel" role="tabpanel" id="editorPanel-photo" data-editor-panel="photo" aria-labelledby="editorTab-photo">
         <section class="recipe-image-editor">
           <h3>Rezeptfoto ${editorDot("photo")}</h3>
-          <p class="muted">Ein Foto erscheint auf den Rezeptkacheln. Es wird automatisch verkleinert.</p>
+          ${state.editorTips ? '<p class="tip-callout editor-static-tip"><span class="tip-callout-icon" aria-hidden="true">💡</span>Ein Foto erscheint auf den Rezeptkacheln. Es wird automatisch verkleinert.</p>' : ""}
           ${recipe.imageUrl ? `<img class="recipe-image-preview" src="${escapeAttr(recipe.imageUrl)}" alt="Aktuelles Foto für ${escapeAttr(recipe.name)}">` : ""}
           <div class="recipe-image-actions">
             <label class="image-upload-label" for="recipeImageInput">📷 Foto auswählen</label>
@@ -4853,10 +4859,10 @@
         </div>
 
         <div class="editor-panel" role="tabpanel" id="editorPanel-ingredients" data-editor-panel="ingredients" aria-labelledby="editorTab-ingredients">
-        <div class="hint no-print">
-          💡 Nährwerte werden automatisch berechnet, sobald ein bekannter Zutatennamen eingegeben wird.
+        ${state.editorTips ? `<div class="tip-callout editor-static-tip no-print">
+          <span class="tip-callout-icon" aria-hidden="true">💡</span>Nährwerte werden automatisch berechnet, sobald ein bekannter Zutatenname eingegeben wird.
           Fehlende Werte kannst du manuell pro 100 g/ml ergänzen.
-        </div>
+        </div>` : ""}
         <div class="summary">
           <div class="metric"><span>Kalorien gesamt</span><strong>${formatNumber(totals.kcal)} <span class="unit">kcal</span></strong></div>
           <div class="metric"><span>pro Portion</span><strong>${formatNumber(portion.kcal)} <span class="unit">kcal</span></strong></div>
@@ -4892,9 +4898,12 @@
           <div class="editor-add-row" data-editor-actions="ingredients" hidden>
             <button type="button" class="editor-add-btn" id="addIngredientBtn"><span class="editor-add-icon" aria-hidden="true">+</span> Zutat hinzufügen</button>
             ${state.editorSections ? '<button type="button" class="editor-add-btn" id="addIngredientSectionBtn"><span class="editor-add-icon" aria-hidden="true">+</span> Abschnitt</button>' : ""}
+            ${state.editorTips ? '<button type="button" class="editor-add-btn" id="addIngredientTipBtn"><span class="editor-add-icon" aria-hidden="true">+</span> Tipp</button>' : ""}
           </div>
           <div class="editor-add-row" data-editor-actions="steps" hidden>
-            <button type="button" class="editor-add-btn" id="addStepBtn"><span class="editor-add-icon" aria-hidden="true">+</span> Schritt hinzufügen</button>
+            <button type="button" class="editor-add-btn" id="addStepBtn" data-add-instruction="step" ${recipe.steps.length >= 300 ? "disabled" : ""}><span class="editor-add-icon" aria-hidden="true">+</span> Schritt hinzufügen</button>
+            ${state.editorSections ? `<button type="button" class="editor-add-btn" id="addInstructionSectionBtn" data-add-instruction="section" ${recipe.sections.length >= 100 ? "disabled" : ""}><span class="editor-add-icon" aria-hidden="true">+</span> Abschnitt</button>` : ""}
+            ${state.editorTips ? `<button type="button" class="editor-add-btn" id="addInstructionTipBtn" data-add-instruction="tip" ${recipe.tips.length >= 100 ? "disabled" : ""}><span class="editor-add-icon" aria-hidden="true">+</span> Tipp</button>` : ""}
           </div>
           <div class="editor-next">
             <span class="editor-next-status" role="status"></span>
@@ -4910,6 +4919,7 @@
     }
     bindEditorEvents(recipe);
     bindEditorTabs();
+    els.editor.querySelector(".editor-topbar").prepend(backToRecipes);
     placeEditorTools();
     updatePrintArea(recipe);
   }
@@ -5040,6 +5050,20 @@
     els.editor.querySelectorAll("[data-ingredient-row]").forEach(row => {
       row.classList.toggle("is-selected", Number(row.dataset.ingredientRow) === index && row.dataset.ingredientKind === kind);
     });
+    updateIngredientTipButton(recipe);
+  }
+
+  function ingredientTipTarget(recipe) {
+    const selection = state.selectedIngredientRow;
+    return selection?.recipeId === recipe.id && recipe.ingredients[selection.index] ? selection.index : recipe.ingredients.length - 1;
+  }
+
+  function updateIngredientTipButton(recipe) {
+    const button = els.editor.querySelector("#addIngredientTipBtn");
+    if (!button) return;
+    const ingredient = recipe.ingredients[ingredientTipTarget(recipe)];
+    button.disabled = typeof ingredient?.tip === "string";
+    button.title = button.disabled ? "Diese Zutat hat bereits einen Tipp. Wähle eine andere Zutat." : `Tipp zu ${ingredient?.name || "dieser Zutat"} hinzufügen`;
   }
 
   function moveIngredientRow(recipe, index, direction, kind) {
@@ -5124,26 +5148,30 @@
           </div>
         </td>
       </tr>
-      ${hasTip ? `<tr class="ingredient-tip-row${selected("ingredient") ? " is-selected" : ""}" data-ingredient-row="${index}" data-ingredient-kind="ingredient"><td colspan="6"><div>
-        <strong>Tipp</strong>
-        <input data-ingredient-tip="${index}" maxlength="1000" value="${escapeAttr(ingredient.tip)}" aria-label="Tipp zu ${name}" placeholder="Tipp eingeben …" />
+      ${hasTip ? `<tr class="ingredient-tip-row${selected("ingredient") ? " is-selected" : ""}" data-ingredient-row="${index}" data-ingredient-kind="ingredient" ${state.editorTips ? "" : "hidden"}><td colspan="6"><div class="tip-callout">
+        <span class="tip-callout-icon" aria-hidden="true">💡</span>
+        <textarea class="editor-tip-input" rows="1" data-ingredient-tip="${index}" maxlength="1000" aria-label="Tipp zu ${name}" placeholder="Tipp eingeben …">${escapeHtml(ingredient.tip)}</textarea>
         <button type="button" class="small danger no-print" data-remove-ingredient-tip="${index}" aria-label="Tipp entfernen" title="Tipp entfernen">✕</button>
       </div></td></tr>` : ""}
     `;
   }
 
+  function resizeEditorTips() {
+    els.editor.querySelectorAll("textarea.editor-tip-input").forEach(field => {
+      if (!field.getClientRects().length) return;
+      field.style.height = "auto";
+      field.style.height = `${Math.max(34, field.scrollHeight + 2)}px`;
+    });
+  }
+
+  function visibleInstructionPositions(items) {
+    return items.flatMap((item, position) => item.type === "tip" && !state.editorTips ? [] : [position]);
+  }
+
   function renderInstructionEditor(recipe) {
     const items = RecipeInstructions.getItems(recipe);
-    const insertTypes = [
-      { type: "step", label: "Schritt", enabled: true, count: recipe.steps.length, limit: 300 },
-      { type: "section", label: "Abschnitt", enabled: state.editorSections, count: recipe.sections.length, limit: 100 },
-      { type: "tip", label: "Tipp", enabled: state.editorTips, count: recipe.tips.length, limit: 100 }
-    ];
-    const insertAt = position => !state.editorSections && !state.editorTips ? "" : `<details class="instruction-insert no-print">
-      <summary aria-label="Eintrag an Position ${position + 1} einfügen">＋ Einfügen</summary>
-      <div class="instruction-insert-menu">${insertTypes.filter(item => item.enabled).map(item =>
-        `<button type="button" class="secondary small" data-insert-instruction="${item.type}" data-position="${position}" ${item.count >= item.limit ? "disabled" : ""}>${item.label}</button>`
-      ).join("")}</div></details>`;
+    const visiblePositions = visibleInstructionPositions(items);
+    const selection = state.selectedInstructionRow;
     let stepNumber = 0;
     const blocks = items.map((item, position) => {
       if (item.type === "step") stepNumber += 1;
@@ -5152,29 +5180,37 @@
       if (item.type === "section") {
         field = `<input class="instruction-divider-title" data-section="${item.index}" data-section-field="title" maxlength="120" size="${Math.max(8, Math.min(item.text.length + 1, 36))}" value="${escapeAttr(item.text)}" aria-label="Abschnittstitel" placeholder="Abschnitt benennen">`;
       } else if (item.type === "tip") {
-        field = `<textarea data-tip="${item.index}" maxlength="1000" aria-label="Tipp" placeholder="Tipp eingeben …">${escapeHtml(item.text)}</textarea>`;
+        field = `<textarea class="editor-tip-input" rows="1" data-tip="${item.index}" maxlength="1000" aria-label="Tipp" placeholder="Tipp eingeben …">${escapeHtml(item.text)}</textarea>`;
       } else {
         field = `<textarea data-step="${item.index}" maxlength="2000" aria-label="${label}" placeholder="Zubereitungsschritt eingeben …">${escapeHtml(item.text)}</textarea>`;
       }
-      return `${insertAt(position)}<article class="instruction-block instruction-${item.type}" data-instruction-position="${position}">
+      const selected = selection?.recipeId === recipe.id && selection.position === position;
+      const visibleIndex = visiblePositions.indexOf(position);
+      return `<article class="instruction-block instruction-${item.type}${item.type === "tip" ? " tip-callout" : ""}${selected ? " is-selected" : ""}" data-instruction-position="${position}" ${item.type === "tip" && !state.editorTips ? "hidden" : ""}>
+        ${item.type === "tip" ? '<span class="tip-callout-icon" aria-hidden="true">💡</span>' : ""}
         <div class="instruction-block-heading">${item.type === "section" ? `${field}<span class="instruction-divider-rule" aria-hidden="true"></span>` : `<strong>${label}</strong>`}
           <div class="instruction-block-actions">
-            <button type="button" class="secondary small" data-move-instruction="-1" aria-label="${label} nach oben verschieben" title="Nach oben verschieben" ${position === 0 ? "disabled" : ""}>↑</button>
-            <button type="button" class="secondary small" data-move-instruction="1" aria-label="${label} nach unten verschieben" title="Nach unten verschieben" ${position === items.length - 1 ? "disabled" : ""}>↓</button>
+            <span class="instruction-move-actions" role="group" aria-label="${label} verschieben">
+              <button type="button" class="small ghost" data-move-instruction="-1" aria-label="${label} nach oben verschieben" title="Nach oben verschieben" ${visibleIndex <= 0 ? "disabled" : ""}>↑</button>
+              <button type="button" class="small ghost" data-move-instruction="1" aria-label="${label} nach unten verschieben" title="Nach unten verschieben" ${visibleIndex < 0 || visibleIndex === visiblePositions.length - 1 ? "disabled" : ""}>↓</button>
+            </span>
             <button type="button" class="danger small" data-remove-instruction aria-label="${label} löschen" title="Löschen">✕</button>
           </div>
         </div>${item.type === "section" ? "" : field}</article>`;
     }).join("");
-    return `<div id="instructionEditor" class="instruction-editor" role="group" aria-label="Zubereitung bearbeiten">${blocks}${insertAt(items.length)}</div>`;
+    return `<div id="instructionEditor" class="instruction-editor" role="group" aria-label="Zubereitung bearbeiten">${blocks}</div>`;
   }
 
   function commitInstructionChange(recipe, items, focusPosition, focusSelector = "button:not(:disabled)") {
     Object.assign(recipe, RecipeInstructions.toRecipe(items));
+    const positions = visibleInstructionPositions(items);
+    if (!positions.includes(focusPosition)) focusPosition = positions.find(position => position >= focusPosition) ?? positions.at(-1) ?? -1;
+    state.selectedInstructionRow = { recipeId: recipe.id, position: focusPosition };
     save();
     renderEditor();
     const block = els.editor.querySelector(`[data-instruction-position="${focusPosition}"]`);
     const target = block?.querySelector(focusSelector) || block?.querySelector("button:not(:disabled)")
-      || els.editor.querySelector(".instruction-insert summary, #addStepBtn");
+      || els.editor.querySelector("#addStepBtn");
     target?.focus({ preventScroll: true });
     block?.scrollIntoView({ block: "nearest" });
   }
@@ -5224,7 +5260,7 @@
     const tools = [
       ["editorSections", "Abschnitte", "Abschnitte und Trenner hinzufügen", '<path d="M4 5h16M4 10h10M4 15h13M4 20h8"/>'],
       ["editorBakingTimes", "Zeiten", "Zeiten hinzufügen", '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
-      ["editorTips", "Tipps", "Tipps hinzufügen", '<path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0l-1 2H9z"/>']
+      ["editorTips", "Tipps", "Tipps und Hinweise anzeigen", '<path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0l-1 2H9z"/>']
     ];
     return `<div id="editorTools" class="editor-tools" role="group" aria-label="Werkzeuge zum Hinzufügen">${tools.map(([key, label, title, icon]) =>
       `<button type="button" class="editor-tool" data-editor-tool="${key}" aria-label="${title}" title="${label}: ${title}" aria-pressed="${state[key]}"><svg class="editor-tool-icon" aria-hidden="true" viewBox="0 0 24 24">${icon}</svg><span class="editor-tool-label">${label}</span></button>`
@@ -5639,18 +5675,27 @@
       });
     });
 
-    els.editor.querySelector("#instructionEditor")?.addEventListener("click", async event => {
+    const instructionEditor = els.editor.querySelector("#instructionEditor");
+    const selectInstructionFromEvent = event => {
+      const block = event.target.closest("[data-instruction-position]");
+      if (!block) return;
+      const position = Number(block.dataset.instructionPosition);
+      state.selectedInstructionRow = { recipeId: recipe.id, position };
+      instructionEditor.querySelectorAll("[data-instruction-position]").forEach(item => {
+        item.classList.toggle("is-selected", Number(item.dataset.instructionPosition) === position);
+      });
+    };
+    instructionEditor?.addEventListener("click", selectInstructionFromEvent, { capture: true });
+    instructionEditor?.addEventListener("focusin", selectInstructionFromEvent);
+    instructionEditor?.addEventListener("click", async event => {
       const button = event.target.closest("button");
       if (!button || !ensureEditAccess()) return;
-      if (button.dataset.insertInstruction) {
-        insertInstruction(recipe, Number(button.dataset.position), button.dataset.insertInstruction);
-        return;
-      }
       const items = RecipeInstructions.getItems(recipe);
       const position = Number(button.closest("[data-instruction-position]").dataset.instructionPosition);
       if (button.hasAttribute("data-move-instruction")) {
-        const target = position + Number(button.dataset.moveInstruction);
-        if (target < 0 || target >= items.length) return;
+        const positions = visibleInstructionPositions(items);
+        const target = positions[positions.indexOf(position) + Number(button.dataset.moveInstruction)];
+        if (target === undefined) return;
         [items[position], items[target]] = [items[target], items[position]];
         commitInstructionChange(recipe, items, target, `[data-move-instruction="${button.dataset.moveInstruction}"]:not(:disabled)`);
         return;
@@ -5683,9 +5728,11 @@
       els.editor.querySelector(`[data-ingredient="${recipe.ingredients.length - 1}"][data-field="name"]`)?.focus();
     });
 
-    document.getElementById("addStepBtn")?.addEventListener("click", () => {
-      if (!ensureEditAccess()) return;
-      insertInstruction(recipe, RecipeInstructions.getItems(recipe).length, "step");
+    els.editor.querySelectorAll("[data-add-instruction]").forEach(button => {
+      button.addEventListener("click", () => {
+        if (!ensureEditAccess()) return;
+        insertInstruction(recipe, RecipeInstructions.getItems(recipe).length, button.dataset.addInstruction);
+      });
     });
 
     els.editor.querySelectorAll("[data-add-time]").forEach(button => {
@@ -5739,6 +5786,15 @@
     };
     bindIngredientExtra("heading", "heading", "");
     bindIngredientExtra("tip", "tip", "");
+    updateIngredientTipButton(recipe);
+
+    document.getElementById("addIngredientTipBtn")?.addEventListener("click", () => {
+      if (!ensureEditAccess() || !state.editorTips) return;
+      if (!recipe.ingredients.length) recipe.ingredients.push(createIngredient());
+      const index = ingredientTipTarget(recipe);
+      if (typeof recipe.ingredients[index].tip === "string") return;
+      changeIngredient(index, item => { item.tip = ""; }, `[data-ingredient-tip="${index}"]`);
+    });
 
     document.getElementById("addIngredientSectionBtn")?.addEventListener("click", () => {
       if (!ensureEditAccess()) return;
@@ -6951,6 +7007,7 @@
     els.editor.querySelector('.editor-tab[aria-selected="true"]')?.focus({ preventScroll: true });
   });
   window.addEventListener("resize", scheduleViewportUpdate);
+  window.addEventListener("resize", resizeEditorTips);
   window.visualViewport?.addEventListener("resize", scheduleViewportUpdate);
   window.visualViewport?.addEventListener("scroll", scheduleViewportUpdate);
   navigator.virtualKeyboard?.addEventListener("geometrychange", scheduleViewportUpdate);

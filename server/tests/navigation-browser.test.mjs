@@ -472,6 +472,8 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         await page.locator('#recipeList .recipe-title').first().click();
         await page.locator('#sheetEdit').click();
         const tab = id => page.locator(`#editorTab-${id}`);
+        assert.equal(await page.locator('.editor-topbar > #backToRecipes').isVisible(), true);
+        assert.equal(await page.locator('#backToRecipes').count(), 1);
         assert.equal(await tab('basics').getAttribute('aria-selected'), 'true');
         assert.equal(await page.locator('#editorPanel-steps').isHidden(), true);
         assert.equal(await tab('basics').getAttribute('data-status'), 'partial');
@@ -650,6 +652,7 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
               await actions.locator('[data-edit-action="read"]').click();
               await page.locator('.recipe-sheet').waitFor({ state: 'visible' });
               assert.equal(await page.locator('#backToRecipes').textContent(), '‹ Zurück zum Bearbeiten');
+              assert.equal(await page.locator('#mainPanel > #backToRecipes').isVisible(), true);
               assert.equal(await page.locator('#sheetEdit').textContent(), 'Weiter bearbeiten');
               assert.match(await page.locator('.sheet-steps').first().textContent(), /Teig sorgfältig kneten/);
               assert.equal(await actions.isHidden(), true);
@@ -657,6 +660,7 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
               else if (close === 'browser-back') await page.goBack();
               else await page.locator('#sheetEdit').click();
               await page.locator('#editorTab-steps').waitFor({ state: 'visible' });
+              assert.equal(await page.locator('.editor-topbar > #backToRecipes').isVisible(), true);
               assert.equal(await page.locator('#editorTab-steps').getAttribute('aria-selected'), 'true');
               assert.equal(await name.inputValue(), draftName);
               assert.equal(await page.locator('#editor [data-step="0"]').inputValue(), 'Teig sorgfältig kneten.');
@@ -682,6 +686,161 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
           } finally {
             await context.close();
           }
+        }
+      });
+    }
+
+    for (const width of [1100, 390]) {
+      await t.test(`Gemeinsame Hinzufügen-Leisten für Zutaten und Zubereitung bei ${width}px`, async () => {
+        const fixture = {
+          ...recipe,
+          ingredients: [
+            { name: 'Mehl', amount: 200, unit: 'g', tip: 'Vorhandener Tipp' },
+            { name: 'Milch', amount: 100, unit: 'ml' },
+            { name: 'Salz', amount: 5, unit: 'g' }
+          ],
+          steps: ['Teig kneten.', 'Teig backen.']
+        };
+        const { context, page } = await openPage(browser, { width, height: 900 }, true, true, fixture);
+        try {
+          await page.locator('#recipeList .recipe-title').first().click();
+          await page.locator('#sheetEdit').click();
+          await page.locator('#editorTab-ingredients').click();
+          const ingredientTip = page.locator('#addIngredientTipBtn');
+          assert.equal(await page.locator('[data-editor-actions="ingredients"] button:visible').count(), 3);
+          await ingredientTip.click();
+          await page.locator('[data-ingredient-tip="2"]').fill('Fein mahlen.');
+          assert.equal(await ingredientTip.isDisabled(), true);
+          await page.locator('[data-ingredient="0"][data-field="name"]').focus();
+          assert.equal(await ingredientTip.isDisabled(), true);
+          await page.locator('[data-ingredient="1"][data-field="name"]').focus();
+          assert.equal(await ingredientTip.isEnabled(), true);
+          await page.locator('#finishEditorInput').click();
+          await ingredientTip.click();
+          await page.locator('[data-ingredient-tip="1"]').fill('Zimmerwarm verwenden.');
+          assert.equal(await page.locator('[data-ingredient-tip="0"]').inputValue(), 'Vorhandener Tipp');
+          assert.equal(await page.locator('.ingredient-row').count(), 3);
+          await page.locator('[data-remove-ingredient-tip="1"]').click();
+          assert.equal(await ingredientTip.isEnabled(), true);
+
+          await page.locator('#editorTab-steps').click();
+          assert.equal(await page.locator('[data-editor-actions="steps"] button:visible').count(), 3);
+          assert.equal(await page.locator('.instruction-insert, [data-insert-instruction]').count(), 0);
+          assert.equal(await page.locator('.instruction-move-actions:visible').count(), 0);
+          await page.locator('#addInstructionSectionBtn').click();
+          await page.locator('[data-section="0"]').fill('Zum Anrichten');
+          await page.locator('#finishEditorInput').click();
+          assert.equal(await page.locator('.instruction-block.is-selected .instruction-move-actions').isVisible(), true);
+          await page.locator('.instruction-section [data-move-instruction="-1"]').click();
+          assert.equal(await page.locator('.instruction-section').getAttribute('data-instruction-position'), '1');
+          await page.locator('#addInstructionTipBtn').click();
+          await page.locator('[data-tip="0"]').fill('Heiß servieren.');
+          await page.locator('#finishEditorInput').click();
+          await page.locator('.instruction-tip [data-move-instruction="-1"]').click();
+          await page.locator('.instruction-tip [data-move-instruction="-1"]').click();
+          const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('digitales-kochbuch-v1')).recipes[0]);
+          assert.deepEqual(stored.instructionOrder.map(item => item.type), ['step', 'tip', 'section', 'step']);
+          assert.deepEqual(stored.steps, fixture.steps);
+          assert.deepEqual(stored.tips, ['Heiß servieren.']);
+          assert.equal(stored.ingredients[0].tip, 'Vorhandener Tipp');
+          assert.equal(stored.ingredients[2].tip, 'Fein mahlen.');
+
+          await page.locator('[data-editor-tool="editorSections"]').click();
+          await page.locator('[data-editor-tool="editorTips"]').click();
+          assert.equal(await page.locator('#addInstructionSectionBtn, #addInstructionTipBtn, #addIngredientTipBtn').count(), 0);
+          assert.equal(await page.locator('[data-section="0"]').inputValue(), 'Zum Anrichten');
+          assert.equal(await page.locator('[data-tip="0"]').inputValue(), 'Heiß servieren.');
+          assert.equal(await page.locator('.instruction-tip').isHidden(), true);
+          await page.locator('[data-editor-tool="editorTips"]').click();
+          await page.locator('.instruction-tip [data-remove-instruction]').click();
+          await page.locator('.instruction-section [data-remove-instruction]').click();
+          while (await page.locator('.instruction-step').count()) {
+            await page.locator('.instruction-step [data-remove-instruction]').first().click();
+            await page.locator('#confirmOkBtn').click();
+          }
+          assert.equal(await page.locator('#instructionEditor .instruction-block').count(), 0);
+          assert.equal(await page.locator('#addStepBtn').evaluate(el => el === document.activeElement), true);
+          await page.locator('#addStepBtn').click();
+          assert.equal(await page.locator('#instructionEditor [data-step]').count(), 1);
+          assert.equal(await page.locator('.instruction-insert').count(), 0);
+        } finally {
+          await context.close();
+        }
+      });
+    }
+
+    for (const width of [1100, 390]) {
+      await t.test(`Tipps schalten alle Editorhinweise gemeinsam und behalten ihre Inhalte bei ${width}px`, async () => {
+        const longTip = 'Mehl vor dem Backen gründlich sieben und nach und nach unterheben. '.repeat(5);
+        const fixture = {
+          ...recipe,
+          ingredients: [{ name: 'Mehl', amount: 200, unit: 'g', tip: longTip }],
+          steps: ['Teig kneten.', 'Teig backen.'],
+          tips: ['Heiß servieren.'],
+          instructionOrder: [{ type: 'step', index: 0 }, { type: 'tip', index: 0 }, { type: 'step', index: 1 }]
+        };
+        const { context, page } = await openPage(browser, { width, height: 900 }, true, true, fixture);
+        try {
+          await page.locator('#recipeList .recipe-title').first().click();
+          await page.locator('#sheetEdit').click();
+          await page.locator('#editorTab-ingredients').click();
+          const hint = page.locator('#editorPanel-ingredients .editor-static-tip');
+          const ingredientTip = page.locator('[data-ingredient-tip="0"]');
+          const style = locator => locator.evaluate(el => {
+            const css = getComputedStyle(el);
+            return { background: css.backgroundColor, color: css.color, border: css.borderTop, radius: css.borderRadius, padding: css.padding };
+          });
+          for (const dark of [false, true]) {
+            await page.evaluate(dark => document.body.classList.toggle('dark-mode', dark), dark);
+            assert.deepEqual(await style(page.locator('.ingredient-tip-row .tip-callout')), await style(hint));
+          }
+          assert.ok(await ingredientTip.evaluate(el => el.scrollHeight <= el.clientHeight + 1 && el.clientHeight > 34));
+          const baseline = await page.evaluate(() => {
+            const { ingredients, steps, tips, instructionOrder } = JSON.parse(localStorage.getItem('digitales-kochbuch-v1')).recipes[0];
+            return { ingredients, steps, tips, instructionOrder };
+          });
+          const tipStyle = await style(hint);
+          await page.locator('#editorTab-steps').click();
+          assert.deepEqual(await style(page.locator('.instruction-tip')), tipStyle);
+          await page.locator('[data-editor-tool="editorTips"]').click();
+          assert.equal(await page.locator('.instruction-tip').isHidden(), true);
+          assert.equal(await page.locator('#addInstructionTipBtn, #addIngredientTipBtn').count(), 0);
+          await page.locator('#editorTab-photo').click();
+          assert.equal(await page.locator('#editorPanel-photo .editor-static-tip').count(), 0);
+          await page.locator('#editorTab-ingredients').click();
+          assert.equal(await hint.count(), 0);
+          assert.equal(await ingredientTip.isHidden(), true);
+          assert.equal(await ingredientTip.inputValue(), longTip);
+          const hidden = await page.evaluate(() => {
+            const { ingredients, steps, tips, instructionOrder } = JSON.parse(localStorage.getItem('digitales-kochbuch-v1')).recipes[0];
+            return { ingredients, steps, tips, instructionOrder };
+          });
+          assert.deepEqual(hidden, baseline);
+
+          await page.locator('#editorTab-steps').click();
+          await page.locator('[data-step="0"]').focus();
+          await page.locator('#finishEditorInput').click();
+          await page.locator('.instruction-step').first().locator('[data-move-instruction="1"]').click();
+          assert.deepEqual(await page.locator('[data-step]').evaluateAll(nodes => nodes.map(node => node.value)), ['Teig backen.', 'Teig kneten.']);
+          assert.equal(await page.locator('[data-tip="0"]').inputValue(), 'Heiß servieren.');
+          while (await page.locator('.instruction-step').count()) {
+            await page.locator('.instruction-step [data-remove-instruction]').last().click();
+            await page.locator('#confirmOkBtn').click();
+          }
+          assert.equal(await page.locator('#addStepBtn').evaluate(el => el === document.activeElement), true);
+          assert.equal(await page.locator('.instruction-tip').isHidden(), true);
+          await page.locator('#addStepBtn').click();
+          await page.locator('#finishEditorInput').click();
+          assert.equal(await page.locator('.instruction-step [data-move-instruction="-1"]').isDisabled(), true);
+          await page.locator('[data-editor-tool="editorTips"]').click();
+          assert.equal(await page.locator('.instruction-tip').isVisible(), true);
+          assert.equal(await page.locator('[data-tip="0"]').inputValue(), 'Heiß servieren.');
+          await page.locator('#editorTab-ingredients').click();
+          assert.equal(await hint.isVisible(), true);
+          assert.equal(await ingredientTip.isVisible(), true);
+          assert.equal(await ingredientTip.inputValue(), longTip);
+        } finally {
+          await context.close();
         }
       });
     }
@@ -726,8 +885,7 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         assert.equal(await page.locator('#editorTools').isVisible(), true);
         await tool.click();
         assert.equal(await tool.getAttribute('aria-pressed'), 'false');
-        await page.locator('#editorPanel-steps .instruction-insert summary').first().click();
-        assert.equal(await page.locator('#editorPanel-steps [data-insert-instruction="tip"]').count(), 0);
+        assert.equal(await page.locator('#addInstructionTipBtn').count(), 0);
 
         preferences.startView = 'nutrients';
         await page.locator('#openLoginBtn').click();
@@ -736,21 +894,19 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         await settings.locator('#settingsTabEditor').click();
         const tipsSetting = settings.locator('#profileEditorTips');
         assert.equal(await tipsSetting.isChecked(), false);
-        assert.equal(await settings.locator('.setting-tile', { hasText: 'Tipps hinzufügen' }).count(), 1);
-        await settings.locator('.setting-tile', { hasText: 'Tipps hinzufügen' }).click();
+        assert.equal(await settings.locator('.setting-tile', { hasText: 'Tipps und Hinweise' }).count(), 1);
+        await settings.locator('.setting-tile', { hasText: 'Tipps und Hinweise' }).click();
         await settings.getByRole('button', { name: 'Einstellung speichern' }).click();
         await page.waitForFunction(() => !document.getElementById('profileSettingsModal').classList.contains('open'));
 
         assert.equal(preferences.editorTips, true);
         assert.equal(await page.evaluate(() => document.body.classList.contains('view-nutrients')), false);
         assert.equal(await page.locator('#editorTools [data-editor-tool="editorTips"]').getAttribute('aria-pressed'), 'true');
-        await page.locator('#editorPanel-steps .instruction-insert summary').first().click();
-        assert.ok(await page.locator('#editorPanel-steps [data-insert-instruction="tip"]').count() > 0);
+        assert.equal(await page.locator('#addInstructionTipBtn').isVisible(), true);
 
-        await page.locator('#editorPanel-steps [data-insert-instruction="tip"]').first().click();
+        await page.locator('#addInstructionTipBtn').click();
         await page.locator('#editorPanel-steps [data-tip]').fill('Vorhandener Tipp');
-        await page.locator('#editorPanel-steps .instruction-insert summary').first().click();
-        await page.locator('#editorPanel-steps [data-insert-instruction="section"]').first().click();
+        await page.locator('#addInstructionSectionBtn').click();
         await page.locator('#editorPanel-steps [data-section]').fill('Vorbereitung');
 
         await page.locator('#editorTab-ingredients').click();
@@ -831,7 +987,7 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         await page.locator('#editorTab-steps').click();
         await tips.click();
         assert.equal(await tips.getAttribute('aria-pressed'), 'true');
-        assert.ok(await page.locator('#instructionEditor [data-insert-instruction="tip"]').count() > 0);
+        assert.equal(await page.locator('#addInstructionTipBtn').isVisible(), true);
         await page.locator('#navEditActions [data-edit-action="read"]').click();
         assert.equal(await page.locator('#editorTools').count(), 0);
         assert.equal(await page.locator('#appHeaderActions').isHidden(), true);
@@ -867,12 +1023,13 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
               assert.equal(await page.locator('#addIngredientSectionBtn').count() > 0, sections);
               assert.equal(await page.locator('#editor [data-add-ingredient-heading]').count(), 0);
               assert.equal(await page.locator('#editor [data-add-ingredient-tip]').count() > 0, tips);
+              assert.equal(await page.locator('#addIngredientTipBtn').count() > 0, tips);
               assert.equal(await page.locator('#addIngredientBtn').isVisible(), true);
 
               await page.locator('#editorTab-steps').click();
-              assert.equal(await page.locator('#instructionEditor .instruction-insert').count() > 0, sections || tips);
-              assert.equal(await page.locator('#instructionEditor [data-insert-instruction="section"]').count() > 0, sections);
-              assert.equal(await page.locator('#instructionEditor [data-insert-instruction="tip"]').count() > 0, tips);
+              assert.equal(await page.locator('#instructionEditor .instruction-insert').count(), 0);
+              assert.equal(await page.locator('#addInstructionSectionBtn').count() > 0, sections);
+              assert.equal(await page.locator('#addInstructionTipBtn').count() > 0, tips);
               assert.equal(await page.locator('#addStepBtn').isVisible(), true);
               if (!sections && !tips) {
                 const before = await page.locator('#instructionEditor [data-step]').count();
