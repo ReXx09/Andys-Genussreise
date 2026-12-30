@@ -3671,7 +3671,7 @@
       Zeit: '[data-field="prepTime"]',
       Foto: "#recipeImageInput",
       Zutaten: blank >= 0 ? `[data-ingredient="${blank}"][data-field="name"]` : "#addIngredientBtn",
-      Zubereitung: "textarea[data-step], .instruction-insert summary"
+      Zubereitung: "textarea[data-step], .instruction-insert summary, #addStepBtn"
     };
     const order = editorTabs.map(([id]) => id);
     return recipeCompleteness(recipe).checks
@@ -4722,7 +4722,7 @@
     folders.forEach(f => {
       folderOptions += `<option value="${escapeAttr(f.id)}" ${recipe.folderId === f.id ? 'selected' : ''}>${escapeHtml(f.name)}</option>`;
     });
-    const recipeCategories = ["Vorspeise", "Hauptspeise", "Nachspeise"];
+    const recipeCategories = ["Vorspeise", "Hauptspeise", "Beilagen", "Nachspeise"];
     const categoryOptions = [
       ...recipeCategories,
       ...(recipeCategories.includes(recipe.category) || !recipe.category ? [] : [recipe.category])
@@ -4734,10 +4734,10 @@
         ${readOnly ? `<div class="hint no-print">🔒 Nur Leseansicht: Zum Bearbeiten bitte oben auf "Login" klicken.</div>` : ""}
 
         <div class="editor-topbar no-print">
-          ${renderEditorTools()}
           <div class="editor-tabs" role="tablist" aria-label="Abschnitte des Rezepts">
             ${editorTabs.map(([id, label]) => `<button type="button" class="editor-tab" role="tab" id="editorTab-${id}" data-editor-tab="${id}" aria-controls="editorPanel-${id}"><span class="editor-tab-state" aria-hidden="true"></span><span>${label}</span><span class="sr-only"></span></button>`).join("")}
           </div>
+          ${renderEditorTools()}
         </div>
 
         <div class="editor-panel" role="tabpanel" id="editorPanel-basics" data-editor-panel="basics" aria-labelledby="editorTab-basics">
@@ -5032,7 +5032,7 @@
       { type: "section", label: "Abschnitt", enabled: state.editorSections, count: recipe.sections.length, limit: 100 },
       { type: "tip", label: "Tipp", enabled: state.editorTips, count: recipe.tips.length, limit: 100 }
     ];
-    const insertAt = position => `<details class="instruction-insert no-print">
+    const insertAt = position => !state.editorSections && !state.editorTips ? "" : `<details class="instruction-insert no-print">
       <summary aria-label="Eintrag an Position ${position + 1} einfügen">＋ Einfügen</summary>
       <div class="instruction-insert-menu">${insertTypes.filter(item => item.enabled).map(item =>
         `<button type="button" class="secondary small" data-insert-instruction="${item.type}" data-position="${position}" ${item.count >= item.limit ? "disabled" : ""}>${item.label}</button>`
@@ -5067,7 +5067,7 @@
     renderEditor();
     const block = els.editor.querySelector(`[data-instruction-position="${focusPosition}"]`);
     const target = block?.querySelector(focusSelector) || block?.querySelector("button:not(:disabled)")
-      || els.editor.querySelector(".instruction-insert summary");
+      || els.editor.querySelector(".instruction-insert summary, #addStepBtn");
     target?.focus({ preventScroll: true });
     block?.scrollIntoView({ block: "nearest" });
   }
@@ -5120,7 +5120,7 @@
       ["editorTips", "Tipps", "Tipps hinzufügen", '<path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0l-1 2H9z"/>']
     ];
     return `<div id="editorTools" class="editor-tools" role="group" aria-label="Werkzeuge zum Hinzufügen">${tools.map(([key, label, title, icon]) =>
-      `<button type="button" class="editor-tool" data-editor-tool="${key}" aria-label="${title}" title="${title}" aria-pressed="${state[key]}"><svg class="editor-tool-icon" aria-hidden="true" viewBox="0 0 24 24">${icon}</svg><span>${label}</span></button>`
+      `<button type="button" class="editor-tool" data-editor-tool="${key}" aria-label="${title}" title="${label}: ${title}" aria-pressed="${state[key]}"><svg class="editor-tool-icon" aria-hidden="true" viewBox="0 0 24 24">${icon}</svg><span class="sr-only">${label}</span></button>`
     ).join("")}</div>`;
   }
 

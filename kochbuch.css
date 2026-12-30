@@ -2468,31 +2468,32 @@ body[data-nav-background="herbs"] > :is(.app-header, .nav-bar),
  top: 0;
  z-index: 6;
  display: grid;
- gap: 4px;
+ grid-template-columns: minmax(0, 1fr) auto;
+ align-items: center;
+ gap: 8px;
  margin-bottom: 4px;
  padding-bottom: 4px;
+ border-bottom: 1px solid var(--border);
  background: var(--card-bg);
 }
 body.editor-typing .editor-topbar { position: static; }
 .editor-tools {
- display: grid;
- grid-template-columns: repeat(3, minmax(0, 1fr));
- gap: 6px;
- padding: 6px;
- border: 1px solid var(--border);
- border-radius: 12px;
- background: var(--bg);
+ display: flex;
+ align-items: center;
+ gap: 4px;
+ padding-left: 8px;
+ border-left: 1px solid var(--border);
 }
 #editor .editor-tool {
  display: flex;
- flex-direction: column;
  align-items: center;
  justify-content: center;
- gap: 3px;
- min-width: 0;
- min-height: 56px;
+ width: 34px;
+ height: 34px;
+ min-width: 34px;
+ min-height: 34px;
  margin: 0;
- padding: 5px 3px;
+ padding: 7px;
  border: 1px solid var(--border);
  border-radius: 9px;
  background: var(--card-bg);
@@ -2510,8 +2511,8 @@ body.editor-typing .editor-topbar { position: static; }
  box-shadow: inset 0 0 0 1px var(--primary);
 }
 .editor-tool-icon {
- width: 21px;
- height: 21px;
+ width: 18px;
+ height: 18px;
  flex: none;
  fill: none;
  stroke: currentColor;
@@ -2525,7 +2526,6 @@ body.editor-typing .editor-topbar { position: static; }
  grid-template-columns: repeat(4, minmax(0, 1fr));
  gap: 4px;
  padding-block: 4px;
- border-bottom: 1px solid var(--border);
  background: var(--card-bg);
 }
 body.editor-typing .mobile-actions { display: none !important; }
@@ -2536,6 +2536,28 @@ body.editor-typing #finishEditorInput, #finishEditorInput:focus {
  z-index: 1201;
  top: calc(var(--dashboard-viewport-top, 0px) + 8px);
  right: 12px;
+}
+body.keyboard-open.editor-typing {
+ display: flex;
+ flex-direction: column;
+ height: var(--dashboard-viewport-height, 100dvh);
+ min-height: 0;
+ overflow: hidden;
+}
+body.keyboard-open.editor-typing > .app-header,
+body.keyboard-open.editor-typing > #primaryNavigation { display: none !important; }
+body.keyboard-open.editor-typing > main {
+ display: block;
+ flex: 1 1 0;
+ grid-column: auto;
+ grid-row: auto;
+ width: 100%;
+ max-width: none;
+ height: auto;
+ min-height: 0;
+ margin: 0;
+ overflow: auto;
+ padding-bottom: calc(12px + env(safe-area-inset-bottom));
 }
 #editor .editor-tab {
  --tab-color: #8a8f98;
@@ -2587,7 +2609,10 @@ body.editor-typing #finishEditorInput, #finishEditorInput:focus {
 }
 .editor-next button { margin: 0 0 0 auto; }
 .editor-next button[hidden] { display: none; }
+@media screen and (max-width: 600px) {
+ .editor-topbar { grid-template-columns: minmax(0, 1fr); gap: 0; }
+ .editor-tools { justify-self: end; padding: 2px 0; border-left: 0; }
+}
 @media screen and (max-width: 420px) {
  #editor .editor-tab { font-size: .75rem; }
- #editor .editor-tool { font-size: .68rem; }
 }

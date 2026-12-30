@@ -416,6 +416,10 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         try {
           await page.locator('#recipeList .recipe-title').first().click();
           await page.locator('#sheetEdit').click();
+          const headerVisibility = await page.evaluate(() => ({
+            appHeader: getComputedStyle(document.querySelector('.app-header')).display !== 'none',
+            navigation: getComputedStyle(document.querySelector('#primaryNavigation')).display !== 'none'
+          }));
           const field = page.locator('#editor [data-field="tags"]');
           await field.focus();
           await page.waitForFunction(() => document.body.classList.contains('editor-typing'));
@@ -429,6 +433,8 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
             viewport.dispatchEvent(new Event('resize'));
           });
           await page.waitForFunction(() => document.body.classList.contains('keyboard-open'));
+          assert.equal(await page.locator('.app-header').isVisible(), false);
+          assert.equal(await page.locator('#primaryNavigation').isVisible(), false);
           const bounds = await field.evaluate(el => {
             let scroller = el.parentElement;
             while (scroller !== document.querySelector('main')) {
@@ -447,6 +453,10 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
             bounds.bottom <= Math.min(330, bounds.areaBottom) + 1, JSON.stringify(bounds));
           await page.locator('#finishEditorInput').click();
           await page.waitForFunction(() => !document.body.classList.contains('editor-typing'));
+          assert.deepEqual(await page.evaluate(() => ({
+            appHeader: getComputedStyle(document.querySelector('.app-header')).display !== 'none',
+            navigation: getComputedStyle(document.querySelector('#primaryNavigation')).display !== 'none'
+          })), headerVisibility);
           if (viewport.width === 390 || viewport.width === 1024) {
             assert.equal(await page.locator('#mobileActions').isVisible(), true);
           }
@@ -530,7 +540,7 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         await page.locator('#sheetEdit').click();
         const category = page.locator('#editor select[data-field="category"]');
         assert.deepEqual(await category.locator('option').allTextContents(), [
-          'Vorspeise', 'Hauptspeise', 'Nachspeise', 'Bisherige Kategorie: Hauptgericht'
+          'Vorspeise', 'Hauptspeise', 'Beilagen', 'Nachspeise', 'Bisherige Kategorie: Hauptgericht'
         ]);
         assert.equal(await category.inputValue(), 'Hauptgericht');
         await category.selectOption('Vorspeise');
@@ -616,14 +626,56 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         await page.locator('#editorTab-steps').click();
         assert.equal(await page.locator('#editorPanel-steps [data-section]').inputValue(), 'Vorbereitung');
         assert.equal(await page.locator('#editorPanel-steps [data-tip]').inputValue(), 'Vorhandener Tipp');
-        await page.locator('#editorPanel-steps .instruction-insert summary').first().click();
-        assert.equal(await page.locator('#editorPanel-steps [data-insert-instruction="section"], #editorPanel-steps [data-insert-instruction="tip"]').count(), 0);
+        assert.equal(await page.locator('#editorPanel-steps .instruction-insert').count(), 0);
+        assert.equal(await page.locator('#addStepBtn').isVisible(), true);
 
         await page.locator('#navEditActions [data-edit-action="read"]').click();
         assert.ok(await page.locator('.recipe-sheet .instruction-section-heading', { hasText: 'Vorbereitung' }).isVisible());
         assert.ok(await page.locator('.recipe-sheet .recipe-tips', { hasText: 'Vorhandener Tipp' }).isVisible());
         assert.ok(await page.locator('.recipe-sheet .ingredient-heading', { hasText: 'Für die Basis' }).isVisible());
         assert.ok(await page.locator('.recipe-sheet .recipe-baking-times', { hasText: '45 Min' }).isVisible());
+      } finally {
+        await context.close();
+      }
+    });
+
+    await t.test('Hinzufügen-Aktionen folgen allen Kombinationen der Werkzeug-Schalter', async () => {
+      const { context, page } = await openPage(browser, { width: 390, height: 844 }, true, true);
+      try {
+        await page.locator('#recipeList .recipe-title').first().click();
+        await page.locator('#sheetEdit').click();
+        for (const sections of [false, true]) {
+          for (const tips of [false, true]) {
+            for (const times of [false, true]) {
+              for (const [key, enabled] of [['editorSections', sections], ['editorTips', tips], ['editorBakingTimes', times]]) {
+                const toggle = page.locator(`#editorTools [data-editor-tool="${key}"]`);
+                if (await toggle.getAttribute('aria-pressed') !== String(enabled)) await toggle.click();
+              }
+              await page.locator('#editorTab-basics').click();
+              assert.equal(await page.locator('#editor [data-add-time]').count() > 0, times);
+              assert.equal(await page.locator('#editor [data-field="prepTime"]').isVisible(), true);
+              assert.equal(await page.locator('#editor [data-field="cookingTime"]').isVisible(), true);
+
+              await page.locator('#editorTab-ingredients').click();
+              assert.equal(await page.locator('#addIngredientSectionBtn').count() > 0, sections);
+              assert.equal(await page.locator('#editor [data-add-ingredient-heading]').count() > 0, sections);
+              assert.equal(await page.locator('#editor [data-add-ingredient-tip]').count() > 0, tips);
+              assert.equal(await page.locator('#addIngredientBtn').isVisible(), true);
+
+              await page.locator('#editorTab-steps').click();
+              assert.equal(await page.locator('#instructionEditor .instruction-insert').count() > 0, sections || tips);
+              assert.equal(await page.locator('#instructionEditor [data-insert-instruction="section"]').count() > 0, sections);
+              assert.equal(await page.locator('#instructionEditor [data-insert-instruction="tip"]').count() > 0, tips);
+              assert.equal(await page.locator('#addStepBtn').isVisible(), true);
+              if (!sections && !tips) {
+                const before = await page.locator('#instructionEditor [data-step]').count();
+                await page.locator('#addStepBtn').click();
+                assert.equal(await page.locator('#instructionEditor [data-step]').count(), before + 1);
+                assert.equal(await page.locator('#instructionEditor .instruction-insert').count(), 0);
+              }
+            }
+          }
+        }
       } finally {
         await context.close();
       }
