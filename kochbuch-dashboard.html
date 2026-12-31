@@ -1588,7 +1588,7 @@
     </aside>
 
     <section class="panel" id="mainPanel">
-      <button id="backToRecipes" class="secondary no-print" hidden>‹ Zur Übersicht</button>
+      <button type="button" id="backToRecipes" class="secondary no-print" aria-label="Zurück zur Übersicht" title="Zurück zur Übersicht" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg><span>ZURÜCK</span></button>
       <div id="editor"></div>
       <div class="print-area" id="printArea"></div>
     </section>
@@ -1667,7 +1667,7 @@
   </div>
 
   <div class="modal-overlay" id="confirmModal">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle" aria-describedby="confirmModalMessage">
       <h2 id="confirmModalTitle">Bitte bestätigen</h2>
       <p id="confirmModalMessage">Soll diese Aktion ausgeführt werden?</p>
       <div class="toolbar" style="margin-top: 14px; padding: 0; border: 0; box-shadow: none; background: transparent;">
@@ -1864,7 +1864,7 @@
             <p id="unitConversionHint" class="muted"></p>
             <label for="unitConversionValue">1 <span id="unitConversionSourceUnit"></span> entspricht</label>
             <div class="unit-conversion-value">
-              <input id="unitConversionValue" type="number" min="0" step="any" inputmode="decimal" required disabled />
+              <input id="unitConversionValue" type="number" min="0" step="any" inputmode="decimal" enterkeyhint="done" required disabled />
               <span id="unitConversionTargetUnit"></span>
             </div>
           </details>
@@ -2471,6 +2471,7 @@
   }
 
   const editActionIcons = {
+    save: "M3 3h14l4 4v14H3zM7 3v6h10V3M7 21v-8h10v8",
     read: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
     duplicate: "M8 8h12v12H8zM16 8V4H4v12h4",
     create: "M12 5v14M5 12h14",
@@ -2478,6 +2479,7 @@
     delete: "M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13"
   };
   let nutrientSelection = {};
+  let manualRecipeSaveInProgress = false;
 
   function editActions() {
     if (!canEditData()) return [];
@@ -2491,6 +2493,7 @@
     const recipe = selectedRecipe();
     if (!recipe || state.editRecipeId !== recipe.id) return [];
     return [
+      { id: "save", label: manualRecipeSaveInProgress ? "Speichert …" : "Speichern", title: "Rezept jetzt speichern", disabled: manualRecipeSaveInProgress },
       { id: "read", label: "Ansicht", title: "Rezeptvorschau öffnen" },
       { id: "duplicate", label: "Duplizieren" },
       { id: "delete", label: "Löschen" }
@@ -2511,7 +2514,8 @@
   }
 
   async function runEditAction(event) {
-    const action = event.target.closest("[data-edit-action]")?.dataset.editAction;
+    const sourceButton = event.target.closest("[data-edit-action]");
+    const action = sourceButton?.dataset.editAction;
     if (!action || !ensureEditAccess()) return;
     if (state.view === "nutrients") {
       if (action === "delete") deleteSelectedCustomNutrient();
@@ -2520,7 +2524,9 @@
     }
     const recipe = selectedRecipe();
     if (!recipe) return;
-    if (action === "read") {
+    if (action === "save") {
+      await saveRecipeManually(recipe, sourceButton);
+    } else if (action === "read") {
       openEditorPreview(recipe);
     } else if (action === "duplicate") {
       const ok = await confirmAction(`Rezept "${recipe.name}" wirklich duplizieren?`);
@@ -3219,7 +3225,7 @@
         .map(tip => String(tip || "").trim().slice(0, 1000)).filter(tip => ordered || tip),
       instructionOrder: recipe.instructionOrder
     }));
-    return {
+    const normalized = {
       ...recipe,
       id: String(recipe.id || uid()),
       name: String(recipe.name || "Neues Rezept"),
@@ -3237,11 +3243,14 @@
       creatorId: String(recipe.creatorId || ""),
       creatorName: String(recipe.creatorName || ""),
       favorite: false,
+      completionConfirmed: recipe.completionConfirmed === true,
       imageUrl: String(recipe.imageUrl || ""),
       ingredients: Array.isArray(recipe.ingredients) ? recipe.ingredients : [createIngredient()],
       ...instructions,
       bakingTimes: normalizeBakingTimes(recipe.bakingTimes),
     };
+    if (normalized.completionConfirmed && !recipeCompleteness(normalized).contentReady) normalized.completionConfirmed = false;
+    return normalized;
   }
 
   function writeLocalState() {
@@ -3265,7 +3274,7 @@
   function recipeFingerprint(r) {
     return JSON.stringify([r.name, r.category, Number(r.portions), r.prepTime, r.cookingTime, r.difficulty, r.tags,
       r.folderId || null, r.sourceUrl || "", r.videoUrl || "",
-      r.nutrition || null,
+      r.nutrition || null, r.completionConfirmed === true,
       (r.ingredients || []).map(i => [i.name, Number(i.amount) || 0, i.unit, i.nutrientKey || "", !!i.manualNutrients, i.heading || "", i.tip || "",
         ...["kcal", "protein", "carbs", "fat", "fiber", "sugar", "salt", "saturatedFat"].map(k => i[k] ?? null)]),
       r.steps, r.sections || [], r.bakingTimes || [], r.tips || [], r.instructionOrder || []]);
@@ -3274,14 +3283,14 @@
     knownRecipes = new Map(recipes.map(r => [r.id, { fingerprint: recipeFingerprint(r), updatedAt: r.updatedAt || null }]));
   }
 
-  function queueRecipeChanges() {
+  function queueRecipeChanges(forceRecipeId = null) {
     const pending = readJson(PENDING_RECIPES_KEY);
     const ids = new Set();
     state.recipes.forEach(recipe => {
       ids.add(recipe.id);
       const known = knownRecipes.get(recipe.id);
       const fingerprint = recipeFingerprint(recipe);
-      if (known?.fingerprint === fingerprint) return;
+      if (known?.fingerprint === fingerprint && recipe.id !== forceRecipeId) return;
       pending[recipe.id] = { recipe: clone(recipe), base: pending[recipe.id] ? pending[recipe.id].base : known?.updatedAt || null, revision: uid() };
       knownRecipes.set(recipe.id, { fingerprint, updatedAt: known?.updatedAt || null });
     });
@@ -3568,7 +3577,7 @@
     setTimeout(() => toast.remove(), 2800);
   }
 
-  function confirmAction(message) {
+  function confirmAction(message, opener = document.activeElement) {
     return new Promise((resolve) => {
       els.confirmModalMessage.textContent = message;
       els.confirmModal.classList.add("open");
@@ -3586,6 +3595,7 @@
 
       const onCancel = () => {
         cleanup();
+        if (opener?.isConnected) opener.focus({ preventScroll: true });
         resolve(false);
       };
 
@@ -3597,19 +3607,28 @@
 
   function recipeCompleteness(recipe) {
     const ingredients = (recipe.ingredients || []).filter(item => normalizeText(item.name));
-    const unknownWeights = ingredients.filter(item => calculateIngredientNutrients(item).weightUnknown).length;
+    const unknownWeights = ingredients.filter(item => !Number.isFinite(Number(item.amount)) || Number(item.amount) <= 0 ||
+      !String(item.unit || "").trim() || calculateIngredientNutrients(item).weightUnknown).length;
+    const filledSteps = (recipe.steps || []).filter(step => String(step).trim()).length;
     const checks = [
       [!["", "neues rezept"].includes(String(recipe.name || "").trim().toLowerCase()), "Name", "basics"],
       [ingredients.length > 0, "Zutaten", "ingredients"],
       [ingredients.length > 0 && !unknownWeights,
         unknownWeights ? `${unknownWeights} ${unknownWeights === 1 ? "Gewicht" : "Gewichte"}` : "", "ingredients"],
-      [(recipe.steps || []).some(step => String(step).trim()), "Zubereitung", "steps"],
+      [filledSteps >= 3, `Zubereitung (${Math.min(filledSteps, 3)}/3 Schritte)`, "steps"],
       [parseMinutes(recipe.prepTime) + parseMinutes(recipe.cookingTime) > 0 || !!recipe.bakingTimes?.some(time => String(time.duration || "").trim()), "Zeit", "basics"],
       [!!recipe.imageUrl, "Foto", "photo"]
     ];
+    const contentReady = checks.every(([done]) => done);
+    const confirmed = contentReady && recipe.completionConfirmed === true;
+    checks.push([confirmed, contentReady ? "Fertigstellung bestätigen" : "", "photo"]);
+    const partialSteps = filledSteps < 3 ? filledSteps / 3 : 0;
     return {
       checks,
-      percent: Math.round(checks.filter(([done]) => done).length / checks.length * 100),
+      filledSteps,
+      contentReady,
+      confirmed,
+      percent: Math.round((checks.filter(([done]) => done).length + partialSteps) / checks.length * 100),
       missing: checks.filter(([done, label]) => !done && label).map(([, label]) => label)
     };
   }
@@ -3639,19 +3658,19 @@
   function updateEditorTabs() {
     const recipe = selectedRecipe();
     if (!recipe || !els.editor.querySelector(".editor-tabs")) return;
-    const { checks } = recipeCompleteness(recipe);
+    const { checks, filledSteps } = recipeCompleteness(recipe);
     updateMissingEditorFields(checks);
     els.editor.querySelectorAll("[data-editor-tab]").forEach(tab => {
       const id = tab.dataset.editorTab;
       const own = checks.filter(check => check[2] === id);
       const done = own.filter(check => check[0]).length;
-      const status = done === own.length ? "done" : done ? "partial" : "empty";
+      const status = done === own.length ? "done" : done || (id === "steps" && filledSteps > 0) ? "partial" : "empty";
       const [symbol, text] = editorTabStates[status];
       const missing = own.filter(([ok, label]) => !ok && label).map(check => check[1]);
       tab.dataset.status = status;
       tab.querySelector(".editor-tab-state").textContent = symbol;
       tab.querySelector(".sr-only").textContent = `, ${text}`;
-      tab.title = missing.length ? `Es fehlt: ${missing.join(", ")}` : "Fertig";
+      tab.title = missing.length ? `Es fehlt: ${missing.join(", ")}` : status === "done" ? "Fertig" : "Fertigstellung nach vollständigen Pflichtangaben bestätigen";
     });
     updateEditorProgress();
   }
@@ -3688,7 +3707,7 @@
       Zeit: '[data-field="prepTime"]',
       Foto: "#recipeImageInput",
       Zutaten: blank >= 0 ? `[data-ingredient="${blank}"][data-field="name"]` : "#addIngredientBtn",
-      Zubereitung: "textarea[data-step], #addStepBtn"
+      "Fertigstellung bestätigen": "#recipeCompletionToggle"
     };
     const order = editorTabs.map(([id]) => id);
     return recipeCompleteness(recipe).checks
@@ -3697,7 +3716,9 @@
         tab,
         label: label === "Zeit" ? "Zeit (eine genügt)"
           : unweighed && label.includes("Gewicht") ? `Gewicht für „${unweighed.name.trim()}“` : label,
-        target: targets[label] || `[data-ingredient="${recipe.ingredients.indexOf(unweighed)}"][data-field="unit"]`
+        target: tab === "steps" ? (recipe.steps.some(step => !String(step).trim())
+          ? `[data-step="${recipe.steps.findIndex(step => !String(step).trim())}"]` : "#addStepBtn")
+          : targets[label] || `[data-ingredient="${recipe.ingredients.indexOf(unweighed)}"][data-field="unit"]`
       }))
       .sort((a, b) => order.indexOf(a.tab) - order.indexOf(b.tab));
   }
@@ -3716,15 +3737,17 @@
     const recipe = selectedRecipe();
     const footer = els.editor.querySelector(".editor-next");
     if (!recipe || !footer) return;
-    const { checks } = recipeCompleteness(recipe);
+    const progress = recipeCompleteness(recipe);
+    const { checks } = progress;
+    updateRecipeCompletion(recipe, progress);
     els.editor.querySelectorAll("[data-editor-dot]").forEach(dot => {
       const key = dot.dataset.editorDot;
-      const own = checks.filter(([, label, tab]) => key === "name" ? label === "Name" : key === "time" ? label === "Zeit" : tab === key);
+      const own = checks.filter(([, label, tab]) => key === "name" ? label === "Name" : key === "time" ? label === "Zeit" : key === "photo" ? label === "Foto" : tab === key);
       dot.classList.toggle("is-done", own.every(([done]) => done));
     });
     const item = nextEditorItem(recipe);
     const here = item?.tab === state.editorTab;
-    const text = item ? `${here ? "Offen" : "Danach"}: ${item.label}` : "Alles ausgefüllt ✓";
+    const text = item ? `${here ? "Offen" : "Danach"}: ${item.label}` : "Rezept fertiggestellt ✓";
     const status = footer.querySelector("[role=status]");
     status.dataset.state = !item ? "done" : here ? "open" : "next";
     if (status.textContent !== text) status.textContent = text;
@@ -3740,7 +3763,7 @@
     if (!item) return;
     showEditorTab(item.tab);
     const field = els.editor.querySelector(item.target);
-    if (item.tab === "photo") {
+    if (item.tab === "photo" && item.target === "#recipeImageInput") {
       els.editor.querySelector(".editor-tabs").scrollIntoView({ block: "start" });
       els.editor.querySelector("#editorTab-photo").focus({ preventScroll: true });
       return;
@@ -3774,6 +3797,20 @@
     const label = escapeAttr(`Unfertig, ${percent} % vollständig. Es fehlt: ${missing.join(", ")}`);
     return `<div class="recipe-todo" title="${label}"><span class="recipe-ring" style="--done:${percent}%" aria-hidden="true">${percent}%</span><span class="sr-only">${label}</span>${
       compact ? "" : missing.map(part => `<span class="recipe-tag" aria-hidden="true">+ ${part}</span>`).join("")}</div>`;
+  }
+
+  function updateRecipeCompletion(recipe, progress = recipeCompleteness(recipe)) {
+    const toggle = els.editor.querySelector("#recipeCompletionToggle");
+    if (!toggle) return;
+    toggle.checked = progress.confirmed;
+    toggle.disabled = !progress.contentReady;
+    els.editor.querySelector("[data-completion-percent]").textContent = `${progress.percent} %`;
+    const pending = progress.checks.slice(0, -1).filter(([done, label]) => !done && label).map(([, label]) => label);
+    els.editor.querySelector("#recipeCompletionHint").textContent = progress.confirmed
+      ? "Als fertig bestätigt. Der Status bleibt erhalten, solange keine Pflichtangaben fehlen."
+      : progress.contentReady ? "Alle Pflichtangaben sind vorhanden. Bestätige das Rezept bewusst als fertig, um 100 % zu erreichen."
+        : `Noch offen: ${pending.join(", ")}. Mindestens drei ausgefüllte Zubereitungsschritte sind erforderlich.`;
+    toggle.closest(".recipe-completion").classList.toggle("is-complete", progress.confirmed);
   }
 
   function updateUnfinishedFilter() {
@@ -3968,6 +4005,7 @@
     const option = quantityScaleOptions(recipe)[0] || null;
     return {
       recipeId: recipe.id,
+      expanded: false,
       mode: "portions",
       targetPortions: Math.max(0.1, Number(recipe.portions) || 1),
       ingredientIndex: option?.index ?? null,
@@ -4027,9 +4065,18 @@
     const selectedOption = options.find(item => item.index === Number(scale.ingredientIndex)) || options[0] || null;
     const factor = quantityScaleFactor(recipe);
     const mode = scale.mode === "ingredient" && selectedOption ? "ingredient" : "portions";
-    return `<section class="ingredient-calculator" id="ingredientCalculator" aria-labelledby="ingredientCalculatorTitle">
+    const adjusted = Math.abs(factor - 1) >= 0.000001;
+    const summary = mode === "ingredient" ? `${formatIngredientAmount(selectedOption.baseAmount * factor)} ${selectedOption.displayUnit} ${selectedOption.name}`
+      : `${formatIngredientAmount((Number(recipe.portions) || 1) * factor)} Portionen`;
+    return `<details class="ingredient-calculator" id="ingredientCalculator" ${scale.expanded ? "open" : ""}>
+      <summary class="ingredient-calculator-summary">
+        <strong>Mengenrechner</strong>
+        <span class="ingredient-calculator-state${adjusted ? " is-scaled" : ""}" title="${escapeAttr(summary)}">${escapeHtml(summary)}</span>
+        <svg class="nav-icon ingredient-calculator-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <div class="ingredient-calculator-body">
       <div class="ingredient-calculator-heading">
-        <h3 id="ingredientCalculatorTitle">Mengenrechner</h3>
+        <span class="muted">Mengen anpassen</span>
         <button type="button" class="secondary small" id="resetQuantityScale">Originalmengen</button>
       </div>
       <div class="ingredient-calculator-grid">
@@ -4056,7 +4103,8 @@
       <p class="muted ingredient-calculator-hint">${mode === "ingredient" && selectedOption
         ? `Faktor ${formatIngredientAmount(factor)} · Alle Mengen werden proportional angepasst.`
         : "Die Originalmengen bleiben gespeichert und werden nur für diese Ansicht angepasst."}</p>
-    </section>`;
+      </div>
+    </details>`;
   }
 
   function resolveIngredientQuantity(ingredient, values) {
@@ -4276,11 +4324,66 @@
     render();
   }
 
-  function save() {
+  function save(forceRecipeId = null) {
+    const recipe = selectedRecipe();
+    if (recipe?.completionConfirmed && !recipeCompleteness(recipe).contentReady) {
+      recipe.completionConfirmed = false;
+      renderRecipeList();
+    }
     writeLocalState();
-    queueRecipeChanges();
+    queueRecipeChanges(forceRecipeId);
     if (canEditData()) {
       scheduleBackendSync();
+    }
+  }
+
+  function persistEditorDraft({ sync = true, notify = true } = {}) {
+    const recipe = selectedRecipe();
+    if (state.view !== "recipes" || !recipe || state.editRecipeId !== recipe.id || !els.editor.querySelector(".editor-tabs")) return true;
+    try {
+      if (els.editor.contains(document.activeElement)) document.activeElement.blur();
+      save();
+      if (sync) {
+        clearTimeout(syncTimer);
+        syncTimer = null;
+        if (canEditData() && hasPendingRecipeSync()) void queueSync();
+      }
+      return true;
+    } catch (error) {
+      console.warn("Sicherung vor dem Verlassen des Editors fehlgeschlagen:", error);
+      if (notify) showToast("Eingaben konnten nicht gesichert werden. Der Editor bleibt geöffnet.", "error");
+      return false;
+    }
+  }
+
+  async function saveRecipeManually(recipe, sourceButton) {
+    if (manualRecipeSaveInProgress || state.editRecipeId !== recipe.id) return;
+    const hostId = sourceButton.parentElement.id;
+    manualRecipeSaveInProgress = true;
+    try {
+      if (els.editor.contains(document.activeElement)) document.activeElement.blur();
+      save(recipe.id);
+      clearTimeout(syncTimer);
+      syncTimer = null;
+      const fingerprint = recipeFingerprint(recipe);
+      updateEditActions();
+      await queueSync();
+      if (!canEditData()) return;
+      if (readJson(PENDING_RECIPES_KEY)[recipe.id]) {
+        showToast("Eingabe lokal gespeichert. Weitere Änderungen werden automatisch übertragen.", "info");
+      } else {
+        const current = state.recipes.find(item => item.id === recipe.id);
+        if (current && recipeFingerprint(current) === fingerprint) showToast("Rezept gespeichert.");
+      }
+    } catch (error) {
+      console.warn("Manuelles Speichern fehlgeschlagen:", error);
+      showToast("Rezept konnte nicht gespeichert werden. Bitte erneut versuchen.", "error");
+    } finally {
+      manualRecipeSaveInProgress = false;
+      updateEditActions();
+      if (document.activeElement === document.body && state.view === "recipes" && state.editRecipeId === recipe.id) {
+        document.querySelector(`#${hostId} [data-edit-action="save"]`)?.focus({ preventScroll: true });
+      }
     }
   }
 
@@ -4305,6 +4408,7 @@
       difficulty: "mittel",
       tags: "",
       favorite: false,
+      completionConfirmed: false,
       folderId: folderId,
       ingredients: [{ name: "", amount: 100, unit: "g", nutrientKey: "", kcal: 0, protein: 0, carbs: 0, fat: 0 }],
       steps: [""],
@@ -4335,6 +4439,7 @@
     const copy = clone(recipe);
     copy.id = uid();
     copy.name = recipe.name + " Kopie";
+    copy.completionConfirmed = false;
     state.recipes.unshift(copy);
     state.selectedId = copy.id;
     revealRecipe();
@@ -4399,6 +4504,7 @@
   let overviewFocus = null;
 
   function openRecipe(id) {
+    if (!persistEditorDraft()) return;
     overviewScroll = overviewScroller().scrollTop;
     overviewFocus = id;
     state.selectedId = id;
@@ -4440,6 +4546,7 @@
   tabletWidth.addEventListener("change", loadRecipeLayout);
 
   function showOverview() {
+    if (!persistEditorDraft()) return;
     state.selectedId = null;
     state.editRecipeId = null;
     state.editorPreview = null;
@@ -4450,6 +4557,7 @@
   }
 
   function returnToOverview() {
+    if (!persistEditorDraft()) return;
     const preview = history.state?.cookbookPreview;
     state.editorPreview = null;
     if (preview) history.go(preview.historyState?.cookbookRecipe ? -2 : -1);
@@ -4458,6 +4566,7 @@
   }
 
   function openEditorPreview(recipe) {
+    if (!persistEditorDraft()) return;
     const scroll = ["main", ".workspace-scroll-card", "#mainPanel", "#editor"].map(selector => ({
       selector, top: document.querySelector(selector)?.scrollTop || 0
     }));
@@ -4488,11 +4597,15 @@
     else if (!resumeEditorPreview()) returnToOverview();
   }
 
+  backToRecipes.addEventListener("pointerdown", event => {
+    if (state.editRecipeId && els.editor.contains(document.activeElement) && document.activeElement.matches("input, textarea")) event.preventDefault();
+  });
   backToRecipes.addEventListener("click", () => {
     if (state.editorPreview && canEditData()) closeEditorPreview();
     else returnToOverview();
   });
   window.addEventListener("popstate", event => {
+    if (!persistEditorDraft()) return;
     const id = event.state?.cookbookRecipe;
     if (state.editorPreview && !event.state?.cookbookPreview &&
         JSON.stringify(event.state) === JSON.stringify(state.editorPreview.historyState) && resumeEditorPreview()) return;
@@ -4661,9 +4774,10 @@
         <p>${escapeHtml([getFolderName(displayRecipe.folderId), displayRecipe.category].filter(Boolean).join(" / "))}</p>
         <h1>${escapeHtml(displayRecipe.name)}</h1>
         <p>${formatIngredientAmount(portions)} Portionen · ${escapeHtml(displayRecipe.difficulty)}${displayRecipe.prepTime ? " · Vorbereitung " + escapeHtml(displayRecipe.prepTime) : ""}${displayRecipe.cookingTime ? " · Kochzeit " + escapeHtml(displayRecipe.cookingTime) : ""}</p>
-        <div class="sheet-actions"><button id="sheetCook">Kochmodus starten</button><button id="sheetEdit" class="secondary">${state.editorPreview?.recipeId === recipe.id ? "Weiter bearbeiten" : "Bearbeiten"}</button>
+        <div class="sheet-actions recipe-view-actions" role="group" aria-label="Rezeptaktionen"><button type="button" id="sheetCook"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></svg><span>Kochmodus starten</span></button><button type="button" id="sheetEdit" class="secondary"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${editActionIcons.edit}"/></svg><span>${state.editorPreview?.recipeId === recipe.id ? "Weiter bearbeiten" : "Bearbeiten"}</span></button></div>
+        ${isSafeExternalUrl(displayRecipe.videoUrl) || isSafeExternalUrl(displayRecipe.sourceUrl) ? `<div class="recipe-source-links">
           ${isSafeExternalUrl(displayRecipe.videoUrl) ? `<a href="${escapeAttr(displayRecipe.videoUrl)}" target="_blank" rel="noopener noreferrer">Video ansehen</a>` : ""}
-          ${isSafeExternalUrl(displayRecipe.sourceUrl) ? `<a href="${escapeAttr(displayRecipe.sourceUrl)}" target="_blank" rel="noopener noreferrer">Rezeptquelle öffnen</a>` : ""}</div>
+          ${isSafeExternalUrl(displayRecipe.sourceUrl) ? `<a href="${escapeAttr(displayRecipe.sourceUrl)}" target="_blank" rel="noopener noreferrer">Rezeptquelle öffnen</a>` : ""}</div>` : ""}
         </div>
       </div>
       <details class="sheet-analysis"><summary>
@@ -4679,6 +4793,7 @@
       ${ingredients.length ? `<ul class="sheet-ingredients">${renderIngredientItems(displayRecipe.ingredients, item => `<li><span>${escapeHtml(item.name)}</span><b>${formatIngredientAmount(item.amount)} ${escapeHtml(item.unit)}</b></li>`)}</ul>` : "<p>Keine Zutaten eingetragen.</p>"}</section>
       <section><h2>Zubereitung</h2>${renderInstructionContent(displayRecipe, "sheet-steps")}${renderRecipeExtras(displayRecipe)}</section></div>
       </article>`;
+    els.editor.querySelector(".recipe-view-actions").prepend(backToRecipes);
     document.getElementById("sheetCook").addEventListener("click", () => openCookMode(displayRecipe));
     document.getElementById("sheetEdit").addEventListener("click", () => {
       if (!ensureEditAccess()) return;
@@ -4689,11 +4804,17 @@
       state.editRecipeId = recipe.id;
       renderEditor();
     });
-    const scale = quantityScaleState(recipe);
-    const rerenderQuantityScale = () => window.setTimeout(() => renderRecipePage(recipe), 0);
+    const calculator = document.getElementById("ingredientCalculator");
+    calculator?.addEventListener("toggle", () => {
+      if (calculator.isConnected) state.quantityScale = { ...quantityScaleState(recipe), expanded: calculator.open };
+    });
+    const rerenderQuantityScale = () => {
+      state.quantityScale = { ...quantityScaleState(recipe), expanded: calculator.open };
+      window.setTimeout(() => renderRecipePage(recipe), 0);
+    };
     document.getElementById("quantityScaleMode")?.addEventListener("change", event => {
       const factor = quantityScaleFactor(recipe);
-      state.quantityScale = { ...scale, mode: event.target.value };
+      state.quantityScale = { ...quantityScaleState(recipe), mode: event.target.value };
       if (event.target.value === "portions") {
         state.quantityScale.targetPortions = (Number(recipe.portions) || 1) * factor;
       } else {
@@ -4705,14 +4826,14 @@
       rerenderQuantityScale();
     });
     document.getElementById("quantityScalePortions")?.addEventListener("change", event => {
-      state.quantityScale = { ...scale, mode: "portions", targetPortions: Number(event.target.value) };
+      state.quantityScale = { ...quantityScaleState(recipe), mode: "portions", targetPortions: Number(event.target.value) };
       rerenderQuantityScale();
     });
     document.getElementById("quantityScaleIngredient")?.addEventListener("change", event => {
       const factor = quantityScaleFactor(recipe);
       const option = quantityScaleOptions(recipe).find(item => item.index === Number(event.target.value));
       state.quantityScale = {
-        ...scale,
+        ...quantityScaleState(recipe),
         mode: "ingredient",
         ingredientIndex: option?.index ?? null,
         targetAmount: option ? option.baseAmount * factor : null
@@ -4720,11 +4841,11 @@
       rerenderQuantityScale();
     });
     document.getElementById("quantityScaleAmount")?.addEventListener("change", event => {
-      state.quantityScale = { ...scale, mode: "ingredient", targetAmount: Number(event.target.value) };
+      state.quantityScale = { ...quantityScaleState(recipe), mode: "ingredient", targetAmount: Number(event.target.value) };
       rerenderQuantityScale();
     });
     document.getElementById("resetQuantityScale")?.addEventListener("click", () => {
-      state.quantityScale = createQuantityScaleState(recipe);
+      state.quantityScale = { ...createQuantityScaleState(recipe), expanded: calculator.open };
       rerenderQuantityScale();
     });
     updatePrintArea(displayRecipe);
@@ -4779,7 +4900,11 @@
     }
     document.body.classList.toggle("recipe-overview", !recipe);
     backToRecipes.hidden = !recipe;
-    backToRecipes.textContent = state.editorPreview?.recipeId === recipe?.id && !readOnly ? "‹ Zurück zum Bearbeiten" : "‹ Zur Übersicht";
+    const backLabel = state.editorPreview?.recipeId === recipe?.id && !readOnly ? "Zurück zum Bearbeiten" : "Zurück zur Übersicht";
+    backToRecipes.setAttribute("aria-label", backLabel);
+    backToRecipes.title = backLabel;
+    backToRecipes.querySelector("span").textContent = recipe && state.editRecipeId === recipe.id && !readOnly
+      ? "ZURÜCK" : state.editorPreview?.recipeId === recipe?.id && !readOnly ? "Zurück" : "Zur Übersicht";
 
     if (!recipe) {
       els.printArea.replaceChildren();
@@ -4864,6 +4989,15 @@
             ${recipe.imageUrl ? '<button type="button" class="secondary" data-remove-recipe-image>Foto entfernen</button>' : ""}
           </div>
           <p id="recipeImageFeedback" class="muted" role="status"></p>
+        </section>
+
+        <section class="recipe-completion" aria-labelledby="recipeCompletionTitle">
+          <div class="recipe-completion-heading"><h3 id="recipeCompletionTitle">Rezept fertigstellen</h3><span data-completion-percent></span></div>
+          <label class="recipe-completion-switch">
+            <input id="recipeCompletionToggle" type="checkbox" role="switch" aria-describedby="recipeCompletionHint" />
+            <span class="recipe-completion-track" aria-hidden="true"></span><span>Als fertig bestätigen</span>
+          </label>
+          <p id="recipeCompletionHint" role="status"></p>
         </section>
 
         <label>Externer Rezept-Link
@@ -5504,12 +5638,16 @@
   }
 
   async function removeRecipeImage(recipe, feedback) {
+    if (!ensureEditAccess() || !await confirmAction("Rezeptfoto wirklich entfernen?", els.editor.querySelector("[data-remove-recipe-image]"))) return;
     feedback.textContent = "Foto wird entfernt …";
     try {
       await apiRequest("/recipes/" + encodeURIComponent(recipe.id) + "/image", { method: "DELETE" });
       recipe.imageUrl = "";
+      recipe.completionConfirmed = false;
+      save();
       renderRecipeList();
       renderEditor();
+      els.editor.querySelector("#recipeImageInput")?.focus({ preventScroll: true });
       showToast("Rezeptfoto entfernt.");
     } catch (error) {
       feedback.textContent = error.message || "Das Foto konnte nicht entfernt werden.";
@@ -5518,6 +5656,16 @@
 
   function bindEditorEvents(recipe) {
     const editable = canEditData();
+    els.editor.querySelector("#recipeCompletionToggle")?.addEventListener("input", event => {
+      if (!ensureEditAccess()) return;
+      recipe.completionConfirmed = event.target.checked && recipeCompleteness(recipe).contentReady;
+      save();
+      updateEditorTabs();
+      renderRecipeList();
+    });
+    els.editor.querySelectorAll("input").forEach(field => {
+      if (isSingleLineEditorInput(field)) field.setAttribute("enterkeyhint", "done");
+    });
     if (!editable) {
       els.editor.querySelectorAll('input, textarea, select, [data-unit-calculator]').forEach((element) => {
         element.disabled = true;
@@ -5751,9 +5899,11 @@
 
     // Lösch-Buttons
     els.editor.querySelectorAll('[data-remove-ingredient]').forEach(button => {
-      button.addEventListener("click", () => {
+      button.addEventListener("click", async () => {
         if (!ensureEditAccess()) return;
         const index = Number(button.dataset.removeIngredient);
+        const ingredient = recipe.ingredients[index];
+        if (!await confirmAction(`Zutat „${ingredient.name || "Unbenannte Zutat"}“ wirklich löschen?${typeof ingredient.tip === "string" ? " Der zugehörige Tipp wird ebenfalls entfernt." : ""}`, button)) return;
         const [removed] = recipe.ingredients.splice(index, 1);
         // Die Überschrift gehört zur Gruppe und wandert zur nächsten Zutat.
         const following = recipe.ingredients[index];
@@ -5792,20 +5942,28 @@
         return;
       }
       if (!button.hasAttribute("data-remove-instruction")) return;
-      if (items[position].type === "step") {
-        const number = items.slice(0, position + 1).filter(item => item.type === "step").length;
-        if (!await confirmAction(`Schritt ${number} wirklich löschen?`)) return;
-      }
+      const item = items[position];
+      const number = items.slice(0, position + 1).filter(item => item.type === "step").length;
+      const label = item.type === "step" ? `Schritt ${number}` : item.type === "section"
+        ? `Abschnitt${item.text.trim() ? ` „${item.text.trim()}“` : ""}` : "Zubereitungstipp";
+      if (!await confirmAction(`${label} wirklich löschen?`, button)) return;
       items.splice(position, 1);
       commitInstructionChange(recipe, items, Math.min(position, items.length - 1));
     });
 
     els.editor.querySelectorAll('[data-remove-baking-time]').forEach(button => {
-      button.addEventListener("click", () => {
+      button.addEventListener("click", async () => {
         if (!ensureEditAccess()) return;
-        recipe.bakingTimes.splice(Number(button.dataset.removeBakingTime), 1);
+        const index = Number(button.dataset.removeBakingTime);
+        const time = recipe.bakingTimes[index];
+        const label = String(time.label || "").trim();
+        if (!await confirmAction(`Zeit${label ? ` „${label}“` : ""} wirklich entfernen?`, button)) return;
+        recipe.bakingTimes.splice(index, 1);
         save();
         renderEditor();
+        const target = els.editor.querySelector(`[data-baking-time="${Math.min(index, recipe.bakingTimes.length - 1)}"][data-baking-field="label"]`)
+          || els.editor.querySelector('[data-field="prepTime"]');
+        target?.focus({ preventScroll: true });
       });
     });
 
@@ -5859,7 +6017,14 @@
     const bindIngredientExtra = (name, key) => {
       els.editor.querySelectorAll(`[data-remove-ingredient-${name}]`).forEach(button => {
         const index = Number(button.getAttribute(`data-remove-ingredient-${name}`));
-        button.addEventListener("click", () => changeIngredient(index, item => { delete item[key]; }));
+        button.addEventListener("click", async () => {
+          if (!ensureEditAccess()) return;
+          const ingredient = recipe.ingredients[index];
+          const label = name === "heading" ? `Abschnitt${ingredient.heading.trim() ? ` „${ingredient.heading.trim()}“` : ""}`
+            : `Tipp zu „${ingredient.name || "dieser Zutat"}“`;
+          if (!await confirmAction(`${label} wirklich entfernen?`, button)) return;
+          changeIngredient(index, item => { delete item[key]; }, `[data-ingredient="${index}"][data-field="name"]`);
+        });
       });
       els.editor.querySelectorAll(`[data-ingredient-${name}]`).forEach(field => {
         field.addEventListener("input", () => {
@@ -7091,13 +7256,39 @@
   document.addEventListener("focusin", scheduleViewportUpdate);
   document.addEventListener("focusout", scheduleViewportUpdate);
   const finishEditorInput = document.getElementById("finishEditorInput");
-  // WebKit darf den Knopf durch einen frühen Fokusverlust nicht vor dem Klick ausblenden.
-  finishEditorInput.addEventListener("pointerdown", event => event.preventDefault());
-  finishEditorInput.addEventListener("click", () => {
+  const composingEditorFields = new WeakSet();
+
+  function isSingleLineEditorInput(field) {
+    return field instanceof HTMLInputElement && !field.readOnly && !field.disabled &&
+      ["text", "search", "url", "email", "tel", "number", "password"].includes(field.type);
+  }
+
+  function finishEditorTextInput() {
     if (els.editor.contains(document.activeElement)) document.activeElement.blur();
     els.editor.querySelector('.editor-tab[aria-selected="true"]')?.focus({ preventScroll: true });
     collapseEmptyTemperatures();
+  }
+
+  els.editor.addEventListener("compositionstart", event => composingEditorFields.add(event.target));
+  els.editor.addEventListener("compositionend", event => composingEditorFields.delete(event.target));
+  els.editor.addEventListener("keydown", event => {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || composingEditorFields.has(event.target)) return;
+    if (event.key !== "Enter" && event.code !== "NumpadEnter" && event.keyCode !== 13) return;
+    const multilineConfirm = event.target.matches("textarea:not([readonly]):not(:disabled)") && (event.ctrlKey || event.metaKey);
+    if (!isSingleLineEditorInput(event.target) && !multilineConfirm) return;
+    event.preventDefault();
+    finishEditorTextInput();
   });
+  // Manche Bildschirmtastaturen melden die Eingabeaktion nur über beforeinput.
+  els.editor.addEventListener("beforeinput", event => {
+    if (event.defaultPrevented || event.isComposing || composingEditorFields.has(event.target)) return;
+    if (!["insertLineBreak", "insertParagraph"].includes(event.inputType) || !isSingleLineEditorInput(event.target)) return;
+    event.preventDefault();
+    finishEditorTextInput();
+  });
+  // WebKit darf den Knopf durch einen frühen Fokusverlust nicht vor dem Klick ausblenden.
+  finishEditorInput.addEventListener("pointerdown", event => event.preventDefault());
+  finishEditorInput.addEventListener("click", finishEditorTextInput);
   window.addEventListener("resize", scheduleViewportUpdate);
   window.addEventListener("resize", resizeEditorTips);
   window.visualViewport?.addEventListener("resize", scheduleViewportUpdate);
@@ -7117,6 +7308,7 @@
   }
 
   function switchView(view) {
+    if (!persistEditorDraft()) return;
     closeUserMenu();
     closeOtherFilterMenus();
     if (view !== "recipes") setRecipeActionsOpen(false);
@@ -7644,6 +7836,7 @@
   els.confirmModal.addEventListener("click", (e) => {
     if (e.target === els.confirmModal) els.confirmCancelBtn.click();
   });
+  els.confirmModal.addEventListener("keydown", event => trapModalFocus(event, els.confirmModal));
 
   els.cookModeModal.addEventListener("click", (e) => {
     if (e.target === els.cookModeModal) closeCookMode();
@@ -7685,12 +7878,17 @@
   });
 
   document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      persistEditorDraft({ sync: false, notify: false });
+      return;
+    }
     if (document.visibilityState !== "visible" || !backendMode || state.editRecipeId || state.editorPreview ||
         document.querySelector(".modal-overlay.open")) return;
     syncQueue = syncQueue
       .then(() => loadRecipes({ keepSelection: true }))
       .catch(error => console.warn("Neuladen fehlgeschlagen:", error));
   });
+  window.addEventListener("pagehide", () => persistEditorDraft({ sync: false, notify: false }));
 
   // ============================================================
   //  15. START

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import instructions from '../../recipe-instructions.js';
 
-it('migriert ältere Rezepte und erhält die gemischte Zubereitung über API-Änderungen', async t => {
+it('migriert ältere Rezepte und erhält Zubereitung sowie Fertig-Bestätigung über API-Änderungen', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'genussreise-instructions-'));
   process.env.DB_PATH = join(dir, 'fixture.sqlite');
   process.env.KOCHBUCH_ADMIN_PASSWORD = 'test-fixture';
@@ -48,6 +48,7 @@ it('migriert ältere Rezepte und erhält die gemischte Zubereitung über API-Än
   });
   const list = async () => (await (await call('GET', '/recipes')).json());
   const legacy = (await list()).find(recipe => recipe.id === 'legacy');
+  assert.equal(legacy.completionConfirmed, false, 'Vorhandene Rezepte werden nicht automatisch als fertig bestätigt');
   assert.deepEqual(instructions.getItems(legacy).map(item => item.text),
     ['Teig', 'Mischen', 'Backen', 'Abkühlen lassen.']);
 
@@ -75,4 +76,19 @@ it('migriert ältere Rezepte und erhält die gemischte Zubereitung über API-Än
   assert.deepEqual(changed.steps, ['Schneiden', 'Kochen', 'Servieren']);
   assert.ok(instructions.getItems(changed).some(item => item.text === 'Fein würfeln.'));
   assert.equal((await call('PUT', '/recipes/ordered', { ...changed, instructionOrder: 'ungültig' })).status, 400);
+
+  assert.equal((await call('PUT', '/recipes/ordered', { ...changed, completionConfirmed: true })).status, 200);
+  assert.equal((await list()).find(recipe => recipe.id === 'ordered').completionConfirmed, true);
+  const legacyUpdate = { ...changed, tags: 'Familienküche' };
+  delete legacyUpdate.completionConfirmed;
+  assert.equal((await call('PUT', '/recipes/ordered', legacyUpdate)).status, 200);
+  assert.equal((await list()).find(recipe => recipe.id === 'ordered').completionConfirmed, true, 'Ältere Clients löschen die Bestätigung nicht');
+  assert.equal((await call('PUT', '/recipes/ordered', { ...changed, completionConfirmed: 'true' })).status, 200);
+  assert.equal((await list()).find(recipe => recipe.id === 'ordered').completionConfirmed, false);
+  const confirmed = await call('POST', '/recipes', { ...changed, id: 'confirmed', completionConfirmed: true });
+  assert.equal(confirmed.status, 201);
+  assert.equal((await confirmed.json()).completionConfirmed, true);
+  assert.equal((await list()).find(recipe => recipe.id === 'confirmed').completionConfirmed, true);
+  assert.equal((await call('DELETE', '/recipes/confirmed/image')).status, 200);
+  assert.equal((await list()).find(recipe => recipe.id === 'confirmed').completionConfirmed, false, 'Foto entfernen setzt die Bestätigung zurück');
 });

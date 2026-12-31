@@ -371,13 +371,13 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
     await t.test('Unfertige Rezepte werden markiert und lassen sich filtern', async () => {
       const { context, page } = await openPage(browser, { width: 1100, height: 768 }, false, true);
       try {
-        const complete = { ...recipe, id: 'fertig', name: 'Fertig', prepTime: '10 Min', imageUrl: '/kochbuch-icon.png' };
+        const complete = { ...recipe, id: 'fertig', name: 'Fertig', prepTime: '10 Min', imageUrl: '/kochbuch-icon.png', completionConfirmed: true };
         await page.route('**/api/recipes', route => route.fulfill({ json: [recipe, complete] }));
         await page.reload();
         const cards = page.locator('#recipeList [data-id]');
         await page.waitForFunction(() => document.querySelectorAll('#recipeList [data-id]').length === 2);
         const todo = page.locator('#recipeList [data-id="portrait-recipe"] .recipe-todo');
-        assert.equal(await todo.locator('.recipe-ring').textContent(), '67%');
+        assert.equal(await todo.locator('.recipe-ring').textContent(), '57%');
         assert.deepEqual(await todo.locator('.recipe-tag').allTextContents(), ['+ Zeit', '+ Foto']);
         assert.equal(await page.locator('#recipeList [data-id="fertig"] .recipe-todo').count(), 0);
 
@@ -451,7 +451,8 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
           assert.equal(bounds.height.trim(), '300px');
           assert.ok(bounds.top >= Math.max(30, bounds.areaTop, bounds.finishBottom) - 1 &&
             bounds.bottom <= Math.min(330, bounds.areaBottom) + 1, JSON.stringify(bounds));
-          await page.locator('#finishEditorInput').click();
+          if (viewport.width === 390) await page.locator('#finishEditorInput').click();
+          else await field.press('Enter');
           await page.waitForFunction(() => !document.body.classList.contains('editor-typing'));
           assert.deepEqual(await page.evaluate(() => ({
             appHeader: getComputedStyle(document.querySelector('.app-header')).display !== 'none',
@@ -460,6 +461,85 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
           if (viewport.width === 390 || viewport.width === 1024) {
             assert.equal(await page.locator('#mobileActions').isVisible(), true);
           }
+        } finally {
+          await context.close();
+        }
+      });
+    }
+
+    for (const viewport of [{ width: 390, height: 844 }, { width: 1024, height: 1366 }, { width: 1105, height: 768 }]) {
+      await t.test(`Enter bestätigt Editoreingaben bei ${viewport.width}x${viewport.height}`, async () => {
+        const { context, page } = await openPage(browser, viewport, true, true);
+        try {
+          await page.locator('#recipeList .recipe-title').first().click();
+          await page.locator('#sheetEdit').click();
+          const tags = page.locator('#editor [data-field="tags"]');
+          const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('digitales-kochbuch-v1')).recipes[0]);
+          await tags.fill('Tablet');
+          await tags.press('Enter');
+          assert.equal(await tags.evaluate(el => el === document.activeElement), false, 'Enter beendet die Eingabe');
+          assert.equal(await page.locator('#editorTab-basics').evaluate(el => el === document.activeElement), true);
+          assert.equal((await stored()).tags, 'Tablet');
+          assert.equal(await tags.getAttribute('enterkeyhint'), 'done');
+          await page.waitForFunction(() => !document.body.classList.contains('editor-typing'));
+
+          await page.locator('#editorTab-photo').click();
+          const video = page.locator('#editor [data-field="videoUrl"]');
+          await video.fill('https://example.com/anleitung');
+          await video.press('Enter');
+          assert.equal((await stored()).videoUrl, 'https://example.com/anleitung', 'Bestätigung löst auch change-Speicherung aus');
+          await page.locator('#editorTab-basics').click();
+          const portions = page.locator('#editor [data-field="portions"]');
+          await portions.fill('6');
+          await portions.press('NumpadEnter');
+          assert.equal(await portions.evaluate(el => el === document.activeElement), false);
+          assert.equal((await stored()).portions, 6);
+
+          await tags.fill('Noch in Eingabe');
+          await tags.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+          assert.equal(await tags.evaluate(el => el === document.activeElement), true, 'IME-Auswahl wird nicht bestätigt');
+          await tags.dispatchEvent('keydown', { key: 'Enter', keyCode: 229 });
+          assert.equal(await tags.evaluate(el => el === document.activeElement), true);
+          await tags.dispatchEvent('compositionstart');
+          await tags.dispatchEvent('keydown', { key: 'Enter' });
+          assert.equal(await tags.evaluate(el => el === document.activeElement), true);
+          await tags.dispatchEvent('compositionend');
+          await tags.evaluate(el => el.dispatchEvent(new InputEvent('beforeinput', {
+            inputType: 'insertLineBreak', bubbles: true, cancelable: true
+          })));
+          assert.equal(await tags.evaluate(el => el === document.activeElement), false, 'Softwaretastatur kann über beforeinput bestätigen');
+          assert.equal((await stored()).tags, 'Noch in Eingabe');
+
+          await page.locator('#editorTab-steps').click();
+          const step = page.locator('#editor [data-step="0"]');
+          await step.fill('Zeile 1');
+          await step.press('Enter');
+          await page.keyboard.type('Zeile 2');
+          assert.equal(await step.inputValue(), 'Zeile 1\nZeile 2');
+          assert.equal(await step.evaluate(el => el === document.activeElement), true);
+          const paragraphAllowed = await step.evaluate(el => el.dispatchEvent(new InputEvent('beforeinput', {
+            inputType: 'insertParagraph', bubbles: true, cancelable: true
+          })));
+          assert.equal(paragraphAllowed, true, 'Mehrzeilige Felder behalten Absatz-Eingaben');
+          await step.press('Control+Enter');
+          assert.equal(await step.evaluate(el => el === document.activeElement), false);
+          assert.equal((await stored()).steps[0], 'Zeile 1\nZeile 2');
+          await step.focus();
+          await step.press('Meta+Enter');
+          assert.equal(await step.evaluate(el => el === document.activeElement), false);
+
+          await page.locator('#editorTab-ingredients').click();
+          const name = page.locator('#editor [data-ingredient="0"][data-field="name"]');
+          await name.fill('Testzutat');
+          await name.press('Enter');
+          assert.equal(await name.evaluate(el => el === document.activeElement), false);
+          assert.equal((await stored()).ingredients[0].name, 'Testzutat');
+          await page.locator('#editor [data-unit-picker]').selectOption('tl');
+          const conversion = page.locator('#unitConversionValue');
+          await conversion.fill('2.5');
+          await conversion.press('Enter');
+          assert.equal(await page.locator('#unitConversionModal').isHidden(), true, 'Enter bestätigt weiterhin den Rechnerdialog');
+          assert.deepEqual((await stored()).ingredients[0].unitConversion, { value: 2.5, unit: 'g' });
         } finally {
           await context.close();
         }
@@ -530,6 +610,7 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
         const rows = panel.locator('.ingredient-row');
         const count = await rows.count();
         await panel.locator('[data-remove-ingredient="0"]').click();
+        await page.locator('#confirmOkBtn').click();
         assert.equal(await rows.count(), count - 1);
         assert.equal(await panel.locator('[data-ingredient-heading="0"]').inputValue(), 'Für den Teig');
         assert.equal(await panel.locator('[data-ingredient-tip]').count(), 0);
@@ -539,6 +620,215 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
     });
 
     for (const width of [1100, 390]) {
+      await t.test(`Drei Schritte und bewusste Fertig-Bestätigung steuern den Fortschritt bei ${width}px`, async () => {
+        const fixture = { ...recipe, steps: [''], prepTime: '10 Min.', imageUrl: '/kochbuch-icon.png', completionConfirmed: false };
+        const { context, page } = await openPage(browser, { width, height: 900 }, true, true, fixture);
+        try {
+          const enterEditor = async () => {
+            await page.locator('#recipeList .recipe-title').first().click();
+            await page.locator('#sheetEdit').click();
+          };
+          await enterEditor();
+          const toggle = page.locator('#recipeCompletionToggle');
+          const percent = page.locator('[data-completion-percent]');
+          const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('digitales-kochbuch-v1')).recipes[0]);
+          const stepsTab = page.locator('#editorTab-steps');
+          await stepsTab.click();
+          assert.equal(await stepsTab.getAttribute('data-status'), 'empty');
+          assert.equal(await toggle.isDisabled(), true);
+          assert.equal(await percent.textContent(), '71 %');
+          await page.locator('[data-step="0"]').fill('Vorbereiten.');
+          assert.equal(await stepsTab.getAttribute('data-status'), 'partial');
+          assert.equal(await percent.textContent(), '76 %');
+          await page.locator('#addStepBtn').click();
+          await page.locator('[data-step="1"]').fill('Garen.');
+          assert.equal(await stepsTab.getAttribute('data-status'), 'partial');
+          assert.equal(await percent.textContent(), '81 %');
+          await page.locator('#addInstructionTipBtn').click();
+          await page.locator('[data-tip="0"]').fill('Langsam arbeiten.');
+          await page.locator('#addInstructionSectionBtn').click();
+          await page.locator('[data-section="0"]').fill('Servieren');
+          assert.equal(await stepsTab.getAttribute('data-status'), 'partial', 'Tipps und Abschnitte zählen nicht als Schritte');
+          await page.locator('#addStepBtn').click();
+          await page.locator('[data-step="2"]').fill('   ');
+          assert.equal(await toggle.isDisabled(), true, 'Leere und reine Leerzeichen zählen nicht');
+          await page.locator('[data-step="2"]').fill('Anrichten.');
+          assert.equal(await stepsTab.getAttribute('data-status'), 'done');
+          assert.equal(await toggle.isDisabled(), false);
+          assert.equal(await toggle.isChecked(), false);
+          assert.equal(await percent.textContent(), '86 %', 'Vollständige Angaben ergeben ohne Bestätigung keine 100 %');
+          await page.locator('#finishEditorInput').click();
+          await page.locator('.editor-next button').click();
+          assert.equal(await page.locator('#editorTab-photo').getAttribute('aria-selected'), 'true');
+          assert.equal(await toggle.evaluate(el => el === document.activeElement), true);
+          const sync = page.waitForRequest(request => request.method() === 'PUT' &&
+            new URL(request.url()).pathname === `/api/recipes/${fixture.id}` && request.postDataJSON().completionConfirmed === true);
+          await toggle.press('Space');
+          await sync;
+          assert.equal(await toggle.isChecked(), true);
+          assert.equal(await percent.textContent(), '100 %');
+          assert.equal((await stored()).completionConfirmed, true);
+          assert.equal(await page.locator('#editorTab-photo').getAttribute('data-status'), 'done');
+          assert.equal(await page.locator('#recipeList .recipe-todo').count(), 0);
+
+          await page.locator('#editorTab-basics').click();
+          await page.locator('#editor [data-field="tags"]').fill('Familienrezept');
+          assert.equal((await stored()).completionConfirmed, true, 'Normale Änderungen erhalten den Fertig-Status');
+          await page.locator('#finishEditorInput').click();
+          await page.locator('#editorTab-ingredients').click();
+          const amount = page.locator('[data-ingredient="0"][data-field="amount"]');
+          await amount.fill('0');
+          assert.equal((await stored()).completionConfirmed, false, 'Fehlende Mengen setzen die Bestätigung zurück');
+          await amount.fill('500');
+          assert.equal((await stored()).completionConfirmed, false);
+          await page.locator('#finishEditorInput').click();
+          await page.locator('#editorTab-photo').click();
+          await page.locator('.recipe-completion-switch').click();
+          assert.equal(await percent.textContent(), '100 %');
+          await stepsTab.click();
+          await page.locator('[data-step="0"]').fill('Zutaten gründlich vorbereiten.');
+          assert.equal((await stored()).completionConfirmed, true);
+          await page.locator('.instruction-step [data-remove-instruction]').last().click();
+          await page.locator('#confirmOkBtn').click();
+          assert.equal((await stored()).completionConfirmed, false);
+          assert.equal(await stepsTab.getAttribute('data-status'), 'partial');
+          assert.equal(await toggle.isDisabled(), true);
+          await page.locator('#addStepBtn').click();
+          await page.locator('[data-step="2"]').fill('Anrichten.');
+          assert.equal((await stored()).completionConfirmed, false, 'Ergänzen bestätigt ein Rezept nicht automatisch erneut');
+          await page.locator('#finishEditorInput').click();
+          await page.locator('#editorTab-photo').click();
+          await page.locator('.recipe-completion-switch').click();
+          assert.equal(await percent.textContent(), '100 %');
+          const confirmed = await stored();
+          await page.route('**/api/recipes', route => route.fulfill({ json: [confirmed] }));
+          await page.reload();
+          await enterEditor();
+          await page.locator('#editorTab-photo').click();
+          assert.equal(await toggle.isChecked(), true, 'Gespeicherte Bestätigung bleibt nach dem Laden erhalten');
+          assert.equal(await percent.textContent(), '100 %');
+          const resetSync = page.waitForRequest(request => request.method() === 'PUT' &&
+            new URL(request.url()).pathname === `/api/recipes/${fixture.id}` && request.postDataJSON().completionConfirmed === false);
+          await page.locator('[data-remove-recipe-image]').click();
+          await page.locator('#confirmOkBtn').click();
+          await page.locator('[data-remove-recipe-image]').waitFor({ state: 'hidden' });
+          await resetSync;
+          assert.equal((await stored()).completionConfirmed, false);
+          assert.equal(await toggle.isChecked(), false);
+          assert.equal(await toggle.isDisabled(), true);
+        } finally {
+          await context.close();
+        }
+      });
+
+      await t.test(`Entfernen im Editor benötigt immer eine Bestätigung bei ${width}px`, async () => {
+        const fixture = {
+          ...recipe,
+          imageUrl: '/kochbuch-icon.png',
+          ingredients: [
+            { name: 'Mehl', amount: 200, unit: 'g', heading: 'Teig', tip: 'Sorgfältig sieben' },
+            { name: 'Milch', amount: 100, unit: 'ml', tip: 'Zimmerwarm verwenden' }
+          ],
+          bakingTimes: [
+            { label: 'Backen', duration: '30 Min.', temperature: '180 °C' },
+            { label: 'Ruhezeit', duration: '10 Min.', temperature: '' }
+          ],
+          steps: ['Teig kneten.', 'Teig backen.'],
+          sections: [{ title: 'Vorbereitung', stepIndex: 0 }],
+          tips: ['Nicht zu warm verarbeiten.'],
+          instructionOrder: [{ type: 'section', index: 0 }, { type: 'step', index: 0 }, { type: 'tip', index: 0 }, { type: 'step', index: 1 }]
+        };
+        const { context, page } = await openPage(browser, { width, height: 900 }, true, true, fixture);
+        try {
+          let imageDeletes = 0;
+          await page.route('**/api/recipes/*/image', route => {
+            if (route.request().method() === 'DELETE') imageDeletes += 1;
+            return route.fulfill({ json: { success: true } });
+          });
+          await page.locator('#recipeList .recipe-title').first().click();
+          await page.locator('#sheetEdit').click();
+          const current = () => page.evaluate(() => JSON.parse(JSON.stringify(selectedRecipe())));
+          const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('digitales-kochbuch-v1')).recipes[0]);
+          const dialog = page.locator('#confirmModal');
+          const cancel = page.locator('#confirmCancelBtn');
+          const confirm = page.locator('#confirmOkBtn');
+          let removal = 0;
+          const verifyRemoval = async (control, message, verifyResult) => {
+            const before = await current();
+            const persisted = await stored();
+            const requests = imageDeletes;
+            await control.click();
+            assert.equal(await dialog.isVisible(), true);
+            assert.match(await page.locator('#confirmModalMessage').textContent(), message);
+            assert.equal(await cancel.evaluate(el => el === document.activeElement), true, 'Abbrechen erhält zuerst den Fokus');
+            assert.deepEqual(await current(), before, 'Öffnen des Dialogs entfernt keine Daten');
+            assert.deepEqual(await stored(), persisted);
+            assert.equal(imageDeletes, requests);
+            if (removal === 0) {
+              await cancel.press('Shift+Tab');
+              assert.equal(await confirm.evaluate(el => el === document.activeElement), true);
+              await confirm.press('Tab');
+              assert.equal(await cancel.evaluate(el => el === document.activeElement), true);
+            }
+            const mode = removal++ % 3;
+            if (mode === 0) await cancel.click();
+            else if (mode === 1) await page.keyboard.press('Escape');
+            else await dialog.click({ position: { x: 1, y: 1 } });
+            assert.equal(await dialog.isHidden(), true);
+            assert.deepEqual(await current(), before, 'Abbrechen, Escape und Außenklick behalten alle Daten');
+            assert.deepEqual(await stored(), persisted);
+            assert.equal(imageDeletes, requests, 'Abbrechen sendet keine Löschanfrage');
+            assert.equal(await control.evaluate(el => el === document.activeElement), true);
+            await control.click();
+            await confirm.click();
+            assert.equal(await dialog.isHidden(), true);
+            await verifyResult();
+          };
+
+          await verifyRemoval(page.locator('[data-remove-baking-time="0"]'), /Zeit.*Backen/, async () => {
+            assert.deepEqual((await stored()).bakingTimes, [fixture.bakingTimes[1]]);
+          });
+          await page.locator('#editorTab-photo').click();
+          await verifyRemoval(page.locator('[data-remove-recipe-image]'), /Rezeptfoto/, async () => {
+            await page.locator('[data-remove-recipe-image]').waitFor({ state: 'hidden' });
+            assert.equal(imageDeletes, 1);
+            assert.equal((await current()).imageUrl, '');
+            assert.equal((await stored()).imageUrl, '');
+          });
+          await page.locator('#editorTab-ingredients').click();
+          await verifyRemoval(page.locator('[data-remove-ingredient-heading="0"]'), /Abschnitt.*Teig/, async () => {
+            assert.equal((await stored()).ingredients[0].heading, undefined);
+            assert.equal((await stored()).ingredients[0].name, 'Mehl');
+          });
+          await verifyRemoval(page.locator('[data-remove-ingredient-tip="0"]'), /Tipp.*Mehl/, async () => {
+            assert.equal((await stored()).ingredients[0].tip, undefined);
+            assert.equal((await stored()).ingredients.length, 2);
+          });
+          await verifyRemoval(page.locator('[data-remove-ingredient="1"]'), /Zutat.*Milch.*zugehörige Tipp/, async () => {
+            assert.equal((await stored()).ingredients.length, 1);
+            assert.equal((await stored()).ingredients[0].name, 'Mehl');
+          });
+          await page.locator('#addIngredientBtn').click();
+          await verifyRemoval(page.locator('[data-remove-ingredient="1"]'), /Unbenannte Zutat/, async () => {
+            assert.equal((await stored()).ingredients.length, 1, 'Auch leere Zeilen benötigen Bestätigung');
+          });
+          await page.locator('#editorTab-steps').click();
+          await verifyRemoval(page.locator('.instruction-section [data-remove-instruction]'), /Abschnitt.*Vorbereitung/, async () => {
+            assert.deepEqual((await stored()).sections, []);
+            assert.deepEqual((await stored()).steps, fixture.steps);
+          });
+          await verifyRemoval(page.locator('.instruction-tip [data-remove-instruction]'), /Zubereitungstipp/, async () => {
+            assert.deepEqual((await stored()).tips, []);
+            assert.deepEqual((await stored()).steps, fixture.steps);
+          });
+          await verifyRemoval(page.locator('.instruction-step [data-remove-instruction]').first(), /Schritt 1/, async () => {
+            assert.deepEqual((await stored()).steps, ['Teig backen.']);
+          });
+        } finally {
+          await context.close();
+        }
+      });
+
       await t.test(`Einheiten-Dropdown bestätigt Auswahl und Umrechnungen bei ${width}px`, async () => {
         const fixture = {
           ...recipe,
@@ -757,8 +1047,9 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
               const scroll = await page.evaluate(() => ['main', '.workspace-scroll-card', '#mainPanel', '#editor'].map(selector => document.querySelector(selector).scrollTop));
               await actions.locator('[data-edit-action="read"]').click();
               await page.locator('.recipe-sheet').waitFor({ state: 'visible' });
-              assert.equal(await page.locator('#backToRecipes').textContent(), '‹ Zurück zum Bearbeiten');
-              assert.equal(await page.locator('#mainPanel > #backToRecipes').isVisible(), true);
+              assert.equal(await page.locator('#backToRecipes').textContent(), 'Zurück');
+              assert.equal(await page.locator('#backToRecipes').getAttribute('aria-label'), 'Zurück zum Bearbeiten');
+              assert.equal(await page.locator('.recipe-view-actions > #backToRecipes').isVisible(), true);
               assert.equal(await page.locator('#sheetEdit').textContent(), 'Weiter bearbeiten');
               assert.match(await page.locator('.sheet-steps').first().textContent(), /Teig sorgfältig kneten/);
               assert.equal(await actions.isHidden(), true);
@@ -827,6 +1118,7 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
           assert.equal(await page.locator('[data-ingredient-tip="0"]').inputValue(), 'Vorhandener Tipp');
           assert.equal(await page.locator('.ingredient-row').count(), 3);
           await page.locator('[data-remove-ingredient-tip="1"]').click();
+          await page.locator('#confirmOkBtn').click();
           assert.equal(await ingredientTip.isEnabled(), true);
 
           await page.locator('#editorTab-steps').click();
@@ -859,7 +1151,9 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
           assert.equal(await page.locator('.instruction-tip').isHidden(), true);
           await page.locator('[data-editor-tool="editorTips"]').click();
           await page.locator('.instruction-tip [data-remove-instruction]').click();
+          await page.locator('#confirmOkBtn').click();
           await page.locator('.instruction-section [data-remove-instruction]').click();
+          await page.locator('#confirmOkBtn').click();
           while (await page.locator('.instruction-step').count()) {
             await page.locator('.instruction-step [data-remove-instruction]').first().click();
             await page.locator('#confirmOkBtn').click();
@@ -1008,6 +1302,7 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
           const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('digitales-kochbuch-v1')).recipes[0].bakingTimes);
           assert.deepEqual(stored[0], { label: 'Backzeit', duration: '30 Min.', temperature: '200 °C' });
           await remove.click();
+          await page.locator('#confirmOkBtn').click();
           assert.equal(await page.locator('.extra-time-tile').count(), 1);
           assert.equal(await field(0, 'label').inputValue(), 'Backen mit Umluft');
           assert.equal(await field(0, 'temperature').inputValue(), '160 °C');
@@ -1345,7 +1640,8 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
           await page.locator('#recipeList .recipe-title').first().click();
           assert.equal(await bar.isHidden(), true);
           await page.locator('#sheetEdit').click();
-          assert.equal(await bar.locator('button').count(), 3);
+          assert.equal(await bar.locator('button').count(), 4);
+          assert.equal(await bar.locator('[data-edit-action="save"]').isVisible(), true);
           assert.equal(await page.locator('[data-edit-action="ingredient"], [data-edit-action="step"]').count(), 0);
           await fullyVisible();
           await page.locator('#editor [data-field="name"]:not([data-ingredient])').fill('Brühwürfel');

@@ -70,6 +70,7 @@ db.exec(`
     baking_times_json TEXT NOT NULL DEFAULT '[]',
     tips_json TEXT NOT NULL DEFAULT '[]',
     instruction_order_json TEXT NOT NULL DEFAULT '[]',
+    completion_confirmed INTEGER NOT NULL DEFAULT 0,
     nutrition_json TEXT NOT NULL DEFAULT '{}',
     creator_id TEXT DEFAULT NULL,
     creator_name TEXT NOT NULL DEFAULT '',
@@ -96,6 +97,9 @@ if (!recipeTableColumns.some(column => column.name === 'tips_json')) {
 }
 if (!recipeTableColumns.some(column => column.name === 'instruction_order_json')) {
   db.exec("ALTER TABLE recipes ADD COLUMN instruction_order_json TEXT NOT NULL DEFAULT '[]'");
+}
+if (!recipeTableColumns.some(column => column.name === 'completion_confirmed')) {
+  db.exec('ALTER TABLE recipes ADD COLUMN completion_confirmed INTEGER NOT NULL DEFAULT 0');
 }
 
 db.exec(`
@@ -359,10 +363,10 @@ function recipeInsertStatement() {
     INSERT INTO recipes (
       id, name, category, portions, prepTime, cookingTime, difficulty, tags,
       favorite, source_url, video_url, source_imported_at, folder_id, ingredients_json, steps_json,
-      sections_json, baking_times_json, tips_json, instruction_order_json, nutrition_json, creator_id, creator_name, created_at, updated_at
+      sections_json, baking_times_json, tips_json, instruction_order_json, completion_confirmed, nutrition_json, creator_id, creator_name, created_at, updated_at
     ) VALUES (
       @id, @name, @category, @portions, @prepTime, @cookingTime, @difficulty, @tags,
-      @favorite, @source_url, @video_url, @source_imported_at, @folder_id, @ingredients, @steps, @sections, @bakingTimes, @tips, @instructionOrder, @nutrition, @creator_id, @creator_name, @created_at, @updated_at
+      @favorite, @source_url, @video_url, @source_imported_at, @folder_id, @ingredients, @steps, @sections, @bakingTimes, @tips, @instructionOrder, @completionConfirmed, @nutrition, @creator_id, @creator_name, @created_at, @updated_at
     )
   `);
 }
@@ -388,6 +392,7 @@ function recipeDbParams(recipe, now) {
     bakingTimes: JSON.stringify(recipe.bakingTimes || []),
     tips: JSON.stringify(recipe.tips || []),
     instructionOrder: JSON.stringify(recipe.instructionOrder || []),
+    completionConfirmed: recipe.completionConfirmed === true ? 1 : 0,
     nutrition: JSON.stringify(recipe.nutrition || {}),
     creator_id: recipe.creatorId || null,
     creator_name: recipe.creatorName || '',
@@ -442,6 +447,7 @@ function serializeRecipe(row) {
     difficulty: row.difficulty,
     tags: row.tags,
     favorite: false,
+    completionConfirmed: row.completion_confirmed === 1,
     imageUrl: row.image_updated_at ? `/api/recipes/${encodeURIComponent(row.id)}/image?v=${encodeURIComponent(row.image_updated_at)}` : '',
     sourceUrl: row.source_url || '',
     videoUrl: row.video_url || '',
@@ -492,6 +498,7 @@ function normalizeRecipe(input) {
     difficulty: clampString(input.difficulty || 'mittel', 20),
     tags: clampString(input.tags || '', 300),
     favorite: false,
+    completionConfirmed: input.completionConfirmed === true,
     sourceUrl: normalizeSourceUrl(input.sourceUrl),
     videoUrl: (input.videoUrl || '').trim(),
     sourceImportedAt: clampString(input.sourceImportedAt || '', 40),
@@ -792,6 +799,7 @@ app.put('/api/recipes/:id/image', requireAuth, (req, res) => {
 
 app.delete('/api/recipes/:id/image', requireAuth, (req, res) => {
   db.prepare('DELETE FROM recipe_images WHERE recipe_id = ?').run(req.params.id);
+  db.prepare('UPDATE recipes SET completion_confirmed = 0 WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
 });
 
@@ -954,6 +962,7 @@ app.put('/api/recipes/:id', requireAuth, (req, res) => {
       baking_times_json = @bakingTimes,
       tips_json = @tips,
       instruction_order_json = @instructionOrder,
+      completion_confirmed = @completionConfirmed,
       updated_at = @updated_at
     WHERE id = @id
   `);
@@ -979,6 +988,7 @@ app.put('/api/recipes/:id', requireAuth, (req, res) => {
     bakingTimes: JSON.stringify(recipe.bakingTimes || []),
     tips: JSON.stringify(recipe.tips || []),
     instructionOrder: JSON.stringify(recipe.instructionOrder || []),
+    completionConfirmed: recipe.completionConfirmed === true ? 1 : 0,
     updated_at: now
   });
 
