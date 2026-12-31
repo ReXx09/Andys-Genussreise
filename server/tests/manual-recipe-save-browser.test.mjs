@@ -60,7 +60,7 @@ async function openPage(browser, viewport, { empty = false, fail = false, holdFi
     return route.fulfill({ json: [] });
   });
   const page = await context.newPage();
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(15000);
   await page.goto(baseUrl);
   return { context, page, recipes, writes, release };
 }

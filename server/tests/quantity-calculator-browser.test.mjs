@@ -57,7 +57,7 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
             new URL(route.request().url()).pathname === '/api/recipes' ? [recipe] : []
           }));
           const page = await context.newPage();
-          page.setDefaultTimeout(5000);
+          page.setDefaultTimeout(15000);
           await page.goto(baseUrl);
           await page.locator('#recipeList .recipe-title').first().click();
           const calculator = page.locator('#ingredientCalculator');

@@ -7289,6 +7289,13 @@
   // WebKit darf den Knopf durch einen frühen Fokusverlust nicht vor dem Klick ausblenden.
   finishEditorInput.addEventListener("pointerdown", event => event.preventDefault());
   finishEditorInput.addEventListener("click", finishEditorTextInput);
+  // Ein Fokuswechsel darf die untere Aktionsleiste nicht vor dem Klick verschieben.
+  els.editor.addEventListener("pointerdown", event => {
+    const button = event.target.closest(".editor-footer button");
+    const field = document.activeElement;
+    if (button && !button.disabled && els.editor.contains(field) &&
+        (isSingleLineEditorInput(field) || field.matches("textarea"))) event.preventDefault();
+  });
   window.addEventListener("resize", scheduleViewportUpdate);
   window.addEventListener("resize", resizeEditorTips);
   window.visualViewport?.addEventListener("resize", scheduleViewportUpdate);

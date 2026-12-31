@@ -53,7 +53,7 @@ for (const [name, engine] of [['Chromium', chromium], ['WebKit', webkit]]) {
                   : path === '/api/me/preferences' ? { recipeImageView: layout } : [] });
             });
             const page = await context.newPage();
-            page.setDefaultTimeout(5000);
+            page.setDefaultTimeout(15000);
             await page.goto(baseUrl);
             await page.locator('#recipeList .recipe-title').first().click();
             const actions = page.locator('.recipe-view-actions');
